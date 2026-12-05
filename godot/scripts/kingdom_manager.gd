@@ -25,6 +25,8 @@ var item_status: Label
 var event_status: Label
 var log_status: Label
 var battle_status: Label
+var quest_status: Label
+var dungeon_status: Label
 var timer: Timer
 
 func _ready() -> void:
@@ -94,7 +96,7 @@ func _build_hud() -> void:
 	content.add_child(hunt_toggle)
 
 	content.add_child(_make_label("DAILY KINGDOM CONTRACT", 15, Color(0.94, 0.78, 0.43)))
-	var quest_status := _make_label("", 12)
+	quest_status = _make_label("", 12)
 	quest_status.name = "QuestStatus"
 	content.add_child(quest_status)
 	var quest_button := _make_button("Claim Contract Reward  •  250 Gold")
@@ -111,7 +113,7 @@ func _build_hud() -> void:
 	craft.pressed.connect(_on_craft_gear)
 	content.add_child(craft)
 	content.add_child(_make_label("DUNGEON EXPEDITION", 15, Color(0.78, 0.68, 1.0)))
-	var dungeon_status := _make_label("", 12)
+	dungeon_status = _make_label("", 12)
 	dungeon_status.name = "DungeonStatus"
 	content.add_child(dungeon_status)
 	var dungeon_button := _make_button("Enter Dungeon")
@@ -162,7 +164,6 @@ func _on_hunt_tick() -> void:
 
 	var monster_names := ["Cursed Slime", "Forest Wolf", "Ash Goblin", "Crypt Bat", "Ironfang Boar"]
 	var monster_name: String = monster_names[randi_range(0, monster_names.size() - 1)]
-	var monster_hp := 35 + lord_level * 10 + dungeon_floor * 5
 	var monster_attack := 2 + int(dungeon_floor / 2)
 	var squad_damage := 0
 	var squad_guard := 0
@@ -183,9 +184,10 @@ func _on_hunt_tick() -> void:
 				class_multiplier = 1.55
 		squad_damage += int(round(power * class_multiplier))
 
+	var monster_hp := maxi(12, int(squad_damage * 0.78) + lord_level * 2 + dungeon_floor * 2)
 	var damage_taken := maxi(0, monster_attack * hunters.size() - squad_guard)
 	var remaining_hp := maxi(0, monster_hp - squad_damage)
-	battle_status.text = "%s  •  HP %d → %d  •  Squad DMG %d" % [monster_name, monster_hp, remaining_hp, squad_damage]
+	battle_status.text = "%s  •  HP %d → %d  •  DMG %d  •  Incoming %d" % [monster_name, monster_hp, remaining_hp, squad_damage, damage_taken]
 
 	if remaining_hp > 0:
 		_log("%s resisted the attack. Squad needs more Power." % monster_name)
@@ -401,9 +403,10 @@ func _refresh() -> void:
 	hunt_status.text = "AUTO HUNT: %s  •  Defeats: %d" % ["ON" if hunt_active else "OFF", defeats]
 	item_status.text = "Slime Gel %d  •  Iron Ore %d\nWolf Fang %d  •  Herb %d" % [inventory["Slime Gel"], inventory["Iron Ore"], inventory["Wolf Fang"], inventory["Healing Herb"]]
 	event_status.text = "SLIME KING INVASION\nBoss unlock: %d/10 defeats\nReward: 180 Gold + rare loot" % event_kills
-	var dungeon_label := get_node_or_null("PanelContainer/ScrollContainer/VBoxContainer/DungeonStatus")
-	if dungeon_label is Label:
-		dungeon_label.text = "Next Floor: %d  •  Clears: %d\nGear Tier: %d" % [dungeon_floor, dungeon_clears, gear_level]
+	if is_instance_valid(quest_status):
+		quest_status.text = "Defeats: %d/25  •  %s" % [quest_progress, "Claimed" if quest_claimed else "Reward: 250 Gold + 3 Herbs"]
+	if is_instance_valid(dungeon_status):
+		dungeon_status.text = "Next Floor: %d  •  Clears: %d\nGear Tier: %d" % [dungeon_floor, dungeon_clears, gear_level]
 	_save_game()
 
 func _log(message: String) -> void:
