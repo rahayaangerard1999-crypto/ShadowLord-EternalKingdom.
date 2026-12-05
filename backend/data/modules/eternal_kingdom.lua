@@ -238,6 +238,21 @@ local function market_inventory(user_id)
     return value, row
 end
 
+local function market_inventory_status(context, payload)
+    if not context.user_id or context.user_id == "" then
+        error("Authentication required.")
+    end
+    local inventory = market_inventory(context.user_id)
+    local items = {}
+    for item, amount in pairs(inventory.items or {}) do
+        if MARKET_ITEMS[item] then
+            local quantity = tonumber(amount) or 0
+            if quantity > 0 then items[item] = math.floor(quantity) end
+        end
+    end
+    return nk.json_encode({ items = items })
+end
+
 local function market_list(context, payload)
     if not context.user_id or context.user_id == "" then error("Authentication required.") end
     local ok, request = pcall(nk.json_decode, payload or "{}")
@@ -378,6 +393,7 @@ local function market_cancel(context, payload)
     return nk.json_encode({ success = true, message = "Listing dibatalkan; item dikembalikan." })
 end
 
+nk.register_rpc(market_inventory_status, "market_inventory_status")
 nk.register_rpc(market_list, "market_list")
 nk.register_rpc(market_browse, "market_browse")
 nk.register_rpc(market_buy, "market_buy")
