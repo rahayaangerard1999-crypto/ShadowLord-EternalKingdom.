@@ -16,7 +16,7 @@ var gear_level := 0
 var quest_progress := 0
 var quest_claimed := false
 var hunters: Array[Dictionary] = []
-var inventory := {"Slime Gel": 0, "Iron Ore": 0, "Wolf Fang": 0, "Healing Herb": 0}
+var inventory := {"Slime Gel": 0, "Iron Ore": 0, "Wolf Fang": 0, "Healing Herb": 0, "Iron Sword": 0, "Guard Armor": 0, "Moon Charm": 0}
 
 var lord_status: Label
 var roster_status: Label
@@ -27,6 +27,9 @@ var log_status: Label
 var battle_status: Label
 var quest_status: Label
 var dungeon_status: Label
+var hunter_picker: OptionButton
+var equipment_status: Label
+var selected_hunter_index := 0
 var timer: Timer
 
 func _ready() -> void:
@@ -86,6 +89,22 @@ func _build_hud() -> void:
 	var recruit := _make_button("Recruit Hunter  •  100 Gold")
 	recruit.pressed.connect(_on_recruit)
 	content.add_child(recruit)
+
+	content.add_child(_make_label("HUNTER EQUIPMENT", 15, Color(0.94, 0.78, 0.43)))
+	hunter_picker = OptionButton.new()
+	hunter_picker.item_selected.connect(_on_hunter_selected)
+	content.add_child(hunter_picker)
+	equipment_status = _make_label("", 12)
+	content.add_child(equipment_status)
+	var equip_weapon := _make_button("Equip Iron Sword")
+	equip_weapon.pressed.connect(_on_equip_weapon)
+	content.add_child(equip_weapon)
+	var equip_armor := _make_button("Equip Guard Armor")
+	equip_armor.pressed.connect(_on_equip_armor)
+	content.add_child(equip_armor)
+	var equip_charm := _make_button("Equip Moon Charm")
+	equip_charm.pressed.connect(_on_equip_charm)
+	content.add_child(equip_charm)
 
 	hunt_status = _make_label("", 12, Color(0.55, 0.9, 0.67))
 	content.add_child(hunt_status)
@@ -155,7 +174,10 @@ func _add_hunter(hunter_name: String, hunter_class: String, grade: String) -> vo
 		"grade": grade,
 		"level": 1,
 		"xp": 0,
-		"power": 10
+		"power": 10,
+		"weapon": "",
+		"armor": "",
+		"accessory": ""
 	})
 
 func _on_hunt_tick() -> void:
@@ -170,6 +192,12 @@ func _on_hunt_tick() -> void:
 
 	for hunter in hunters:
 		var power := int(hunter.get("power", 10))
+		if str(hunter.get("weapon", "")) == "Iron Sword":
+			power += 5
+		if str(hunter.get("accessory", "")) == "Moon Charm":
+			power += 2
+		if str(hunter.get("armor", "")) == "Guard Armor":
+			squad_guard += 4
 		var hunter_class := str(hunter.get("class", "Warrior"))
 		var class_multiplier := 1.0
 		match hunter_class:
@@ -226,8 +254,66 @@ func _drop_loot() -> void:
 		inventory["Iron Ore"] += 1
 	elif roll < 86:
 		inventory["Healing Herb"] += 1
-	else:
+	elif roll < 94:
 		inventory["Wolf Fang"] += 1
+	elif roll < 97:
+		inventory["Iron Sword"] += 1
+	elif roll < 99:
+		inventory["Guard Armor"] += 1
+	else:
+		inventory["Moon Charm"] += 1
+
+func _on_hunter_selected(index: int) -> void:
+	selected_hunter_index = index
+	_refresh_equipment()
+
+func _selected_hunter() -> Dictionary:
+	if selected_hunter_index < 0 or selected_hunter_index >= hunters.size():
+		return {}
+	return hunters[selected_hunter_index]
+
+func _equip_item(slot: String, item_name: String) -> void:
+	var hunter := _selected_hunter()
+	if hunter.is_empty():
+		_log("Choose a Hunter first.")
+		return
+	if int(inventory.get(item_name, 0)) <= 0:
+		_log("You do not own %s yet. Hunt monsters to find equipment." % item_name)
+		return
+	var old_item := str(hunter.get(slot, ""))
+	if old_item == item_name:
+		_log("%s already has %s equipped." % [hunter.get("name", "Hunter"), item_name])
+		return
+	if old_item != "":
+		inventory[old_item] = int(inventory.get(old_item, 0)) + 1
+	inventory[item_name] = int(inventory[item_name]) - 1
+	hunter[slot] = item_name
+	_log("%s equipped %s." % [hunter.get("name", "Hunter"), item_name])
+	_refresh()
+
+func _on_equip_weapon() -> void:
+	_equip_item("weapon", "Iron Sword")
+
+func _on_equip_armor() -> void:
+	_equip_item("armor", "Guard Armor")
+
+func _on_equip_charm() -> void:
+	_equip_item("accessory", "Moon Charm")
+
+func _refresh_equipment() -> void:
+	if not is_instance_valid(hunter_picker):
+		return
+	hunter_picker.clear()
+	for hunter in hunters:
+		hunter_picker.add_item("%s  •  Lv.%d" % [hunter.get("name", "Hunter"), int(hunter.get("level", 1))])
+	if hunters.is_empty():
+		selected_hunter_index = 0
+		equipment_status.text = "No Hunter selected."
+		return
+	selected_hunter_index = clampi(selected_hunter_index, 0, hunters.size() - 1)
+	hunter_picker.select(selected_hunter_index)
+	var hunter := _selected_hunter()
+	equipment_status.text = "Weapon: %s  |  Armor: %s  |  Accessory: %s\nBag: Sword %d  •  Armor %d  •  Charm %d" % [hunter.get("weapon", "—") if hunter.get("weapon", "") != "" else "None", hunter.get("armor", "—") if hunter.get("armor", "") != "" else "None", hunter.get("accessory", "—") if hunter.get("accessory", "") != "" else "None", inventory.get("Iron Sword", 0), inventory.get("Guard Armor", 0), inventory.get("Moon Charm", 0)]
 
 func _on_recruit() -> void:
 	if hunters.size() >= MAX_HUNTERS:
@@ -371,7 +457,7 @@ func _load_game() -> void:
 
 func _on_sell() -> void:
 	var count := 0
-	for item_name in inventory.keys():
+	for item_name in ["Slime Gel", "Iron Ore", "Wolf Fang", "Healing Herb"]:
 		count += int(inventory[item_name])
 		inventory[item_name] = 0
 	if count == 0:
@@ -401,12 +487,13 @@ func _refresh() -> void:
 		roster += "...and %d more Hunters\n" % (hunters.size() - display_count)
 	roster_status.text = roster + "Roster: %d/%d" % [hunters.size(), MAX_HUNTERS]
 	hunt_status.text = "AUTO HUNT: %s  •  Defeats: %d" % ["ON" if hunt_active else "OFF", defeats]
-	item_status.text = "Slime Gel %d  •  Iron Ore %d\nWolf Fang %d  •  Herb %d" % [inventory["Slime Gel"], inventory["Iron Ore"], inventory["Wolf Fang"], inventory["Healing Herb"]]
+	item_status.text = "Slime Gel %d  •  Iron Ore %d\nWolf Fang %d  •  Herb %d\nEquipment: Sword %d / Armor %d / Charm %d" % [inventory["Slime Gel"], inventory["Iron Ore"], inventory["Wolf Fang"], inventory["Healing Herb"], inventory.get("Iron Sword", 0), inventory.get("Guard Armor", 0), inventory.get("Moon Charm", 0)]
 	event_status.text = "SLIME KING INVASION\nBoss unlock: %d/10 defeats\nReward: 180 Gold + rare loot" % event_kills
 	if is_instance_valid(quest_status):
 		quest_status.text = "Defeats: %d/25  •  %s" % [quest_progress, "Claimed" if quest_claimed else "Reward: 250 Gold + 3 Herbs"]
 	if is_instance_valid(dungeon_status):
 		dungeon_status.text = "Next Floor: %d  •  Clears: %d\nGear Tier: %d" % [dungeon_floor, dungeon_clears, gear_level]
+	_refresh_equipment()
 	_save_game()
 
 func _log(message: String) -> void:
