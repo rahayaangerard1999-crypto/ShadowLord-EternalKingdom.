@@ -18,7 +18,12 @@ var global_chat_input: LineEdit
 var online_players_list: RichTextLabel
 var friends_log: RichTextLabel
 var friend_username_input: LineEdit
-var friend_id_input: LineEdit\nvar guild_name_input: LineEdit\nvar guild_search_input: LineEdit\nvar guild_id_input: LineEdit\nvar guild_member_id_input: LineEdit\nvar guild_log: RichTextLabel
+var friend_id_input: LineEdit
+var guild_name_input: LineEdit
+var guild_search_input: LineEdit
+var guild_id_input: LineEdit
+var guild_member_id_input: LineEdit
+var guild_log: RichTextLabel
 var guild_raid_log: RichTextLabel
 var market_item_input: LineEdit
 var market_quantity_input: LineEdit
@@ -27,10 +32,9 @@ var market_listing_id_input: LineEdit
 var market_log: RichTextLabel
 
 func _ready() -> void:
+    _show_loading_screen()
+    await get_tree().process_frame
     _build_world()
-    # Spawn the local player immediately so its Camera3D becomes active on first launch.
-    # Previously the player was only spawned after connecting to a multiplayer server,
-    # leaving a fresh offline launch with no active camera and a black screen.
     _spawn_local_player()
     _build_ui()
     var kingdom_hud := preload("res://scripts/kingdom_manager.gd").new()
@@ -40,6 +44,30 @@ func _ready() -> void:
         is_server_mode = true
         _start_server()
         menu_panel.hide()
+    _hide_loading_screen()
+
+func _show_loading_screen() -> void:
+    var layer := CanvasLayer.new()
+    layer.name = "StartupLoading"
+    layer.layer = 100
+    add_child(layer)
+    var backdrop := ColorRect.new()
+    backdrop.color = Color(0.025, 0.035, 0.065, 1.0)
+    backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(backdrop)
+    var label := Label.new()
+    label.text = "SHADOWLORD: ETERNAL KINGDOM\nMemuat kerajaan..."
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    label.add_theme_font_size_override("font_size", 22)
+    label.add_theme_color_override("font_color", Color(0.86, 0.78, 0.55))
+    backdrop.add_child(label)
+
+func _hide_loading_screen() -> void:
+    var loading := get_node_or_null("StartupLoading")
+    if loading != null:
+        loading.queue_free()
 
 func _build_world() -> void:
     var environment := WorldEnvironment.new()
@@ -149,14 +177,29 @@ func _build_ui() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
 
+    var viewport_size := get_viewport().get_visible_rect().size
+    var menu_toggle := Button.new()
+    menu_toggle.text = "MENU"
+    menu_toggle.position = Vector2(12, 10)
+    menu_toggle.custom_minimum_size = Vector2(64, 42)
+    layer.add_child(menu_toggle)
+
     menu_panel = PanelContainer.new()
-    menu_panel.position = Vector2(20, 20)
-    menu_panel.custom_minimum_size = Vector2(300, 0)
+    menu_panel.position = Vector2(12, 60)
+    menu_panel.custom_minimum_size = Vector2(minf(360.0, viewport_size.x * 0.92), minf(560.0, viewport_size.y * 0.78))
     layer.add_child(menu_panel)
+    menu_toggle.pressed.connect(func(): menu_panel.visible = not menu_panel.visible)
+
+    var menu_scroll := ScrollContainer.new()
+    menu_scroll.custom_minimum_size = Vector2(minf(340.0, viewport_size.x * 0.88), minf(540.0, viewport_size.y * 0.74))
+    menu_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    menu_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    menu_panel.add_child(menu_scroll)
 
     var menu := VBoxContainer.new()
+    menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     menu.add_theme_constant_override("separation", 8)
-    menu_panel.add_child(menu)
+    menu_scroll.add_child(menu)
 
     var title := Label.new()
     title.text = "SHADOWLORD: ETERNAL KINGDOM"
