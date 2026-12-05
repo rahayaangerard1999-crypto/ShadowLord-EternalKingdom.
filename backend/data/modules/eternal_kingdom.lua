@@ -282,7 +282,7 @@ end
 
 local function market_browse(context, payload)
     if not context.user_id or context.user_id == "" then error("Authentication required.") end
-    local rows, err = nk.storage_list("", "player_market_listings", 100)
+    local rows, err = nk.storage_list(nil, "player_market_listings", 100)
     if err then error("Pasar tidak dapat dimuat.") end
     local listings = {}
     for _, row in ipairs(rows) do
