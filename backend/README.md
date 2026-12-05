@@ -12,7 +12,7 @@ This folder provides a **local development stack** for Nakama + PostgreSQL. It d
 From the repository root:
 
 1. Copy `backend/.env.example` to `backend/.env`.
-2. Replace both placeholder values with long, unique local development secrets.
+2. Replace `POSTGRES_PASSWORD` with a long, unique local password. Keep `NAKAMA_SERVER_KEY=defaultkey` for this development client; if you change it, also change `CLIENT_API_KEY` in `godot/scripts/nakama_auth.gd` to the exact same value. The Nakama client key is public client configuration, not an admin credential.
 3. Run:
 
    ```sh
