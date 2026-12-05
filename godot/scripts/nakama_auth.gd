@@ -147,11 +147,14 @@ func get_session_token() -> String:
 
 signal realtime_world_joined(match_id: String)
 signal realtime_world_failed(message: String)
+signal global_chat_message_received(sender: String, message: String)
+signal global_chat_presence_changed(message: String)
 
 var _nakama_client: Variant
 var _nakama_socket: Variant
 var _multiplayer_bridge: Variant
 var _world_match_id := ""
+var _global_channel_id := ""
 
 func connect_realtime_world(match_name: String = "eternal-kingdom-global") -> void:
 	if _session_token.is_empty():
@@ -175,11 +178,18 @@ func connect_realtime_world(match_name: String = "eternal-kingdom-global") -> vo
 		return
 	_nakama_socket = nakama_singleton.create_socket_from(_nakama_client)
 	_nakama_socket.received_error.connect(_on_realtime_socket_error)
+	_nakama_socket.received_channel_message.connect(_on_global_chat_message)
+	_nakama_socket.received_channel_presence.connect(_on_global_chat_presence)
 	_nakama_socket.closed.connect(_on_realtime_socket_closed)
 	var connected_result: Variant = await _nakama_socket.connect_async(restored_session)
 	if connected_result != null and connected_result is Object and connected_result.has_method("is_exception") and connected_result.is_exception():
 		realtime_world_failed.emit("Koneksi realtime gagal: " + str(connected_result.get_exception()))
 		return
+	var channel_result: Variant = await _nakama_socket.join_chat_async("eternal_kingdom_global", 3, true, false)
+	if channel_result == null or (channel_result is Object and channel_result.has_method("is_exception") and channel_result.is_exception()):
+		realtime_world_failed.emit("Dunia tersambung, tetapi chat global gagal: " + str(channel_result))
+		return
+	_global_channel_id = str(channel_result.id)
 	var bridge_script := load("res://addons/com.heroiclabs.nakama/utils/NakamaMultiplayerBridge.gd")
 	if bridge_script == null:
 		realtime_world_failed.emit("Nakama multiplayer bridge tidak ditemukan.")
@@ -195,6 +205,26 @@ func _on_realtime_match_joined() -> void:
 
 func _on_realtime_match_join_error(exception: Variant) -> void:
 	realtime_world_failed.emit("Gagal masuk dunia online: " + str(exception))
+
+func _on_global_chat_message(message: Variant) -> void:
+	var sender := str(message.username)
+	var content: Variant = JSON.parse_string(str(message.content))
+	if content is Dictionary:
+		global_chat_message_received.emit(sender, str(content.get("text", "")))
+
+func _on_global_chat_presence(event: Variant) -> void:
+	var joins: Array = event.joins if event.joins is Array else []
+	var leaves: Array = event.leaves if event.leaves is Array else []
+	for presence in joins:
+		global_chat_presence_changed.emit("%s bergabung ke chat." % str(presence.username))
+	for presence in leaves:
+		global_chat_presence_changed.emit("%s meninggalkan chat." % str(presence.username))
+
+func send_global_chat(message: String) -> void:
+	var clean_message := message.strip_edges()
+	if clean_message.is_empty() or _global_channel_id.is_empty() or _nakama_socket == null:
+		return
+	await _nakama_socket.write_chat_message_async(_global_channel_id, {"text": clean_message.substr(0, 240)})
 
 func _on_realtime_socket_error(exception: Variant) -> void:
 	realtime_world_failed.emit("Gangguan koneksi realtime: " + str(exception))
@@ -212,6 +242,9 @@ func get_world_match_id() -> String:
 	return _world_match_id
 
 func leave_realtime_world() -> void:
+	if not _global_channel_id.is_empty() and _nakama_socket != null:
+		await _nakama_socket.leave_chat_async(_global_channel_id)
+		_global_channel_id = ""
 	if _multiplayer_bridge != null:
 		await _multiplayer_bridge.leave()
 	if _nakama_socket != null:
