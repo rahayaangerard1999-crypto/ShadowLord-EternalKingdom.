@@ -216,9 +216,6 @@ nk.register_rpc(guild_raid_status, "guild_raid_status")
 
 nk.register_rpc(guild_raid_attack, "guild_raid_attack")
 
-return M
-
-
 -- Secure player bazaar prototype. Items must already exist in server-owned inventory.
 -- Clients cannot create inventory through these RPCs; only server gameplay rewards may do so.
 local MARKET_ITEMS = {
@@ -370,4 +367,7 @@ end
 nk.register_rpc(market_list, "market_list")
 nk.register_rpc(market_browse, "market_browse")
 nk.register_rpc(market_buy, "market_buy")
+
 nk.register_rpc(market_cancel, "market_cancel")
+
+return M
