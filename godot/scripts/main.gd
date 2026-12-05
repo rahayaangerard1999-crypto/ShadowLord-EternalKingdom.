@@ -200,9 +200,17 @@ func _build_ui() -> void:
     menu.add_child(host_button)
 
     var join_button := Button.new()
-    join_button.text = "Join Server"
+    join_button.text = "Join Server (LAN)"
     join_button.pressed.connect(_join_server)
     menu.add_child(join_button)
+
+    var online_button := Button.new()
+    online_button.text = "Masuk Dunia Online"
+    online_button.pressed.connect(_join_nakama_world)
+    menu.add_child(online_button)
+
+    NakamaAuth.realtime_world_joined.connect(_on_nakama_world_joined)
+    NakamaAuth.realtime_world_failed.connect(_on_nakama_world_failed)
 
     status_label = Label.new()
     status_label.text = "Pilih Daftar atau Login untuk akun online."
@@ -253,6 +261,32 @@ func _add_action_button(parent: GridContainer, caption: String, action: String) 
         button.button_up.connect(func(): Input.action_release(action))
     parent.add_child(button)
 
+func _join_nakama_world() -> void:
+    NakamaAuth.configure_server(address_input.text, 7350)
+    if not NakamaAuth.is_authenticated():
+        _set_status("Login akun Nakama terlebih dahulu.")
+        return
+    _set_status("Menghubungkan ke dunia Eternal Kingdom...")
+    NakamaAuth.connect_realtime_world("eternal-kingdom-global")
+
+func _on_nakama_world_joined(match_id: String) -> void:
+    var nakama_peer := NakamaAuth.get_multiplayer_peer()
+    if nakama_peer == null:
+        _set_status("Bridge online gagal menyiapkan koneksi pemain.")
+        return
+    multiplayer.multiplayer_peer = nakama_peer
+    if not multiplayer.peer_connected.is_connected(_on_peer_connected):
+        multiplayer.peer_connected.connect(_on_peer_connected)
+    if not multiplayer.peer_disconnected.is_connected(_on_peer_disconnected):
+        multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+    _spawn_local_player()
+    if not multiplayer.is_server():
+        rpc_id(1, "request_existing_players")
+    _set_status("Masuk dunia online! Ruang: %s" % match_id)
+
+func _on_nakama_world_failed(message: String) -> void:
+    _set_status(message)
+
 func _register_online_account() -> void:
     NakamaAuth.configure_server(address_input.text, 7350)
     NakamaAuth.register_account(email_input.text, password_input.text, username_input.text)
@@ -301,7 +335,8 @@ func _on_connected_to_server() -> void:
     rpc_id(1, "request_existing_players")
 
 func _on_peer_connected(peer_id: int) -> void:
-    rpc("spawn_remote_player", peer_id)
+    if multiplayer.is_server():
+        rpc("spawn_remote_player", peer_id)
 
 func _on_peer_disconnected(peer_id: int) -> void:
     _remove_remote_player(peer_id)
