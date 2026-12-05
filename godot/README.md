@@ -33,3 +33,6 @@ This is an early networking foundation, not a production MMO backend. ENet host/
 2. Add server-authoritative combat, monsters, and loot.
 3. Add account/login and persistent player data.
 4. Deploy a dedicated server and test real internet multiplayer.
+
+
+Build pipeline is maintained in `.github/workflows/godot-android.yml` and runs on changes to this project.
