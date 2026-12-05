@@ -59,12 +59,25 @@ func _ready() -> void:
 
 func _build_hud() -> void:
 	var panel := PanelContainer.new()
-	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -340
-	panel.offset_right = -18
-	panel.offset_top = 18
-	panel.offset_bottom = 590
-	panel.custom_minimum_size = Vector2(322, 0)
+	var viewport_size := get_viewport().get_visible_rect().size
+	if viewport_size.x < 700.0:
+		panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		panel.anchor_left = 0.03
+		panel.anchor_right = 0.97
+		panel.anchor_top = 0.58
+		panel.anchor_bottom = 0.98
+		panel.offset_left = 0
+		panel.offset_right = 0
+		panel.offset_top = 0
+		panel.offset_bottom = 0
+		panel.custom_minimum_size = Vector2(0, 0)
+	else:
+		panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		panel.offset_left = -340
+		panel.offset_right = -18
+		panel.offset_top = 18
+		panel.offset_bottom = 590
+		panel.custom_minimum_size = Vector2(322, 0)
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.035, 0.05, 0.085, 0.94)
 	panel_style.border_color = Color(0.56, 0.43, 0.22, 0.95)
@@ -75,7 +88,10 @@ func _build_hud() -> void:
 	add_child(panel)
 
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(296, 540)
+	if viewport_size.x < 700.0:
+		scroll.custom_minimum_size = Vector2(maxf(180.0, viewport_size.x * 0.88), maxf(180.0, viewport_size.y * 0.34))
+	else:
+		scroll.custom_minimum_size = Vector2(296, 540)
 	panel.add_child(scroll)
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
