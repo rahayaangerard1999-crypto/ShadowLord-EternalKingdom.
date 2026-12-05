@@ -49,6 +49,10 @@ jobs:
         working-directory: godot
         run: godot --headless --editor --path . --quit
 
+      - name: Install Android build template into project
+        working-directory: godot
+        run: godot --headless --editor --path . --install-android-build-template --quit
+
       - name: Export Android APK
         working-directory: godot
         run: |
