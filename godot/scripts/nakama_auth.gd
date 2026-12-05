@@ -160,184 +160,184 @@ var _world_match_id := ""
 var _global_channel_id := ""
 
 func connect_realtime_world(match_name: String = "eternal-kingdom-global") -> void:
-	if _session_token.is_empty():
-		realtime_world_failed.emit("Login akun terlebih dahulu.")
-		return
-	if not ResourceLoader.exists("res://addons/com.heroiclabs.nakama/Nakama.gd"):
-		realtime_world_failed.emit("SDK Nakama belum terpasang. Jalankan setup SDK proyek.")
-		return
-	var nakama_singleton := get_node_or_null("/root/Nakama")
-	if nakama_singleton == null:
-		realtime_world_failed.emit("Autoload Nakama tidak ditemukan.")
-		return
-	var client_script := load("res://addons/com.heroiclabs.nakama/client/NakamaClient.gd")
-	if client_script == null:
-		realtime_world_failed.emit("NakamaClient.gd tidak ditemukan.")
-		return
-	_nakama_client = nakama_singleton.create_client(CLIENT_API_KEY, server_host, server_port, "http")
-	var restored_session: Variant = client_script.restore_session(_session_token)
-	if restored_session == null or restored_session.expired:
-		realtime_world_failed.emit("Sesi akun kedaluwarsa. Silakan login ulang.")
-		return
-	_active_session = restored_session
-	_nakama_socket = nakama_singleton.create_socket_from(_nakama_client)
-	_nakama_socket.received_error.connect(_on_realtime_socket_error)
-	_nakama_socket.received_channel_message.connect(_on_global_chat_message)
-	_nakama_socket.received_channel_presence.connect(_on_global_chat_presence)
-	_nakama_socket.closed.connect(_on_realtime_socket_closed)
-	var connected_result: Variant = await _nakama_socket.connect_async(restored_session)
-	if connected_result != null and connected_result is Object and connected_result.has_method("is_exception") and connected_result.is_exception():
-		realtime_world_failed.emit("Koneksi realtime gagal: " + str(connected_result.get_exception()))
-		return
-	var channel_result: Variant = await _nakama_socket.join_chat_async("eternal_kingdom_global", 3, true, false)
-	if channel_result == null or (channel_result is Object and channel_result.has_method("is_exception") and channel_result.is_exception()):
-		realtime_world_failed.emit("Dunia tersambung, tetapi chat global gagal: " + str(channel_result))
-		return
-	_global_channel_id = str(channel_result.id)
-	var bridge_script := load("res://addons/com.heroiclabs.nakama/utils/NakamaMultiplayerBridge.gd")
-	if bridge_script == null:
-		realtime_world_failed.emit("Nakama multiplayer bridge tidak ditemukan.")
-		return
-	_multiplayer_bridge = bridge_script.new(_nakama_socket)
-	_multiplayer_bridge.match_joined.connect(_on_realtime_match_joined)
-	_multiplayer_bridge.match_join_error.connect(_on_realtime_match_join_error)
-	_multiplayer_bridge.join_named_match(match_name)
+    if _session_token.is_empty():
+        realtime_world_failed.emit("Login akun terlebih dahulu.")
+        return
+    if not ResourceLoader.exists("res://addons/com.heroiclabs.nakama/Nakama.gd"):
+        realtime_world_failed.emit("SDK Nakama belum terpasang. Jalankan setup SDK proyek.")
+        return
+    var nakama_singleton := get_node_or_null("/root/Nakama")
+    if nakama_singleton == null:
+        realtime_world_failed.emit("Autoload Nakama tidak ditemukan.")
+        return
+    var client_script := load("res://addons/com.heroiclabs.nakama/client/NakamaClient.gd")
+    if client_script == null:
+        realtime_world_failed.emit("NakamaClient.gd tidak ditemukan.")
+        return
+    _nakama_client = nakama_singleton.create_client(CLIENT_API_KEY, server_host, server_port, "http")
+    var restored_session: Variant = client_script.restore_session(_session_token)
+    if restored_session == null or restored_session.expired:
+        realtime_world_failed.emit("Sesi akun kedaluwarsa. Silakan login ulang.")
+        return
+    _active_session = restored_session
+    _nakama_socket = nakama_singleton.create_socket_from(_nakama_client)
+    _nakama_socket.received_error.connect(_on_realtime_socket_error)
+    _nakama_socket.received_channel_message.connect(_on_global_chat_message)
+    _nakama_socket.received_channel_presence.connect(_on_global_chat_presence)
+    _nakama_socket.closed.connect(_on_realtime_socket_closed)
+    var connected_result: Variant = await _nakama_socket.connect_async(restored_session)
+    if connected_result != null and connected_result is Object and connected_result.has_method("is_exception") and connected_result.is_exception():
+        realtime_world_failed.emit("Koneksi realtime gagal: " + str(connected_result.get_exception()))
+        return
+    var channel_result: Variant = await _nakama_socket.join_chat_async("eternal_kingdom_global", 3, true, false)
+    if channel_result == null or (channel_result is Object and channel_result.has_method("is_exception") and channel_result.is_exception()):
+        realtime_world_failed.emit("Dunia tersambung, tetapi chat global gagal: " + str(channel_result))
+        return
+    _global_channel_id = str(channel_result.id)
+    var bridge_script := load("res://addons/com.heroiclabs.nakama/utils/NakamaMultiplayerBridge.gd")
+    if bridge_script == null:
+        realtime_world_failed.emit("Nakama multiplayer bridge tidak ditemukan.")
+        return
+    _multiplayer_bridge = bridge_script.new(_nakama_socket)
+    _multiplayer_bridge.match_joined.connect(_on_realtime_match_joined)
+    _multiplayer_bridge.match_join_error.connect(_on_realtime_match_join_error)
+    _multiplayer_bridge.join_named_match(match_name)
 
 func _on_realtime_match_joined() -> void:
-	_world_match_id = str(_multiplayer_bridge.match_id)
-	realtime_world_joined.emit(_world_match_id)
+    _world_match_id = str(_multiplayer_bridge.match_id)
+    realtime_world_joined.emit(_world_match_id)
 
 func _on_realtime_match_join_error(exception: Variant) -> void:
-	realtime_world_failed.emit("Gagal masuk dunia online: " + str(exception))
+    realtime_world_failed.emit("Gagal masuk dunia online: " + str(exception))
 
 func _on_global_chat_message(message: Variant) -> void:
-	var sender := str(message.username)
-	var content: Variant = JSON.parse_string(str(message.content))
-	if content is Dictionary:
-		global_chat_message_received.emit(sender, str(content.get("text", "")))
+    var sender := str(message.username)
+    var content: Variant = JSON.parse_string(str(message.content))
+    if content is Dictionary:
+        global_chat_message_received.emit(sender, str(content.get("text", "")))
 
 func _on_global_chat_presence(event: Variant) -> void:
-	var joins: Array = event.joins if event.joins is Array else []
-	var leaves: Array = event.leaves if event.leaves is Array else []
-	for presence in joins:
-		global_chat_presence_changed.emit("%s bergabung ke chat." % str(presence.username))
-	for presence in leaves:
-		global_chat_presence_changed.emit("%s meninggalkan chat." % str(presence.username))
+    var joins: Array = event.joins if event.joins is Array else []
+    var leaves: Array = event.leaves if event.leaves is Array else []
+    for presence in joins:
+        global_chat_presence_changed.emit("%s bergabung ke chat." % str(presence.username))
+    for presence in leaves:
+        global_chat_presence_changed.emit("%s meninggalkan chat." % str(presence.username))
 
 func send_global_chat(message: String) -> void:
-	var clean_message := message.strip_edges()
-	if clean_message.is_empty() or _global_channel_id.is_empty() or _nakama_socket == null:
-		return
-	await _nakama_socket.write_chat_message_async(_global_channel_id, {"text": clean_message.substr(0, 240)})
+    var clean_message := message.strip_edges()
+    if clean_message.is_empty() or _global_channel_id.is_empty() or _nakama_socket == null:
+        return
+    await _nakama_socket.write_chat_message_async(_global_channel_id, {"text": clean_message.substr(0, 240)})
 
 func _on_realtime_socket_error(exception: Variant) -> void:
-	realtime_world_failed.emit("Gangguan koneksi realtime: " + str(exception))
+    realtime_world_failed.emit("Gangguan koneksi realtime: " + str(exception))
 
 func _on_realtime_socket_closed() -> void:
-	_world_match_id = ""
-	realtime_world_failed.emit("Koneksi dunia online terputus.")
+    _world_match_id = ""
+    realtime_world_failed.emit("Koneksi dunia online terputus.")
 
 func get_multiplayer_peer() -> MultiplayerPeer:
-	if _multiplayer_bridge == null:
-		return null
-	return _multiplayer_bridge.multiplayer_peer
+    if _multiplayer_bridge == null:
+        return null
+    return _multiplayer_bridge.multiplayer_peer
 
 func get_world_match_id() -> String:
-	return _world_match_id
+    return _world_match_id
 
 func send_friend_request(username: String) -> void:
-	var clean_name := username.strip_edges()
-	if _active_session == null or _nakama_client == null:
-		friends_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
-		return
-	if clean_name.is_empty():
-		friends_action_result.emit("Masukkan username pemain.")
-		return
-	var result: Variant = await _nakama_client.add_friends_async(_active_session, null, PackedStringArray([clean_name]))
-	if _is_nakama_exception(result):
-		friends_action_result.emit("Permintaan teman gagal: " + str(result.get_exception()))
-		return
-	friends_action_result.emit("Permintaan pertemanan dikirim ke %s." % clean_name)
-	await refresh_friends()
+    var clean_name := username.strip_edges()
+    if _active_session == null or _nakama_client == null:
+        friends_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
+        return
+    if clean_name.is_empty():
+        friends_action_result.emit("Masukkan username pemain.")
+        return
+    var result: Variant = await _nakama_client.add_friends_async(_active_session, null, PackedStringArray([clean_name]))
+    if _is_nakama_exception(result):
+        friends_action_result.emit("Permintaan teman gagal: " + str(result.get_exception()))
+        return
+    friends_action_result.emit("Permintaan pertemanan dikirim ke %s." % clean_name)
+    await refresh_friends()
 
 func accept_friend_request(user_id: String) -> void:
-	if _active_session == null or _nakama_client == null:
-		friends_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
-		return
-	var clean_id := user_id.strip_edges()
-	if clean_id.is_empty():
-		return
-	var result: Variant = await _nakama_client.add_friends_async(_active_session, PackedStringArray([clean_id]))
-	if _is_nakama_exception(result):
-		friends_action_result.emit("Gagal menerima permintaan: " + str(result.get_exception()))
-		return
-	friends_action_result.emit("Permintaan teman diterima.")
-	await refresh_friends()
+    if _active_session == null or _nakama_client == null:
+        friends_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
+        return
+    var clean_id := user_id.strip_edges()
+    if clean_id.is_empty():
+        return
+    var result: Variant = await _nakama_client.add_friends_async(_active_session, PackedStringArray([clean_id]))
+    if _is_nakama_exception(result):
+        friends_action_result.emit("Gagal menerima permintaan: " + str(result.get_exception()))
+        return
+    friends_action_result.emit("Permintaan teman diterima.")
+    await refresh_friends()
 
 func remove_friend(user_id: String) -> void:
-	if _active_session == null or _nakama_client == null:
-		friends_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
-		return
-	var result: Variant = await _nakama_client.delete_friends_async(_active_session, PackedStringArray([user_id]))
-	if _is_nakama_exception(result):
-		friends_action_result.emit("Gagal menghapus teman: " + str(result.get_exception()))
-		return
-	friends_action_result.emit("Teman dihapus.")
-	await refresh_friends()
+    if _active_session == null or _nakama_client == null:
+        friends_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
+        return
+    var result: Variant = await _nakama_client.delete_friends_async(_active_session, PackedStringArray([user_id]))
+    if _is_nakama_exception(result):
+        friends_action_result.emit("Gagal menghapus teman: " + str(result.get_exception()))
+        return
+    friends_action_result.emit("Teman dihapus.")
+    await refresh_friends()
 
 func refresh_friends() -> void:
-	if _active_session == null or _nakama_client == null:
-		friends_updated.emit("Login dan hubungkan ke dunia online untuk melihat teman.")
-		return
-	var result: Variant = await _nakama_client.list_friends_async(_active_session)
-	if _is_nakama_exception(result):
-		friends_action_result.emit("Gagal memuat teman: " + str(result.get_exception()))
-		return
-	var entries := PackedStringArray()
-	var friends: Variant = _read_nakama_field(result, "friends")
-	if friends is Array:
-		for friend in friends:
-			var user: Variant = _read_nakama_field(friend, "user")
-			var username := str(_read_nakama_field(user, "username"))
-			var user_id := str(_read_nakama_field(user, "id"))
-			var state := int(_read_nakama_field(friend, "state"))
-			var label := "Teman"
-			if state == 1:
-				label = "Menunggu diterima"
-			elif state == 2:
-				label = "Permintaan masuk — gunakan ID untuk menerima"
-			elif state == 3:
-				label = "Diblokir"
-			entries.append("%s | %s | ID: %s" % [username, label, user_id])
-	if entries.is_empty():
-		friends_updated.emit("Belum ada teman. Cari username untuk mengirim permintaan.")
-	else:
-		friends_updated.emit("\\n".join(entries))
+    if _active_session == null or _nakama_client == null:
+        friends_updated.emit("Login dan hubungkan ke dunia online untuk melihat teman.")
+        return
+    var result: Variant = await _nakama_client.list_friends_async(_active_session)
+    if _is_nakama_exception(result):
+        friends_action_result.emit("Gagal memuat teman: " + str(result.get_exception()))
+        return
+    var entries := PackedStringArray()
+    var friends: Variant = _read_nakama_field(result, "friends")
+    if friends is Array:
+        for friend in friends:
+            var user: Variant = _read_nakama_field(friend, "user")
+            var username := str(_read_nakama_field(user, "username"))
+            var user_id := str(_read_nakama_field(user, "id"))
+            var state := int(_read_nakama_field(friend, "state"))
+            var label := "Teman"
+            if state == 1:
+                label = "Menunggu diterima"
+            elif state == 2:
+                label = "Permintaan masuk — gunakan ID untuk menerima"
+            elif state == 3:
+                label = "Diblokir"
+            entries.append("%s | %s | ID: %s" % [username, label, user_id])
+    if entries.is_empty():
+        friends_updated.emit("Belum ada teman. Cari username untuk mengirim permintaan.")
+    else:
+        friends_updated.emit("\\n".join(entries))
 
 func _read_nakama_field(value: Variant, field: String) -> Variant:
-	if value is Dictionary:
-		return value.get(field, "")
-	if value is Object:
-		return value.get(field)
-	return ""
+    if value is Dictionary:
+        return value.get(field, "")
+    if value is Object:
+        return value.get(field)
+    return ""
 
 func _is_nakama_exception(value: Variant) -> bool:
-	return value is Object and value.has_method("is_exception") and value.is_exception()
+    return value is Object and value.has_method("is_exception") and value.is_exception()
 
 
 
 func leave_realtime_world() -> void:
-	if not _global_channel_id.is_empty() and _nakama_socket != null:
-		await _nakama_socket.leave_chat_async(_global_channel_id)
-		_global_channel_id = ""
-	if _multiplayer_bridge != null:
-		await _multiplayer_bridge.leave()
-	if _nakama_socket != null:
-		_nakama_socket.close()
-	_multiplayer_bridge = null
-	_nakama_socket = null
-	_nakama_client = null
-	_world_match_id = ""
+    if not _global_channel_id.is_empty() and _nakama_socket != null:
+        await _nakama_socket.leave_chat_async(_global_channel_id)
+        _global_channel_id = ""
+    if _multiplayer_bridge != null:
+        await _multiplayer_bridge.leave()
+    if _nakama_socket != null:
+        _nakama_socket.close()
+    _multiplayer_bridge = null
+    _nakama_socket = null
+    _nakama_client = null
+    _world_match_id = ""
 
 
 signal guilds_updated(display_text: String)
@@ -345,285 +345,285 @@ signal guild_action_result(message: String)
 var _active_guild_id := ""
 
 func create_online_guild(guild_name: String, description: String) -> void:
-	if _active_session == null or _nakama_client == null:
-		guild_action_result.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
-		return
-	var clean_name := guild_name.strip_edges()
-	if clean_name.length() < 3 or clean_name.length() > 32:
-		guild_action_result.emit("Nama guild harus 3–32 karakter.")
-		return
-	var result: Variant = await _nakama_client.create_group_async(_active_session, clean_name, description.strip_edges(), null, "id", true, 50)
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Gagal membuat guild: " + str(result.get_exception()))
-		return
-	_active_guild_id = str(_read_nakama_field(result, "id"))
-	guild_action_result.emit("Guild berhasil dibuat: %s" % clean_name)
-	await refresh_online_guild_members()
+    if _active_session == null or _nakama_client == null:
+        guild_action_result.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
+        return
+    var clean_name := guild_name.strip_edges()
+    if clean_name.length() < 3 or clean_name.length() > 32:
+        guild_action_result.emit("Nama guild harus 3–32 karakter.")
+        return
+    var result: Variant = await _nakama_client.create_group_async(_active_session, clean_name, description.strip_edges(), null, "id", true, 50)
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Gagal membuat guild: " + str(result.get_exception()))
+        return
+    _active_guild_id = str(_read_nakama_field(result, "id"))
+    guild_action_result.emit("Guild berhasil dibuat: %s" % clean_name)
+    await refresh_online_guild_members()
 
 func search_online_guilds(name_filter: String = "") -> void:
-	if _active_session == null or _nakama_client == null:
-		guilds_updated.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
-		return
-	var result: Variant = await _nakama_client.list_groups_async(_active_session, name_filter.strip_edges(), 20, null, "id", null, true)
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Gagal mencari guild: " + str(result.get_exception()))
-		return
-	var entries := PackedStringArray()
-	var groups: Variant = _read_nakama_field(result, "groups")
-	if groups is Array:
-		for group in groups:
-			var gid := str(_read_nakama_field(group, "id"))
-			var gname := str(_read_nakama_field(group, "name"))
-			var count := int(_read_nakama_field(group, "edge_count"))
-			entries.append("%s | Anggota: %d | ID: %s" % [gname, count, gid])
-	guilds_updated.emit("\\n".join(entries) if not entries.is_empty() else "Belum ada guild yang cocok.")
+    if _active_session == null or _nakama_client == null:
+        guilds_updated.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
+        return
+    var result: Variant = await _nakama_client.list_groups_async(_active_session, name_filter.strip_edges(), 20, null, "id", null, true)
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Gagal mencari guild: " + str(result.get_exception()))
+        return
+    var entries := PackedStringArray()
+    var groups: Variant = _read_nakama_field(result, "groups")
+    if groups is Array:
+        for group in groups:
+            var gid := str(_read_nakama_field(group, "id"))
+            var gname := str(_read_nakama_field(group, "name"))
+            var count := int(_read_nakama_field(group, "edge_count"))
+            entries.append("%s | Anggota: %d | ID: %s" % [gname, count, gid])
+    guilds_updated.emit("\\n".join(entries) if not entries.is_empty() else "Belum ada guild yang cocok.")
 
 func join_online_guild(group_id: String) -> void:
-	if _active_session == null or _nakama_client == null:
-		guild_action_result.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
-		return
-	var gid := group_id.strip_edges()
-	if gid.is_empty():
-		guild_action_result.emit("Masukkan ID guild.")
-		return
-	var result: Variant = await _nakama_client.join_group_async(_active_session, gid)
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Gagal bergabung: " + str(result.get_exception()))
-		return
-	_active_guild_id = gid
-	guild_action_result.emit("Berhasil bergabung / permintaan bergabung dikirim.")
-	await refresh_online_guild_members()
+    if _active_session == null or _nakama_client == null:
+        guild_action_result.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
+        return
+    var gid := group_id.strip_edges()
+    if gid.is_empty():
+        guild_action_result.emit("Masukkan ID guild.")
+        return
+    var result: Variant = await _nakama_client.join_group_async(_active_session, gid)
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Gagal bergabung: " + str(result.get_exception()))
+        return
+    _active_guild_id = gid
+    guild_action_result.emit("Berhasil bergabung / permintaan bergabung dikirim.")
+    await refresh_online_guild_members()
 
 func invite_online_guild_member(user_id: String) -> void:
-	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
-		guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
-		return
-	var uid := user_id.strip_edges()
-	if uid.is_empty():
-		guild_action_result.emit("Masukkan ID pemain.")
-		return
-	var result: Variant = await _nakama_client.add_group_users_async(_active_session, _active_guild_id, PackedStringArray([uid]))
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Undangan guild gagal: " + str(result.get_exception()))
-		return
-	guild_action_result.emit("Undangan / penambahan anggota dikirim.")
-	await refresh_online_guild_members()
+    if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+        guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
+        return
+    var uid := user_id.strip_edges()
+    if uid.is_empty():
+        guild_action_result.emit("Masukkan ID pemain.")
+        return
+    var result: Variant = await _nakama_client.add_group_users_async(_active_session, _active_guild_id, PackedStringArray([uid]))
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Undangan guild gagal: " + str(result.get_exception()))
+        return
+    guild_action_result.emit("Undangan / penambahan anggota dikirim.")
+    await refresh_online_guild_members()
 
 func refresh_online_guild_members() -> void:
-	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
-		guilds_updated.emit("Cari atau pilih guild menggunakan ID untuk melihat anggota.")
-		return
-	var result: Variant = await _nakama_client.list_group_users_async(_active_session, _active_guild_id, null, 50, null)
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Gagal memuat anggota: " + str(result.get_exception()))
-		return
-	var entries := PackedStringArray()
-	var members: Variant = _read_nakama_field(result, "group_users")
-	if members is Array:
-		for member in members:
-			var user: Variant = _read_nakama_field(member, "user")
-			var uname := str(_read_nakama_field(user, "username"))
-			var uid := str(_read_nakama_field(user, "id"))
-			var state := int(_read_nakama_field(member, "state"))
-			var role := "Anggota"
-			if state == 0:
-				role = "Pemilik"
-			elif state == 1:
-				role = "Admin"
-			elif state == 3:
-				role = "Permintaan bergabung"
-			entries.append("%s | %s | ID: %s" % [uname, role, uid])
-	guilds_updated.emit("\\n".join(entries) if not entries.is_empty() else "Daftar anggota kosong / belum dapat dilihat.")
+    if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+        guilds_updated.emit("Cari atau pilih guild menggunakan ID untuk melihat anggota.")
+        return
+    var result: Variant = await _nakama_client.list_group_users_async(_active_session, _active_guild_id, null, 50, null)
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Gagal memuat anggota: " + str(result.get_exception()))
+        return
+    var entries := PackedStringArray()
+    var members: Variant = _read_nakama_field(result, "group_users")
+    if members is Array:
+        for member in members:
+            var user: Variant = _read_nakama_field(member, "user")
+            var uname := str(_read_nakama_field(user, "username"))
+            var uid := str(_read_nakama_field(user, "id"))
+            var state := int(_read_nakama_field(member, "state"))
+            var role := "Anggota"
+            if state == 0:
+                role = "Pemilik"
+            elif state == 1:
+                role = "Admin"
+            elif state == 3:
+                role = "Permintaan bergabung"
+            entries.append("%s | %s | ID: %s" % [uname, role, uid])
+    guilds_updated.emit("\\n".join(entries) if not entries.is_empty() else "Daftar anggota kosong / belum dapat dilihat.")
 
 func leave_online_guild() -> void:
-	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
-		guild_action_result.emit("Belum ada guild aktif.")
-		return
-	var result: Variant = await _nakama_client.leave_group_async(_active_session, _active_guild_id)
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Gagal keluar dari guild: " + str(result.get_exception()))
-		return
-	_active_guild_id = ""
-	guild_action_result.emit("Kamu keluar dari guild.")
-	guilds_updated.emit("Belum memilih guild.")
+    if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+        guild_action_result.emit("Belum ada guild aktif.")
+        return
+    var result: Variant = await _nakama_client.leave_group_async(_active_session, _active_guild_id)
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Gagal keluar dari guild: " + str(result.get_exception()))
+        return
+    _active_guild_id = ""
+    guild_action_result.emit("Kamu keluar dari guild.")
+    guilds_updated.emit("Belum memilih guild.")
 
 
 func promote_online_guild_member(user_id: String) -> void:
-	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
-		guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
-		return
-	var uid := user_id.strip_edges()
-	if uid.is_empty():
-		guild_action_result.emit("Masukkan ID pemain.")
-		return
-	var result: Variant = await _nakama_client.promote_group_users_async(_active_session, _active_guild_id, PackedStringArray([uid]))
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Gagal menaikkan peran: " + str(result.get_exception()))
-		return
-	guild_action_result.emit("Peran anggota berhasil dinaikkan.")
-	await refresh_online_guild_members()
+    if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+        guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
+        return
+    var uid := user_id.strip_edges()
+    if uid.is_empty():
+        guild_action_result.emit("Masukkan ID pemain.")
+        return
+    var result: Variant = await _nakama_client.promote_group_users_async(_active_session, _active_guild_id, PackedStringArray([uid]))
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Gagal menaikkan peran: " + str(result.get_exception()))
+        return
+    guild_action_result.emit("Peran anggota berhasil dinaikkan.")
+    await refresh_online_guild_members()
 
 func demote_online_guild_member(user_id: String) -> void:
-	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
-		guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
-		return
-	var uid := user_id.strip_edges()
-	if uid.is_empty():
-		guild_action_result.emit("Masukkan ID pemain.")
-		return
-	var result: Variant = await _nakama_client.demote_group_users_async(_active_session, _active_guild_id, [uid])
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Gagal menurunkan peran: " + str(result.get_exception()))
-		return
-	guild_action_result.emit("Peran anggota berhasil diturunkan.")
-	await refresh_online_guild_members()
+    if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+        guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
+        return
+    var uid := user_id.strip_edges()
+    if uid.is_empty():
+        guild_action_result.emit("Masukkan ID pemain.")
+        return
+    var result: Variant = await _nakama_client.demote_group_users_async(_active_session, _active_guild_id, [uid])
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Gagal menurunkan peran: " + str(result.get_exception()))
+        return
+    guild_action_result.emit("Peran anggota berhasil diturunkan.")
+    await refresh_online_guild_members()
 
 func kick_online_guild_member(user_id: String) -> void:
-	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
-		guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
-		return
-	var uid := user_id.strip_edges()
-	if uid.is_empty():
-		guild_action_result.emit("Masukkan ID pemain.")
-		return
-	var result: Variant = await _nakama_client.kick_group_users_async(_active_session, _active_guild_id, PackedStringArray([uid]))
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Gagal mengeluarkan anggota: " + str(result.get_exception()))
-		return
-	guild_action_result.emit("Anggota dikeluarkan dari guild.")
-	await refresh_online_guild_members()
+    if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+        guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
+        return
+    var uid := user_id.strip_edges()
+    if uid.is_empty():
+        guild_action_result.emit("Masukkan ID pemain.")
+        return
+    var result: Variant = await _nakama_client.kick_group_users_async(_active_session, _active_guild_id, PackedStringArray([uid]))
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Gagal mengeluarkan anggota: " + str(result.get_exception()))
+        return
+    guild_action_result.emit("Anggota dikeluarkan dari guild.")
+    await refresh_online_guild_members()
 
 
 func attack_online_guild_raid() -> void:
-	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
-		guild_action_result.emit("Login dan pilih guild aktif sebelum ikut raid.")
-		return
-	var result: Variant = await _nakama_client.rpc_async(
-		_active_session,
-		"guild_raid_attack",
-		JSON.stringify({"group_id": _active_guild_id})
-	)
-	if _is_nakama_exception(result):
-		guild_action_result.emit("Guild Raid gagal: " + str(result.get_exception()))
-		return
-	var payload_text := str(_read_nakama_field(result, "payload"))
-	var parsed: Variant = JSON.parse_string(payload_text)
-	if not parsed is Dictionary:
-		guild_action_result.emit("Respons Guild Raid tidak valid.")
-		return
-	var message := str(parsed.get("message", "Raid selesai."))
-	message += " Damage: %d | HP Boss: %d/%d." % [
-		int(parsed.get("damage", 0)),
-		int(parsed.get("boss_hp", 0)),
-		int(parsed.get("boss_max_hp", 100000))
-	]
-	guild_action_result.emit(message)
-	guild_raid_status_updated.emit(_format_guild_raid_status(parsed))
-	await refresh_online_guild_raid_status()
+    if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+        guild_action_result.emit("Login dan pilih guild aktif sebelum ikut raid.")
+        return
+    var result: Variant = await _nakama_client.rpc_async(
+        _active_session,
+        "guild_raid_attack",
+        JSON.stringify({"group_id": _active_guild_id})
+    )
+    if _is_nakama_exception(result):
+        guild_action_result.emit("Guild Raid gagal: " + str(result.get_exception()))
+        return
+    var payload_text := str(_read_nakama_field(result, "payload"))
+    var parsed: Variant = JSON.parse_string(payload_text)
+    if not parsed is Dictionary:
+        guild_action_result.emit("Respons Guild Raid tidak valid.")
+        return
+    var message := str(parsed.get("message", "Raid selesai."))
+    message += " Damage: %d | HP Boss: %d/%d." % [
+        int(parsed.get("damage", 0)),
+        int(parsed.get("boss_hp", 0)),
+        int(parsed.get("boss_max_hp", 100000))
+    ]
+    guild_action_result.emit(message)
+    guild_raid_status_updated.emit(_format_guild_raid_status(parsed))
+    await refresh_online_guild_raid_status()
 
 signal guild_raid_status_updated(display_text: String)
 
 func _format_guild_raid_status(data: Dictionary) -> String:
-	var lines := PackedStringArray()
-	lines.append("BOSS GUILD — HP %d / %d" % [
-		int(data.get("boss_hp", 100000)), int(data.get("boss_max_hp", 100000))
-	])
-	if bool(data.get("defeated", false)):
-		lines.append("Boss dikalahkan! Hadiah sudah dibagikan.")
-	var ranking: Variant = data.get("ranking", [])
-	if ranking is Array:
-		lines.append("LEADERBOARD KONTRIBUSI")
-		for index in range(ranking.size()):
-			var entry: Variant = ranking[index]
-			lines.append("%d. %s — %d damage" % [
-				index + 1, str(entry.get("user_id", "Pemain")),
-				int(entry.get("damage", 0))
-			])
-	return "\\n".join(lines)
+    var lines := PackedStringArray()
+    lines.append("BOSS GUILD — HP %d / %d" % [
+        int(data.get("boss_hp", 100000)), int(data.get("boss_max_hp", 100000))
+    ])
+    if bool(data.get("defeated", false)):
+        lines.append("Boss dikalahkan! Hadiah sudah dibagikan.")
+    var ranking: Variant = data.get("ranking", [])
+    if ranking is Array:
+        lines.append("LEADERBOARD KONTRIBUSI")
+        for index in range(ranking.size()):
+            var entry: Variant = ranking[index]
+            lines.append("%d. %s — %d damage" % [
+                index + 1, str(entry.get("user_id", "Pemain")),
+                int(entry.get("damage", 0))
+            ])
+    return "\\n".join(lines)
 
 func refresh_online_guild_raid_status() -> void:
-	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
-		guild_raid_status_updated.emit("Pilih guild untuk melihat raid.")
-		return
-	var result: Variant = await _nakama_client.rpc_async(
-		_active_session, "guild_raid_status",
-		JSON.stringify({"group_id": _active_guild_id})
-	)
-	if _is_nakama_exception(result):
-		guild_raid_status_updated.emit("Gagal memuat status raid: " + str(result.get_exception()))
-		return
-	var parsed: Variant = JSON.parse_string(str(_read_nakama_field(result, "payload")))
-	if parsed is Dictionary:
-		guild_raid_status_updated.emit(_format_guild_raid_status(parsed))
-	else:
-		guild_raid_status_updated.emit("Data raid tidak valid.")
+    if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+        guild_raid_status_updated.emit("Pilih guild untuk melihat raid.")
+        return
+    var result: Variant = await _nakama_client.rpc_async(
+        _active_session, "guild_raid_status",
+        JSON.stringify({"group_id": _active_guild_id})
+    )
+    if _is_nakama_exception(result):
+        guild_raid_status_updated.emit("Gagal memuat status raid: " + str(result.get_exception()))
+        return
+    var parsed: Variant = JSON.parse_string(str(_read_nakama_field(result, "payload")))
+    if parsed is Dictionary:
+        guild_raid_status_updated.emit(_format_guild_raid_status(parsed))
+    else:
+        guild_raid_status_updated.emit("Data raid tidak valid.")
 
 
 signal market_updated(display_text: String)
 signal market_action_result(message: String)
 
 func _market_rpc(rpc_name: String, payload: Dictionary) -> Variant:
-	if _active_session == null or _nakama_client == null:
-		market_action_result.emit("Login akun online terlebih dahulu.")
-		return null
-	var result: Variant = await _nakama_client.rpc_async(_active_session, rpc_name, JSON.stringify(payload))
-	if _is_nakama_exception(result):
-		market_action_result.emit("Pasar gagal: " + str(result.get_exception()))
-		return null
-	var parsed: Variant = JSON.parse_string(str(_read_nakama_field(result, "payload")))
-	if not parsed is Dictionary:
-		market_action_result.emit("Respons pasar tidak valid.")
-		return null
-	return parsed
+    if _active_session == null or _nakama_client == null:
+        market_action_result.emit("Login akun online terlebih dahulu.")
+        return null
+    var result: Variant = await _nakama_client.rpc_async(_active_session, rpc_name, JSON.stringify(payload))
+    if _is_nakama_exception(result):
+        market_action_result.emit("Pasar gagal: " + str(result.get_exception()))
+        return null
+    var parsed: Variant = JSON.parse_string(str(_read_nakama_field(result, "payload")))
+    if not parsed is Dictionary:
+        market_action_result.emit("Respons pasar tidak valid.")
+        return null
+    return parsed
 
 signal market_inventory_updated(display_text: String)
 
 func refresh_market_inventory() -> void:
-	var parsed: Variant = await _market_rpc("market_inventory_status", {})
-	if parsed == null:
-		return
-	var items: Variant = parsed.get("items", {})
-	var lines := PackedStringArray()
-	lines.append("INVENTORI SERVER")
-	if items is Dictionary:
-		for item in ["iron_ore", "slime_gel", "healing_herb", "wolf_fang"]:
-			lines.append("%s: %d" % [item, int(items.get(item, 0))])
-	market_inventory_updated.emit("\\n".join(lines))
+    var parsed: Variant = await _market_rpc("market_inventory_status", {})
+    if parsed == null:
+        return
+    var items: Variant = parsed.get("items", {})
+    var lines := PackedStringArray()
+    lines.append("INVENTORI SERVER")
+    if items is Dictionary:
+        for item in ["iron_ore", "slime_gel", "healing_herb", "wolf_fang"]:
+            lines.append("%s: %d" % [item, int(items.get(item, 0))])
+    market_inventory_updated.emit("\\n".join(lines))
 
 func browse_player_market() -> void:
-	var parsed: Variant = await _market_rpc("market_browse", {})
-	if parsed == null:
-		return
-	var listings: Variant = parsed.get("listings", [])
-	var lines := PackedStringArray()
-	if listings is Array:
-		for entry in listings:
-			lines.append("%s | x%d | %d gold | ID: %s" % [
-				str(entry.get("item", "")), int(entry.get("quantity", 0)),
-				int(entry.get("price", 0)), str(entry.get("id", ""))
-			])
-	market_updated.emit("\\n".join(lines) if not lines.is_empty() else "Belum ada barang di pasar pemain.")
+    var parsed: Variant = await _market_rpc("market_browse", {})
+    if parsed == null:
+        return
+    var listings: Variant = parsed.get("listings", [])
+    var lines := PackedStringArray()
+    if listings is Array:
+        for entry in listings:
+            lines.append("%s | x%d | %d gold | ID: %s" % [
+                str(entry.get("item", "")), int(entry.get("quantity", 0)),
+                int(entry.get("price", 0)), str(entry.get("id", ""))
+            ])
+    market_updated.emit("\\n".join(lines) if not lines.is_empty() else "Belum ada barang di pasar pemain.")
 
 func create_player_market_listing(item: String, quantity_text: String, price_text: String) -> void:
-	var parsed: Variant = await _market_rpc("market_list", {
-		"item": item.strip_edges().to_lower(),
-		"quantity": int(quantity_text),
-		"price": int(price_text)
-	})
-	if parsed != null:
-		market_action_result.emit("Listing dibuat. ID: " + str(parsed.get("listing", {}).get("id", "")))
-		await browse_player_market()
+    var parsed: Variant = await _market_rpc("market_list", {
+        "item": item.strip_edges().to_lower(),
+        "quantity": int(quantity_text),
+        "price": int(price_text)
+    })
+    if parsed != null:
+        market_action_result.emit("Listing dibuat. ID: " + str(parsed.get("listing", {}).get("id", "")))
+        await browse_player_market()
 
 func buy_player_market_listing(listing_id: String) -> void:
-	var parsed: Variant = await _market_rpc("market_buy", {"listing_id": listing_id.strip_edges()})
-	if parsed != null:
-		market_action_result.emit("Pembelian berhasil: %s x%d seharga %d gold." % [
-			str(parsed.get("item", "")), int(parsed.get("quantity", 0)), int(parsed.get("price", 0))
-		])
-		await browse_player_market()
+    var parsed: Variant = await _market_rpc("market_buy", {"listing_id": listing_id.strip_edges()})
+    if parsed != null:
+        market_action_result.emit("Pembelian berhasil: %s x%d seharga %d gold." % [
+            str(parsed.get("item", "")), int(parsed.get("quantity", 0)), int(parsed.get("price", 0))
+        ])
+        await browse_player_market()
 
 func cancel_player_market_listing(listing_id: String) -> void:
-	var parsed: Variant = await _market_rpc("market_cancel", {"listing_id": listing_id.strip_edges()})
-	if parsed != null:
-		market_action_result.emit(str(parsed.get("message", "Listing dibatalkan.")))
-		await browse_player_market()
+    var parsed: Variant = await _market_rpc("market_cancel", {"listing_id": listing_id.strip_edges()})
+    if parsed != null:
+        market_action_result.emit(str(parsed.get("message", "Listing dibatalkan.")))
+        await browse_player_market()
