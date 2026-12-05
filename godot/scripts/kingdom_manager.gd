@@ -10,6 +10,7 @@ var gold := 500
 var hunt_active := true
 var defeats := 0
 var event_kills := 0
+var boss_phase := 0
 var dungeon_floor := 1
 var dungeon_clears := 0
 var gear_level := 0
@@ -205,6 +206,16 @@ func _on_hunt_tick() -> void:
 			squad_guard += 4
 		var hunter_class := str(hunter.get("class", "Warrior"))
 		var class_multiplier := 1.0
+		match hunter_class:
+			"Warrior":
+				class_multiplier = 1.25
+				squad_guard += 3
+			"Mage":
+				class_multiplier = 1.45
+			"Archer":
+				class_multiplier = 1.30
+			"Assassin":
+				class_multiplier = 1.55
 		var skill_cooldown := int(hunter.get("skill_cooldown", 0))
 		if skill_cooldown <= 0:
 			match hunter_class:
@@ -224,16 +235,6 @@ func _on_hunt_tick() -> void:
 			hunter["skill_cooldown"] = 3
 		else:
 			hunter["skill_cooldown"] = skill_cooldown - 1
-		match hunter_class:
-			"Warrior":
-				class_multiplier = 1.25
-				squad_guard += 3
-			"Mage":
-				class_multiplier = 1.45
-			"Archer":
-				class_multiplier = 1.30
-			"Assassin":
-				class_multiplier = 1.55
 		squad_damage += int(round(power * class_multiplier))
 
 	var monster_hp := maxi(12, int(squad_damage * 0.78) + lord_level * 2 + dungeon_floor * 2)
@@ -376,19 +377,28 @@ func _on_toggle_hunt() -> void:
 	_refresh()
 
 func _on_boss() -> void:
-	if event_kills < 10:
+	if event_kills < 10 and boss_phase == 0:
 		_log("Slime King appears after 10 auto-hunt defeats. Progress: %d/10." % event_kills)
 		return
 	var total_power := 0
 	for hunter in hunters:
-		total_power += int(hunter["power"])
-	if total_power < 35:
-		_log("Your squad is not strong enough. Level up and recruit more Hunters.")
+		total_power += int(hunter.get("power", 10))
+	var next_phase := boss_phase + 1
+	var required_power := 35 + next_phase * 15
+	if total_power < required_power:
+		_log("Slime King Phase %d needs squad power %d. Current: %d." % [next_phase, required_power, total_power])
 		return
-	gold += 180
-	inventory["Wolf Fang"] += 2
-	event_kills = 0
-	_log("SLIME KING DEFEATED! +180 Gold and 2 Wolf Fangs.")
+	boss_phase = next_phase
+	if boss_phase == 1:
+		_log("SLIME KING: Phase 1 cleared! The boss enters Corrupted Armor. Challenge again.")
+	elif boss_phase == 2:
+		_log("SLIME KING: Phase 2 cleared! The boss unleashes Toxic Storm. Final phase remains.")
+	else:
+		gold += 180
+		inventory["Wolf Fang"] += 2
+		event_kills = 0
+		boss_phase = 0
+		_log("SLIME KING DEFEATED! +180 Gold and 2 Wolf Fangs.")
 	_refresh()
 
 func _on_claim_quest() -> void:
@@ -440,6 +450,7 @@ func _save_game() -> void:
 		"gold": gold,
 		"defeats": defeats,
 		"event_kills": event_kills,
+		"boss_phase": boss_phase,
 		"dungeon_floor": dungeon_floor,
 		"dungeon_clears": dungeon_clears,
 		"gear_level": gear_level,
@@ -467,6 +478,7 @@ func _load_game() -> void:
 	gold = int(data.get("gold", 500))
 	defeats = int(data.get("defeats", 0))
 	event_kills = int(data.get("event_kills", 0))
+	boss_phase = int(data.get("boss_phase", 0))
 	dungeon_floor = int(data.get("dungeon_floor", 1))
 	dungeon_clears = int(data.get("dungeon_clears", 0))
 	gear_level = int(data.get("gear_level", 0))
