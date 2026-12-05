@@ -29,6 +29,7 @@ var quest_status: Label
 var dungeon_status: Label
 var hunter_picker: OptionButton
 var equipment_status: Label
+var skill_status: Label
 var selected_hunter_index := 0
 var timer: Timer
 
@@ -110,6 +111,8 @@ func _build_hud() -> void:
 	content.add_child(hunt_status)
 	battle_status = _make_label("", 12, Color(1.0, 0.68, 0.48))
 	content.add_child(battle_status)
+	skill_status = _make_label("", 12, Color(0.72, 0.82, 1.0))
+	content.add_child(skill_status)
 	var hunt_toggle := _make_button("Pause / Resume Auto Hunt")
 	hunt_toggle.pressed.connect(_on_toggle_hunt)
 	content.add_child(hunt_toggle)
@@ -177,7 +180,8 @@ func _add_hunter(hunter_name: String, hunter_class: String, grade: String) -> vo
 		"power": 10,
 		"weapon": "",
 		"armor": "",
-		"accessory": ""
+		"accessory": "",
+		"skill_cooldown": 0
 	})
 
 func _on_hunt_tick() -> void:
@@ -189,6 +193,7 @@ func _on_hunt_tick() -> void:
 	var monster_attack := 2 + int(dungeon_floor / 2)
 	var squad_damage := 0
 	var squad_guard := 0
+	var skill_messages: Array[String] = []
 
 	for hunter in hunters:
 		var power := int(hunter.get("power", 10))
@@ -200,6 +205,25 @@ func _on_hunt_tick() -> void:
 			squad_guard += 4
 		var hunter_class := str(hunter.get("class", "Warrior"))
 		var class_multiplier := 1.0
+		var skill_cooldown := int(hunter.get("skill_cooldown", 0))
+		if skill_cooldown <= 0:
+			match hunter_class:
+				"Warrior":
+					class_multiplier = 1.85
+					squad_guard += 8
+					skill_messages.append("%s: Shield Bash!" % hunter.get("name", "Warrior"))
+				"Mage":
+					class_multiplier = 2.25
+					skill_messages.append("%s: Arcane Burst!" % hunter.get("name", "Mage"))
+				"Archer":
+					class_multiplier = 1.95
+					skill_messages.append("%s: Piercing Shot!" % hunter.get("name", "Archer"))
+				"Assassin":
+					class_multiplier = 2.55
+					skill_messages.append("%s: Shadow Strike!" % hunter.get("name", "Assassin"))
+			hunter["skill_cooldown"] = 3
+		else:
+			hunter["skill_cooldown"] = skill_cooldown - 1
 		match hunter_class:
 			"Warrior":
 				class_multiplier = 1.25
@@ -216,6 +240,7 @@ func _on_hunt_tick() -> void:
 	var damage_taken := maxi(0, monster_attack * hunters.size() - squad_guard)
 	var remaining_hp := maxi(0, monster_hp - squad_damage)
 	battle_status.text = "%s  •  HP %d → %d  •  DMG %d  •  Incoming %d" % [monster_name, monster_hp, remaining_hp, squad_damage, damage_taken]
+	skill_status.text = "SKILLS: %s" % ("  |  ".join(skill_messages) if not skill_messages.is_empty() else "All class skills recharging")
 
 	if remaining_hp > 0:
 		_log("%s resisted the attack. Squad needs more Power." % monster_name)
@@ -494,6 +519,14 @@ func _refresh() -> void:
 	if is_instance_valid(dungeon_status):
 		dungeon_status.text = "Next Floor: %d  •  Clears: %d\nGear Tier: %d" % [dungeon_floor, dungeon_clears, gear_level]
 	_refresh_equipment()
+	if is_instance_valid(skill_status):
+		var cooldowns: Array[String] = []
+		for hunter in hunters:
+			var cd := int(hunter.get("skill_cooldown", 0))
+			if cd > 0:
+				cooldowns.append("%s %d" % [hunter.get("name", "Hunter"), cd])
+		if skill_status.text.is_empty() or skill_status.text.begins_with("SKILLS:"):
+			skill_status.text = "SKILL COOLDOWNS: %s" % (", ".join(cooldowns) if not cooldowns.is_empty() else "Ready")
 	_save_game()
 
 func _log(message: String) -> void:
