@@ -13,6 +13,8 @@ var password_input: LineEdit
 var username_input: LineEdit
 var menu_panel: PanelContainer
 var is_server_mode: bool = false
+var global_chat_log: RichTextLabel
+var global_chat_input: LineEdit
 
 func _ready() -> void:
     _build_world()
@@ -212,6 +214,31 @@ func _build_ui() -> void:
     NakamaAuth.realtime_world_joined.connect(_on_nakama_world_joined)
     NakamaAuth.realtime_world_failed.connect(_on_nakama_world_failed)
 
+    NakamaAuth.global_chat_message_received.connect(_on_global_chat_message)
+    NakamaAuth.global_chat_presence_changed.connect(_on_global_chat_presence)
+    var chat_title := Label.new()
+    chat_title.text = "CHAT GLOBAL"
+    chat_title.add_theme_font_size_override("font_size", 14)
+    menu.add_child(chat_title)
+    global_chat_log = RichTextLabel.new()
+    global_chat_log.custom_minimum_size = Vector2(270, 110)
+    global_chat_log.scroll_following = true
+    global_chat_log.bbcode_enabled = true
+    global_chat_log.text = "Hubungkan ke dunia online untuk chat."
+    menu.add_child(global_chat_log)
+    var chat_row := HBoxContainer.new()
+    menu.add_child(chat_row)
+    global_chat_input = LineEdit.new()
+    global_chat_input.placeholder_text = "Tulis pesan (maks. 240 karakter)"
+    global_chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    global_chat_input.max_length = 240
+    global_chat_input.text_submitted.connect(_send_global_chat)
+    chat_row.add_child(global_chat_input)
+    var chat_send := Button.new()
+    chat_send.text = "Kirim"
+    chat_send.pressed.connect(func(): _send_global_chat(global_chat_input.text))
+    chat_row.add_child(chat_send)
+
     status_label = Label.new()
     status_label.text = "Pilih Daftar atau Login untuk akun online."
     status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -399,3 +426,17 @@ func update_remote_player(peer_id: int, pos: Vector3, yaw: float) -> void:
 func _set_status(message: String) -> void:
     if is_instance_valid(status_label):
         status_label.text = message
+
+func _send_global_chat(message: String) -> void:
+    if message.strip_edges().is_empty():
+        return
+    NakamaAuth.send_global_chat(message)
+    global_chat_input.clear()
+
+func _on_global_chat_message(sender: String, message: String) -> void:
+    if is_instance_valid(global_chat_log):
+        global_chat_log.append_text("\\n[color=gold]%s:[/color] %s" % [sender, message])
+
+func _on_global_chat_presence(message: String) -> void:
+    if is_instance_valid(global_chat_log):
+        global_chat_log.append_text("\\n[color=gray]%s[/color]" % message)
