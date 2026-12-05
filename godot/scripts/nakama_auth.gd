@@ -338,3 +338,111 @@ func leave_realtime_world() -> void:
 	_nakama_socket = null
 	_nakama_client = null
 	_world_match_id = ""
+
+
+signal guilds_updated(display_text: String)
+signal guild_action_result(message: String)
+var _active_guild_id := ""
+
+func create_online_guild(guild_name: String, description: String) -> void:
+	if _active_session == null or _nakama_client == null:
+		guild_action_result.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
+		return
+	var clean_name := guild_name.strip_edges()
+	if clean_name.length() < 3 or clean_name.length() > 32:
+		guild_action_result.emit("Nama guild harus 3–32 karakter.")
+		return
+	var result: Variant = await _nakama_client.create_group_async(_active_session, clean_name, description.strip_edges(), null, "id", true, 50)
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Gagal membuat guild: " + str(result.get_exception()))
+		return
+	_active_guild_id = str(_read_nakama_field(result, "id"))
+	guild_action_result.emit("Guild berhasil dibuat: %s" % clean_name)
+	await refresh_online_guild_members()
+
+func search_online_guilds(name_filter: String = "") -> void:
+	if _active_session == null or _nakama_client == null:
+		guilds_updated.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
+		return
+	var result: Variant = await _nakama_client.list_groups_async(_active_session, name_filter.strip_edges(), 20, null, "id", null, true)
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Gagal mencari guild: " + str(result.get_exception()))
+		return
+	var entries := PackedStringArray()
+	var groups: Variant = _read_nakama_field(result, "groups")
+	if groups is Array:
+		for group in groups:
+			var gid := str(_read_nakama_field(group, "id"))
+			var gname := str(_read_nakama_field(group, "name"))
+			var count := int(_read_nakama_field(group, "edge_count"))
+			entries.append("%s | Anggota: %d | ID: %s" % [gname, count, gid])
+	guilds_updated.emit("\\n".join(entries) if not entries.is_empty() else "Belum ada guild yang cocok.")
+
+func join_online_guild(group_id: String) -> void:
+	if _active_session == null or _nakama_client == null:
+		guild_action_result.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
+		return
+	var gid := group_id.strip_edges()
+	if gid.is_empty():
+		guild_action_result.emit("Masukkan ID guild.")
+		return
+	var result: Variant = await _nakama_client.join_group_async(_active_session, gid)
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Gagal bergabung: " + str(result.get_exception()))
+		return
+	_active_guild_id = gid
+	guild_action_result.emit("Berhasil bergabung / permintaan bergabung dikirim.")
+	await refresh_online_guild_members()
+
+func invite_online_guild_member(user_id: String) -> void:
+	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+		guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
+		return
+	var uid := user_id.strip_edges()
+	if uid.is_empty():
+		guild_action_result.emit("Masukkan ID pemain.")
+		return
+	var result: Variant = await _nakama_client.add_group_users_async(_active_session, _active_guild_id, PackedStringArray([uid]))
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Undangan guild gagal: " + str(result.get_exception()))
+		return
+	guild_action_result.emit("Undangan / penambahan anggota dikirim.")
+	await refresh_online_guild_members()
+
+func refresh_online_guild_members() -> void:
+	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+		guilds_updated.emit("Cari atau pilih guild menggunakan ID untuk melihat anggota.")
+		return
+	var result: Variant = await _nakama_client.list_group_users_async(_active_session, _active_guild_id, null, 50, null)
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Gagal memuat anggota: " + str(result.get_exception()))
+		return
+	var entries := PackedStringArray()
+	var members: Variant = _read_nakama_field(result, "group_users")
+	if members is Array:
+		for member in members:
+			var user: Variant = _read_nakama_field(member, "user")
+			var uname := str(_read_nakama_field(user, "username"))
+			var uid := str(_read_nakama_field(user, "id"))
+			var state := int(_read_nakama_field(member, "state"))
+			var role := "Anggota"
+			if state == 0:
+				role = "Pemilik"
+			elif state == 1:
+				role = "Admin"
+			elif state == 3:
+				role = "Permintaan bergabung"
+			entries.append("%s | %s | ID: %s" % [uname, role, uid])
+	guilds_updated.emit("\\n".join(entries) if not entries.is_empty() else "Daftar anggota kosong / belum dapat dilihat.")
+
+func leave_online_guild() -> void:
+	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+		guild_action_result.emit("Belum ada guild aktif.")
+		return
+	var result: Variant = await _nakama_client.leave_group_async(_active_session, _active_guild_id)
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Gagal keluar dari guild: " + str(result.get_exception()))
+		return
+	_active_guild_id = ""
+	guild_action_result.emit("Kamu keluar dari guild.")
+	guilds_updated.emit("Belum memilih guild.")
