@@ -63,8 +63,8 @@ jobs:
           
       - name: Install official Nakama Godot SDK
         run: |
-          curl -fL https://github.com/heroiclabs/nakama-godot/releases/download/v3.4.0/nakama-3.4.0.zip -o /tmp/nakama-godot-sdk.zip
-          unzip -q /tmp/nakama-godot-sdk.zip -d godot
+          git clone --depth 1 --branch v3.4.0 https://github.com/heroiclabs/nakama-godot.git /tmp/nakama-godot-sdk
+          cp -R /tmp/nakama-godot-sdk/addons godot/
           test -f godot/addons/com.heroiclabs.nakama/Nakama.gd
           test -f godot/addons/com.heroiclabs.nakama/utils/NakamaMultiplayerBridge.gd
 
