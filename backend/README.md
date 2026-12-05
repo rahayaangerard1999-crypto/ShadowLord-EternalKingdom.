@@ -1,6 +1,6 @@
 # ShadowLord development backend
 
-This folder provides a **local development stack** for Nakama + PostgreSQL. It does not deploy a public server and does not yet connect the Godot client to authenticated Nakama sessions.
+This folder provides a **local development stack** for Nakama + PostgreSQL. It does not deploy a public server; the Godot client has initial email-authentication and realtime-match integration, but it still requires a running, reachable Nakama deployment.
 
 ## Requirements
 
@@ -45,12 +45,12 @@ Keep the PostgreSQL volume if you want to preserve local development data. To in
 
 ## Current integration status
 
-The Godot project currently contains an ENet host/join prototype. That is suitable for a controlled LAN experiment, not a persistent global MMORPG. Nakama is not yet wired into the Godot client. The next milestone is adding the Godot Nakama SDK, account registration/login, session handling, and a server-owned player profile before enabling shared-world features.
+The Godot project contains both an ENet LAN prototype and an initial Nakama realtime integration. The Nakama integration authenticates with email/password, restores a saved session, opens a realtime socket, and joins the named match `eternal_kingdom_global`. It is still an early relay prototype, not a persistent global MMORPG. Server-authoritative player profiles, validated movement, persistent world state, and production security are not implemented.
 
 
 ## Nakama Godot SDK used by Android CI
 
-The Android workflow downloads the official Heroic Labs Nakama Godot SDK v3.4.0 into `godot/addons/` before Godot validates and exports the project. The project autoloads `Nakama.gd`; the account session created by the existing email login is restored by the SDK and used to open a realtime socket. The client then joins the named match `eternal-kingdom-global` through `NakamaMultiplayerBridge`, which provides Godot's high-level MultiplayerAPI over Nakama realtime.
+The Android workflow downloads the official Heroic Labs Nakama Godot SDK v3.4.0 into `godot/addons/` before Godot validates and exports the project. The project autoloads `Nakama.gd`; the account session created by the existing email login is restored by the SDK and used to open a realtime socket. The client then joins the named match `eternal_kingdom_global` through `NakamaMultiplayerBridge`, which provides Godot's high-level MultiplayerAPI over Nakama realtime.
 
 For local editor development, download the official SDK release from:
 https://github.com/heroiclabs/nakama-godot/releases/tag/v3.4.0
