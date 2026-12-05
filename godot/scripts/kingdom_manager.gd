@@ -70,11 +70,11 @@ func _build_hud() -> void:
 	var panel := PanelContainer.new()
 	var viewport_size := get_viewport().get_visible_rect().size
 	if viewport_size.x < 700.0:
-		panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 		panel.anchor_left = 0.03
 		panel.anchor_right = 0.97
-		panel.anchor_top = 0.58
-		panel.anchor_bottom = 0.98
+		panel.anchor_top = 0.10
+		panel.anchor_bottom = 0.47
 		panel.offset_left = 0
 		panel.offset_right = 0
 		panel.offset_top = 0
@@ -98,7 +98,7 @@ func _build_hud() -> void:
 
 	var scroll := ScrollContainer.new()
 	if viewport_size.x < 700.0:
-		scroll.custom_minimum_size = Vector2(maxf(180.0, viewport_size.x * 0.88), maxf(180.0, viewport_size.y * 0.34))
+		scroll.custom_minimum_size = Vector2(maxf(180.0, viewport_size.x * 0.88), maxf(180.0, viewport_size.y * 0.32))
 	else:
 		scroll.custom_minimum_size = Vector2(296, 540)
 	panel.add_child(scroll)
