@@ -754,51 +754,51 @@ func _on_global_chat_presence(message: String) -> void:
 
 
 func _create_online_guild() -> void:
-	NakamaAuth.create_online_guild(guild_name_input.text, "Guild petualang Eternal Kingdom.")
+    NakamaAuth.create_online_guild(guild_name_input.text, "Guild petualang Eternal Kingdom.")
 
 func _search_online_guilds() -> void:
-	NakamaAuth.search_online_guilds(guild_search_input.text)
+    NakamaAuth.search_online_guilds(guild_search_input.text)
 
 func _join_online_guild() -> void:
-	NakamaAuth.join_online_guild(guild_id_input.text)
+    NakamaAuth.join_online_guild(guild_id_input.text)
 
 func _invite_online_guild_member() -> void:
-	NakamaAuth.invite_online_guild_member(guild_member_id_input.text)
+    NakamaAuth.invite_online_guild_member(guild_member_id_input.text)
 
 func _refresh_online_guild_members() -> void:
-	NakamaAuth.refresh_online_guild_members()
+    NakamaAuth.refresh_online_guild_members()
 
 func _leave_online_guild() -> void:
-	NakamaAuth.leave_online_guild()
+    NakamaAuth.leave_online_guild()
 
 func _on_guilds_updated(display_text: String) -> void:
-	if is_instance_valid(guild_log):
-		guild_log.text = display_text
+    if is_instance_valid(guild_log):
+        guild_log.text = display_text
 
 func _on_guild_action_result(message: String) -> void:
-	_set_status(message)
+    _set_status(message)
 
 
 func _promote_online_guild_member() -> void:
-	NakamaAuth.promote_online_guild_member(guild_member_id_input.text)
+    NakamaAuth.promote_online_guild_member(guild_member_id_input.text)
 
 func _demote_online_guild_member() -> void:
-	NakamaAuth.demote_online_guild_member(guild_member_id_input.text)
+    NakamaAuth.demote_online_guild_member(guild_member_id_input.text)
 
 func _kick_online_guild_member() -> void:
-	NakamaAuth.kick_online_guild_member(guild_member_id_input.text)
+    NakamaAuth.kick_online_guild_member(guild_member_id_input.text)
 
 
 func _attack_online_guild_raid() -> void:
-	NakamaAuth.attack_online_guild_raid()
+    NakamaAuth.attack_online_guild_raid()
 
 
 func _refresh_online_guild_raid_status() -> void:
-	NakamaAuth.refresh_online_guild_raid_status()
+    NakamaAuth.refresh_online_guild_raid_status()
 
 func _on_guild_raid_status_updated(display_text: String) -> void:
-	if is_instance_valid(guild_raid_log):
-		guild_raid_log.text = display_text
+    if is_instance_valid(guild_raid_log):
+        guild_raid_log.text = display_text
 
 
 func _refresh_market_inventory() -> void:
