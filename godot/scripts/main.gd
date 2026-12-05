@@ -20,6 +20,11 @@ var friends_log: RichTextLabel
 var friend_username_input: LineEdit
 var friend_id_input: LineEdit\nvar guild_name_input: LineEdit\nvar guild_search_input: LineEdit\nvar guild_id_input: LineEdit\nvar guild_member_id_input: LineEdit\nvar guild_log: RichTextLabel
 var guild_raid_log: RichTextLabel
+var market_item_input: LineEdit
+var market_quantity_input: LineEdit
+var market_price_input: LineEdit
+var market_listing_id_input: LineEdit
+var market_log: RichTextLabel
 
 func _ready() -> void:
     _build_world()
@@ -355,6 +360,54 @@ func _build_ui() -> void:
     guild_raid_log.text = "Boss guild belum dimuat."
     menu.add_child(guild_raid_log)
     NakamaAuth.guild_raid_status_updated.connect(_on_guild_raid_status_updated)
+
+    var market_title := Label.new()
+    market_title.text = "PASAR PEMAIN ONLINE"
+    market_title.add_theme_font_size_override("font_size", 14)
+    menu.add_child(market_title)
+    market_item_input = LineEdit.new()
+    market_item_input.placeholder_text = "Item: iron_ore / slime_gel / healing_herb / wolf_fang"
+    menu.add_child(market_item_input)
+    var market_values := HBoxContainer.new()
+    menu.add_child(market_values)
+    market_quantity_input = LineEdit.new()
+    market_quantity_input.placeholder_text = "Jumlah"
+    market_quantity_input.custom_minimum_size.x = 65
+    market_values.add_child(market_quantity_input)
+    market_price_input = LineEdit.new()
+    market_price_input.placeholder_text = "Harga gold total"
+    market_price_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    market_values.add_child(market_price_input)
+    var market_list_button := Button.new()
+    market_list_button.text = "Pasang Barang"
+    market_list_button.pressed.connect(_create_market_listing)
+    menu.add_child(market_list_button)
+    var market_browse_button := Button.new()
+    market_browse_button.text = "Muat Pasar"
+    market_browse_button.pressed.connect(_browse_market)
+    menu.add_child(market_browse_button)
+    market_listing_id_input = LineEdit.new()
+    market_listing_id_input.placeholder_text = "ID listing untuk beli / batal"
+    menu.add_child(market_listing_id_input)
+    var market_actions := HBoxContainer.new()
+    menu.add_child(market_actions)
+    var market_buy_button := Button.new()
+    market_buy_button.text = "Beli"
+    market_buy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    market_buy_button.pressed.connect(_buy_market_listing)
+    market_actions.add_child(market_buy_button)
+    var market_cancel_button := Button.new()
+    market_cancel_button.text = "Batalkan"
+    market_cancel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    market_cancel_button.pressed.connect(_cancel_market_listing)
+    market_actions.add_child(market_cancel_button)
+    market_log = RichTextLabel.new()
+    market_log.custom_minimum_size = Vector2(270, 120)
+    market_log.bbcode_enabled = true
+    market_log.text = "Pasar pemain belum dimuat."
+    menu.add_child(market_log)
+    NakamaAuth.market_updated.connect(_on_market_updated)
+    NakamaAuth.market_action_result.connect(_on_market_action_result)
     var guild_refresh_button := Button.new()
     guild_refresh_button.text = "Anggota"
     guild_refresh_button.pressed.connect(_refresh_online_guild_members)
@@ -671,3 +724,23 @@ func _refresh_online_guild_raid_status() -> void:
 func _on_guild_raid_status_updated(display_text: String) -> void:
 	if is_instance_valid(guild_raid_log):
 		guild_raid_log.text = display_text
+
+
+func _create_market_listing() -> void:
+    NakamaAuth.create_player_market_listing(market_item_input.text, market_quantity_input.text, market_price_input.text)
+
+func _browse_market() -> void:
+    NakamaAuth.browse_player_market()
+
+func _buy_market_listing() -> void:
+    NakamaAuth.buy_player_market_listing(market_listing_id_input.text)
+
+func _cancel_market_listing() -> void:
+    NakamaAuth.cancel_player_market_listing(market_listing_id_input.text)
+
+func _on_market_updated(display_text: String) -> void:
+    if is_instance_valid(market_log):
+        market_log.text = display_text
+
+func _on_market_action_result(message: String) -> void:
+    _set_status(message)
