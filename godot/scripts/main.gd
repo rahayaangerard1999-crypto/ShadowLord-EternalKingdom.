@@ -444,7 +444,7 @@ func _refresh_online_player_list() -> void:
             lines.append("[color=gold]● %s (Kamu)[/color]" % player_name)
         else:
             lines.append("[color=lightgreen]● Pemain #%d[/color]" % id)
-    online_players_list.text = "\\n".join(lines) if not lines.is_empty() else "Menunggu pemain lain bergabung..."
+    online_players_list.text = "\n".join(lines) if not lines.is_empty() else "Menunggu pemain lain bergabung..."
 
 func _on_local_state_changed(pos: Vector3, yaw: float) -> void:
     if not multiplayer.has_multiplayer_peer():
