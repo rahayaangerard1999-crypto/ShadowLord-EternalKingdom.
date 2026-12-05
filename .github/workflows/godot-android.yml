@@ -1,0 +1,62 @@
+name: Godot Android Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, game-foundation]
+    paths:
+      - "godot/**"
+      - ".github/workflows/godot-android.yml"
+
+jobs:
+  export-android:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "cmdline-tools;latest"
+
+      - name: Install Godot 4.4.1
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q Godot_v4.4.1-stable_linux.x86_64.zip
+          sudo install Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          unzip -q Godot_v4.4.1-stable_export_templates.tpz -d /tmp/godot-templates
+          cp -R /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+
+      - name: Configure Android paths
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Validate project
+        working-directory: godot
+        run: godot --headless --editor --path . --quit
+
+      - name: Export Android APK
+        working-directory: godot
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/ShadowLord-Eternal-Kingdom.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowLord-Eternal-Kingdom-Android
+          path: godot/build/ShadowLord-Eternal-Kingdom.apk
+          if-no-files-found: error
+          retention-days: 14
