@@ -56,9 +56,64 @@ func _build_world() -> void:
     ground.add_child(ground_collision)
     add_child(ground)
 
-    _add_landmark(Vector3(0, 1.5, -12), Vector3(5, 3, 2), Color(0.24, 0.25, 0.34))
-    _add_landmark(Vector3(-9, 1.0, -5), Vector3(2, 2, 2), Color(0.32, 0.22, 0.17))
-    _add_landmark(Vector3(9, 1.0, -7), Vector3(2, 2, 2), Color(0.32, 0.22, 0.17))
+    # Central keep, market, forge, and glowing ancient monuments.
+    _add_landmark(Vector3(0, 2.0, -12), Vector3(7, 4, 4), Color(0.20, 0.23, 0.34))
+    _add_landmark(Vector3(-2.4, 4.5, -12), Vector3(1.2, 5, 1.2), Color(0.31, 0.34, 0.46))
+    _add_landmark(Vector3(2.4, 4.5, -12), Vector3(1.2, 5, 1.2), Color(0.31, 0.34, 0.46))
+    _add_landmark(Vector3(0, 5.4, -12), Vector3(2.0, 1.0, 2.0), Color(0.66, 0.47, 0.22))
+    _add_landmark(Vector3(-10, 1.0, -5), Vector3(3, 2, 3), Color(0.34, 0.22, 0.16))
+    _add_landmark(Vector3(10, 1.0, -5), Vector3(3, 2, 3), Color(0.20, 0.30, 0.34))
+    _add_landmark(Vector3(-7, 1.4, -14), Vector3(2.5, 2.8, 2.5), Color(0.24, 0.28, 0.24))
+    _add_landmark(Vector3(7, 1.4, -14), Vector3(2.5, 2.8, 2.5), Color(0.24, 0.28, 0.24))
+    _build_forest()
+    _build_crystal_shrines()
+
+ 
+func _build_forest() -> void:
+    for x in range(-4, 5):
+        for z in range(-3, 4):
+            if abs(x) < 2 and abs(z) < 2:
+                continue
+            if (x * 7 + z * 11) % 3 != 0:
+                continue
+            var trunk := MeshInstance3D.new()
+            var trunk_mesh := CylinderMesh.new()
+            trunk_mesh.top_radius = 0.18
+            trunk_mesh.bottom_radius = 0.28
+            trunk_mesh.height = 1.8
+            trunk.mesh = trunk_mesh
+            trunk.position = Vector3(float(x) * 5.5, 0.9, float(z) * 5.5)
+            var bark := StandardMaterial3D.new()
+            bark.albedo_color = Color(0.22, 0.13, 0.09)
+            trunk.material_override = bark
+            add_child(trunk)
+            var crown := MeshInstance3D.new()
+            var crown_mesh := SphereMesh.new()
+            crown_mesh.radius = 1.35
+            crown_mesh.height = 2.5
+            crown.mesh = crown_mesh
+            crown.position = trunk.position + Vector3(0, 1.65, 0)
+            var leaves := StandardMaterial3D.new()
+            leaves.albedo_color = Color(0.08, 0.22, 0.16)
+            crown.material_override = leaves
+            add_child(crown)
+
+func _build_crystal_shrines() -> void:
+    for index in range(4):
+        var crystal := MeshInstance3D.new()
+        var crystal_mesh := PrismMesh.new()
+        crystal_mesh.size = Vector3(0.9, 2.8, 0.9)
+        crystal.mesh = crystal_mesh
+        var angle := TAU * float(index) / 4.0
+        crystal.position = Vector3(cos(angle) * 17.0, 1.5, sin(angle) * 17.0)
+        crystal.rotation_degrees.y = float(index) * 35.0
+        var glow := StandardMaterial3D.new()
+        glow.albedo_color = Color(0.12, 0.62, 0.72)
+        glow.emission_enabled = true
+        glow.emission = Color(0.08, 0.48, 0.65)
+        glow.emission_energy_multiplier = 1.4
+        crystal.material_override = glow
+        add_child(crystal)
 
 func _add_landmark(pos: Vector3, dimensions: Vector3, tint: Color) -> void:
     var block := MeshInstance3D.new()
