@@ -15,6 +15,7 @@ var menu_panel: PanelContainer
 var is_server_mode: bool = false
 var global_chat_log: RichTextLabel
 var global_chat_input: LineEdit
+var online_players_list: RichTextLabel
 
 func _ready() -> void:
     _build_world()
@@ -239,6 +240,16 @@ func _build_ui() -> void:
     chat_send.pressed.connect(func(): _send_global_chat(global_chat_input.text))
     chat_row.add_child(chat_send)
 
+    var players_title := Label.new()
+    players_title.text = "PEMAIN ONLINE DI DUNIA INI"
+    players_title.add_theme_font_size_override("font_size", 14)
+    menu.add_child(players_title)
+    online_players_list = RichTextLabel.new()
+    online_players_list.custom_minimum_size = Vector2(270, 90)
+    online_players_list.bbcode_enabled = true
+    online_players_list.text = "Belum terhubung ke dunia online."
+    menu.add_child(online_players_list)
+
     status_label = Label.new()
     status_label.text = "Pilih Daftar atau Login untuk akun online."
     status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -309,6 +320,7 @@ func _on_nakama_world_joined(match_id: String) -> void:
     _spawn_local_player()
     if not multiplayer.is_server():
         rpc_id(1, "request_existing_players")
+    _refresh_online_player_list()
     _set_status("Masuk dunia online! Ruang: %s" % match_id)
 
 func _on_nakama_world_failed(message: String) -> void:
@@ -364,9 +376,11 @@ func _on_connected_to_server() -> void:
 func _on_peer_connected(peer_id: int) -> void:
     if multiplayer.is_server():
         rpc("spawn_remote_player", peer_id)
+    _refresh_online_player_list()
 
 func _on_peer_disconnected(peer_id: int) -> void:
     _remove_remote_player(peer_id)
+    _refresh_online_player_list()
 
 @rpc("any_peer", "reliable")
 func request_existing_players() -> void:
@@ -387,6 +401,7 @@ func spawn_remote_player(peer_id: int) -> void:
     player.position = Vector3(float(peer_id % 5) * 2.0, 0.1, -3.0)
     add_child(player)
     remote_players[peer_id] = player
+    _refresh_online_player_list()
 
 func _spawn_local_player() -> void:
     if is_instance_valid(local_player):
@@ -397,11 +412,39 @@ func _spawn_local_player() -> void:
     local_player.position = Vector3(0, 0.1, 2)
     add_child(local_player)
     local_player.state_changed.connect(_on_local_state_changed)
+    _refresh_online_player_list()
 
 func _remove_remote_player(peer_id: int) -> void:
     if remote_players.has(peer_id):
         remote_players[peer_id].queue_free()
         remote_players.erase(peer_id)
+    _refresh_online_player_list()
+
+func _refresh_online_player_list() -> void:
+    if not is_instance_valid(online_players_list):
+        return
+    if not multiplayer.has_multiplayer_peer():
+        online_players_list.text = "Belum terhubung ke dunia online."
+        return
+    var ids: Array[int] = []
+    var local_id := multiplayer.get_unique_id()
+    if local_id > 0:
+        ids.append(local_id)
+    for peer_id in remote_players.keys():
+        var id := int(peer_id)
+        if id != local_id and not ids.has(id):
+            ids.append(id)
+    ids.sort()
+    var lines := PackedStringArray()
+    for id in ids:
+        if id == local_id:
+            var player_name := NakamaAuth.get_username()
+            if player_name.is_empty():
+                player_name = "Kamu"
+            lines.append("[color=gold]● %s (Kamu)[/color]" % player_name)
+        else:
+            lines.append("[color=lightgreen]● Pemain #%d[/color]" % id)
+    online_players_list.text = "\\n".join(lines) if not lines.is_empty() else "Menunggu pemain lain bergabung..."
 
 func _on_local_state_changed(pos: Vector3, yaw: float) -> void:
     if not multiplayer.has_multiplayer_peer():
