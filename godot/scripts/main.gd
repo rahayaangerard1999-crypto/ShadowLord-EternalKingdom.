@@ -28,6 +28,10 @@ var market_log: RichTextLabel
 
 func _ready() -> void:
     _build_world()
+    # Spawn the local player immediately so its Camera3D becomes active on first launch.
+    # Previously the player was only spawned after connecting to a multiplayer server,
+    # leaving a fresh offline launch with no active camera and a black screen.
+    _spawn_local_player()
     _build_ui()
     var kingdom_hud := preload("res://scripts/kingdom_manager.gd").new()
     add_child(kingdom_hud)
