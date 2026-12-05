@@ -46,3 +46,20 @@ Keep the PostgreSQL volume if you want to preserve local development data. To in
 ## Current integration status
 
 The Godot project currently contains an ENet host/join prototype. That is suitable for a controlled LAN experiment, not a persistent global MMORPG. Nakama is not yet wired into the Godot client. The next milestone is adding the Godot Nakama SDK, account registration/login, session handling, and a server-owned player profile before enabling shared-world features.
+
+
+## Nakama Godot SDK used by Android CI
+
+The Android workflow downloads the official Heroic Labs Nakama Godot SDK v3.4.0 into `godot/addons/` before Godot validates and exports the project. The project autoloads `Nakama.gd`; the account session created by the existing email login is restored by the SDK and used to open a realtime socket. The client then joins the named match `eternal-kingdom-global` through `NakamaMultiplayerBridge`, which provides Godot's high-level MultiplayerAPI over Nakama realtime.
+
+For local editor development, download the official SDK release from:
+https://github.com/heroiclabs/nakama-godot/releases/tag/v3.4.0
+
+Extract its `addons/` directory into `godot/addons/`. Keep the SDK's Apache-2.0 license and notices with the project.
+
+## Realtime world status and limitations
+
+- The Android build workflow installs the SDK automatically; the source repository does not vendor the SDK files.
+- The named match is a Nakama relayed realtime match. It is not yet a persistent authoritative MMO world; match lifetime and server-side game rules still need to be implemented.
+- The client needs a reachable Nakama host/domain and an active Nakama + PostgreSQL deployment. `127.0.0.1` only refers to the same device/computer and will not reach a remote host from an Android phone.
+- Current movement replication is a prototype. Before public release, move player state validation and game/economy authority to trusted server-side runtime code.
