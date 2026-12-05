@@ -10,6 +10,9 @@ var gold := 500
 var hunt_active := true
 var defeats := 0
 var event_kills := 0
+var dungeon_floor := 1
+var dungeon_clears := 0
+var gear_level := 0
 var hunters: Array[Dictionary] = []
 var inventory := {"Slime Gel": 0, "Iron Ore": 0, "Wolf Fang": 0, "Healing Herb": 0}
 
@@ -23,8 +26,10 @@ var timer: Timer
 
 func _ready() -> void:
 	randomize()
-	_add_hunter("Arden", "Warrior", "F")
-	_add_hunter("Lyra", "Archer", "E")
+	_load_game()
+	if hunters.is_empty():
+		_add_hunter("Arden", "Warrior", "F")
+		_add_hunter("Lyra", "Archer", "E")
 	_build_hud()
 	timer = Timer.new()
 	timer.wait_time = HUNT_INTERVAL
@@ -89,6 +94,16 @@ func _build_hud() -> void:
 	var sell := _make_button("Sell All Materials")
 	sell.pressed.connect(_on_sell)
 	content.add_child(sell)
+	var craft := _make_button("Forge Squad Gear  •  3 Ore + 2 Gel")
+	craft.pressed.connect(_on_craft_gear)
+	content.add_child(craft)
+	content.add_child(_make_label("DUNGEON EXPEDITION", 15, Color(0.78, 0.68, 1.0)))
+	var dungeon_status := _make_label("", 12)
+	dungeon_status.name = "DungeonStatus"
+	content.add_child(dungeon_status)
+	var dungeon_button := _make_button("Enter Dungeon")
+	dungeon_button.pressed.connect(_on_enter_dungeon)
+	content.add_child(dungeon_button)
 
 	content.add_child(_make_label("LIVE KINGDOM EVENT", 15, Color(0.94, 0.67, 0.48)))
 	event_status = _make_label("", 12)
@@ -176,6 +191,13 @@ func _on_recruit() -> void:
 	var chosen_name: String = names[randi_range(0, names.size() - 1)]
 	var chosen_class: String = classes[randi_range(0, classes.size() - 1)]
 	var chosen_grade: String = grades[randi_range(0, grades.size() - 1)]
+	var grade_roll := randi_range(0, 999)
+	if grade_roll < 3:
+		chosen_grade = "SS"
+	elif grade_roll < 15:
+		chosen_grade = "S"
+	elif grade_roll < 55:
+		chosen_grade = "A"
 	_add_hunter(chosen_name, chosen_class, chosen_grade)
 	_log("%s the %s (%s Rank) joined your kingdom." % [chosen_name, chosen_class, chosen_grade])
 	_refresh()
@@ -205,6 +227,78 @@ func _on_boss() -> void:
 	event_kills = 0
 	_log("SLIME KING DEFEATED! +180 Gold and 2 Wolf Fangs.")
 	_refresh()
+
+func _on_craft_gear() -> void:
+	if int(inventory["Iron Ore"]) < 3 or int(inventory["Slime Gel"]) < 2:
+		_log("Forge needs 3 Iron Ore and 2 Slime Gel.")
+		return
+	inventory["Iron Ore"] -= 3
+	inventory["Slime Gel"] -= 2
+	gear_level += 1
+	for hunter in hunters:
+		hunter["power"] = int(hunter["power"]) + 2
+	_log("Squad gear upgraded to Tier %d. Every Hunter gained +2 power." % gear_level)
+	_refresh()
+
+func _on_enter_dungeon() -> void:
+	var squad_power := 0
+	for hunter in hunters:
+		squad_power += int(hunter["power"])
+	var required_power := 35 + dungeon_floor * 12
+	if squad_power < required_power:
+		_log("Dungeon Floor %d needs squad power %d. Current: %d." % [dungeon_floor, required_power, squad_power])
+		return
+	var reward := 90 + dungeon_floor * 25
+	gold += reward
+	inventory["Iron Ore"] += 2 + int(dungeon_floor / 3)
+	inventory["Slime Gel"] += 1
+	dungeon_clears += 1
+	_log("Dungeon Floor %d cleared! +%d Gold and rare materials." % [dungeon_floor, reward])
+	dungeon_floor += 1
+	_refresh()
+
+func _save_game() -> void:
+	var data := {
+		"lord_level": lord_level,
+		"lord_xp": lord_xp,
+		"gold": gold,
+		"defeats": defeats,
+		"event_kills": event_kills,
+		"dungeon_floor": dungeon_floor,
+		"dungeon_clears": dungeon_clears,
+		"gear_level": gear_level,
+		"hunters": hunters,
+		"inventory": inventory
+	}
+	var file := FileAccess.open("user://shadowlord_save.json", FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(data))
+
+func _load_game() -> void:
+	if not FileAccess.file_exists("user://shadowlord_save.json"):
+		return
+	var file := FileAccess.open("user://shadowlord_save.json", FileAccess.READ)
+	if file == null:
+		return
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var data: Dictionary = parsed
+	lord_level = int(data.get("lord_level", 1))
+	lord_xp = int(data.get("lord_xp", 0))
+	gold = int(data.get("gold", 500))
+	defeats = int(data.get("defeats", 0))
+	event_kills = int(data.get("event_kills", 0))
+	dungeon_floor = int(data.get("dungeon_floor", 1))
+	dungeon_clears = int(data.get("dungeon_clears", 0))
+	gear_level = int(data.get("gear_level", 0))
+	if data.has("hunters") and typeof(data["hunters"]) == TYPE_ARRAY:
+		for hunter in data["hunters"]:
+			if typeof(hunter) == TYPE_DICTIONARY:
+				hunters.append(hunter)
+	if data.has("inventory") and typeof(data["inventory"]) == TYPE_DICTIONARY:
+		for item_name in inventory.keys():
+			inventory[item_name] = int(data["inventory"].get(item_name, 0))
 
 func _on_sell() -> void:
 	var count := 0
@@ -240,6 +334,10 @@ func _refresh() -> void:
 	hunt_status.text = "AUTO HUNT: %s  •  Defeats: %d" % ["ON" if hunt_active else "OFF", defeats]
 	item_status.text = "Slime Gel %d  •  Iron Ore %d\nWolf Fang %d  •  Herb %d" % [inventory["Slime Gel"], inventory["Iron Ore"], inventory["Wolf Fang"], inventory["Healing Herb"]]
 	event_status.text = "SLIME KING INVASION\nBoss unlock: %d/10 defeats\nReward: 180 Gold + rare loot" % event_kills
+	var dungeon_label := get_node_or_null("PanelContainer/ScrollContainer/VBoxContainer/DungeonStatus")
+	if dungeon_label is Label:
+		dungeon_label.text = "Next Floor: %d  •  Clears: %d\nGear Tier: %d" % [dungeon_floor, dungeon_clears, gear_level]
+	_save_game()
 
 func _log(message: String) -> void:
 	if is_instance_valid(log_status):
