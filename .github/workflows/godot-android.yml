@@ -49,9 +49,11 @@ jobs:
         working-directory: godot
         run: godot --headless --editor --path . --quit
 
-      - name: Install Android build template into project
+      - name: Verify Android export configuration
         working-directory: godot
-        run: godot --headless --editor --path . --install-android-build-template --quit
+        run: |
+          grep -q 'gradle_build/use_gradle_build=false' export_presets.cfg
+          test -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk"
 
       - name: Export Android APK
         working-directory: godot
