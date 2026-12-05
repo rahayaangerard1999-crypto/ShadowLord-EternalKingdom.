@@ -24,7 +24,7 @@ end
 local function match_join(context, dispatcher, tick, state, presences)
     for _, presence in ipairs(presences) do
         state.presences[presence.session_id] = presence
-        dispatcher.broadcast_message(1, "PLAYER_JOINED", presence, nil)
+        dispatcher.broadcast_message(1, "PLAYER_JOINED", nil, nil, true)
     end
     return state
 end
@@ -32,7 +32,7 @@ end
 local function match_leave(context, dispatcher, tick, state, presences)
     for _, presence in ipairs(presences) do
         state.presences[presence.session_id] = nil
-        dispatcher.broadcast_message(1, "PLAYER_LEFT", presence, nil)
+        dispatcher.broadcast_message(1, "PLAYER_LEFT", nil, nil, true)
     end
     return state
 end
@@ -42,7 +42,7 @@ local function match_loop(context, dispatcher, tick, state, messages)
     -- Gameplay authority and packet validation will be moved server-side
     -- before public release.
     for _, message in ipairs(messages) do
-        dispatcher.broadcast_message(message.op_code, message.data, message.sender, nil)
+        dispatcher.broadcast_message(message.op_code, message.data, nil, message.sender, true)
     end
     return state
 end
