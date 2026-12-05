@@ -193,8 +193,6 @@ func _build_ui() -> void:
 
     NakamaAuth.authentication_succeeded.connect(_on_authentication_succeeded)
     NakamaAuth.authentication_failed.connect(_on_authentication_failed)
-    if NakamaAuth.is_authenticated():
-        status_label.text = "Sesi tersimpan: " + NakamaAuth.get_username()
 
     var host_button := Button.new()
     host_button.text = "Host Game (LAN)"
@@ -207,9 +205,11 @@ func _build_ui() -> void:
     menu.add_child(join_button)
 
     status_label = Label.new()
-    status_label.text = "Pilih Host atau Join untuk mulai."
+    status_label.text = "Pilih Daftar atau Login untuk akun online."
     status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     menu.add_child(status_label)
+    if NakamaAuth.is_authenticated():
+        status_label.text = "Sesi tersimpan: " + NakamaAuth.get_username()
 
     var help := Label.new()
     help.text = "PC: WASD bergerak • Space lompat • Klik untuk kamera"
