@@ -68,7 +68,7 @@ nk.register_match("eternal_kingdom_global", {
 
 -- One server-validated guild raid attempt per player and UTC day.
 -- Damage and coin reward are fixed on the server; clients cannot submit stats.
-local BOSS_MAX_HP = 100000
+local BOSS_MAX_HP = 25000
 
 local function guild_raid_attack(context, payload)
     if not context.user_id or context.user_id == "" then
