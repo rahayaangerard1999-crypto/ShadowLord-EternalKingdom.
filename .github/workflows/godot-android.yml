@@ -6,6 +6,7 @@ on:
     branches: [main, game-foundation]
     paths:
       - "godot/**"
+      - "backend/**"
       - ".github/workflows/godot-android.yml"
 
 jobs:
@@ -67,6 +68,12 @@ jobs:
           cp -R /tmp/nakama-godot-sdk/addons godot/
           test -f godot/addons/com.heroiclabs.nakama/Nakama.gd
           test -f godot/addons/com.heroiclabs.nakama/utils/NakamaMultiplayerBridge.gd
+
+      - name: Validate Nakama Lua runtime module
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4
+          luac -p backend/data/modules/eternal_kingdom.lua
 
       - name: Validate project
         working-directory: godot
