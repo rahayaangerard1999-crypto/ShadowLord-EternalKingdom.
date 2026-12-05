@@ -215,7 +215,7 @@ func leave_realtime_world() -> void:
 	if _multiplayer_bridge != null:
 		await _multiplayer_bridge.leave()
 	if _nakama_socket != null:
-		await _nakama_socket.close_async()
+		_nakama_socket.close()
 	_multiplayer_bridge = null
 	_nakama_socket = null
 	_nakama_client = null
