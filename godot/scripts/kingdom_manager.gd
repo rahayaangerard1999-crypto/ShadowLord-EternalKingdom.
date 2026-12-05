@@ -13,6 +13,8 @@ var event_kills := 0
 var dungeon_floor := 1
 var dungeon_clears := 0
 var gear_level := 0
+var quest_progress := 0
+var quest_claimed := false
 var hunters: Array[Dictionary] = []
 var inventory := {"Slime Gel": 0, "Iron Ore": 0, "Wolf Fang": 0, "Healing Herb": 0}
 
@@ -88,6 +90,14 @@ func _build_hud() -> void:
 	hunt_toggle.pressed.connect(_on_toggle_hunt)
 	content.add_child(hunt_toggle)
 
+	content.add_child(_make_label("DAILY KINGDOM CONTRACT", 15, Color(0.94, 0.78, 0.43)))
+	var quest_status := _make_label("", 12)
+	quest_status.name = "QuestStatus"
+	content.add_child(quest_status)
+	var quest_button := _make_button("Claim Contract Reward  •  250 Gold")
+	quest_button.pressed.connect(_on_claim_quest)
+	content.add_child(quest_button)
+
 	content.add_child(_make_label("MATERIALS & LOOT", 15, Color(0.74, 0.85, 1.0)))
 	item_status = _make_label("", 12)
 	content.add_child(item_status)
@@ -148,6 +158,7 @@ func _on_hunt_tick() -> void:
 		return
 	defeats += hunters.size()
 	event_kills += hunters.size()
+	quest_progress = mini(25, quest_progress + hunters.size())
 	for hunter in hunters:
 		if int(hunter["level"]) >= MAX_LEVEL:
 			continue
@@ -159,7 +170,7 @@ func _on_hunt_tick() -> void:
 			hunter["power"] = int(hunter["power"]) + 3
 			_log("%s reached Hunter Lv.%d!" % [hunter["name"], hunter["level"]])
 	lord_xp += 8 * hunters.size()
-	if lord_level < MAX_LEVEL and lord_xp >= _lord_xp_required():
+	while lord_level < MAX_LEVEL and lord_xp >= _lord_xp_required():
 		lord_xp -= _lord_xp_required()
 		lord_level += 1
 		_log("Your Lord reached Level %d!" % lord_level)
@@ -228,6 +239,19 @@ func _on_boss() -> void:
 	_log("SLIME KING DEFEATED! +180 Gold and 2 Wolf Fangs.")
 	_refresh()
 
+func _on_claim_quest() -> void:
+	if quest_claimed:
+		_log("Daily contract already claimed. New contract arrives tomorrow.")
+		return
+	if quest_progress < 25:
+		_log("Daily contract progress: %d/25 defeats." % quest_progress)
+		return
+	gold += 250
+	inventory["Healing Herb"] += 3
+	quest_claimed = true
+	_log("Daily contract completed! +250 Gold and 3 Healing Herbs.")
+	_refresh()
+
 func _on_craft_gear() -> void:
 	if int(inventory["Iron Ore"]) < 3 or int(inventory["Slime Gel"]) < 2:
 		_log("Forge needs 3 Iron Ore and 2 Slime Gel.")
@@ -267,6 +291,8 @@ func _save_game() -> void:
 		"dungeon_floor": dungeon_floor,
 		"dungeon_clears": dungeon_clears,
 		"gear_level": gear_level,
+		"quest_progress": quest_progress,
+		"quest_claimed": quest_claimed,
 		"hunters": hunters,
 		"inventory": inventory
 	}
@@ -292,6 +318,8 @@ func _load_game() -> void:
 	dungeon_floor = int(data.get("dungeon_floor", 1))
 	dungeon_clears = int(data.get("dungeon_clears", 0))
 	gear_level = int(data.get("gear_level", 0))
+	quest_progress = int(data.get("quest_progress", 0))
+	quest_claimed = bool(data.get("quest_claimed", false))
 	if data.has("hunters") and typeof(data["hunters"]) == TYPE_ARRAY:
 		for hunter in data["hunters"]:
 			if typeof(hunter) == TYPE_DICTIONARY:
