@@ -18,7 +18,7 @@ var global_chat_input: LineEdit
 var online_players_list: RichTextLabel
 var friends_log: RichTextLabel
 var friend_username_input: LineEdit
-var friend_id_input: LineEdit
+var friend_id_input: LineEdit\nvar guild_name_input: LineEdit\nvar guild_search_input: LineEdit\nvar guild_id_input: LineEdit\nvar guild_member_id_input: LineEdit\nvar guild_log: RichTextLabel
 
 func _ready() -> void:
     _build_world()
@@ -291,6 +291,57 @@ func _build_ui() -> void:
     NakamaAuth.friends_updated.connect(_on_friends_updated)
     NakamaAuth.friends_action_result.connect(_on_friends_action_result)
 
+    var guild_title := Label.new()
+    guild_title.text = "GUILD ONLINE"
+    guild_title.add_theme_font_size_override("font_size", 14)
+    menu.add_child(guild_title)
+    guild_name_input = LineEdit.new()
+    guild_name_input.placeholder_text = "Nama guild baru (3–32 karakter)"
+    menu.add_child(guild_name_input)
+    var create_guild_button := Button.new()
+    create_guild_button.text = "Buat Guild Online"
+    create_guild_button.pressed.connect(_create_online_guild)
+    menu.add_child(create_guild_button)
+    guild_search_input = LineEdit.new()
+    guild_search_input.placeholder_text = "Cari nama guild"
+    menu.add_child(guild_search_input)
+    var guild_search_button := Button.new()
+    guild_search_button.text = "Cari Guild Terbuka"
+    guild_search_button.pressed.connect(_search_online_guilds)
+    menu.add_child(guild_search_button)
+    guild_id_input = LineEdit.new()
+    guild_id_input.placeholder_text = "ID guild untuk bergabung / pilih"
+    menu.add_child(guild_id_input)
+    var guild_join_button := Button.new()
+    guild_join_button.text = "Gabung Guild"
+    guild_join_button.pressed.connect(_join_online_guild)
+    menu.add_child(guild_join_button)
+    var guild_member_row := HBoxContainer.new()
+    menu.add_child(guild_member_row)
+    guild_member_id_input = LineEdit.new()
+    guild_member_id_input.placeholder_text = "ID pemain untuk undang"
+    guild_member_id_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    guild_member_row.add_child(guild_member_id_input)
+    var guild_invite_button := Button.new()
+    guild_invite_button.text = "Undang"
+    guild_invite_button.pressed.connect(_invite_online_guild_member)
+    guild_member_row.add_child(guild_invite_button)
+    var guild_refresh_button := Button.new()
+    guild_refresh_button.text = "Anggota"
+    guild_refresh_button.pressed.connect(_refresh_online_guild_members)
+    menu.add_child(guild_refresh_button)
+    var guild_leave_button := Button.new()
+    guild_leave_button.text = "Keluar Guild"
+    guild_leave_button.pressed.connect(_leave_online_guild)
+    menu.add_child(guild_leave_button)
+    guild_log = RichTextLabel.new()
+    guild_log.custom_minimum_size = Vector2(270, 120)
+    guild_log.bbcode_enabled = true
+    guild_log.text = "Buat atau cari guild setelah login online."
+    menu.add_child(guild_log)
+    NakamaAuth.guilds_updated.connect(_on_guilds_updated)
+    NakamaAuth.guild_action_result.connect(_on_guild_action_result)
+
     status_label = Label.new()
     status_label.text = "Pilih Daftar atau Login untuk akun online."
     status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -543,3 +594,29 @@ func _on_global_chat_message(sender: String, message: String) -> void:
 func _on_global_chat_presence(message: String) -> void:
     if is_instance_valid(global_chat_log):
         global_chat_log.append_text("\\n[color=gray]%s[/color]" % message)
+
+
+func _create_online_guild() -> void:
+	NakamaAuth.create_online_guild(guild_name_input.text, "Guild petualang Eternal Kingdom.")
+
+func _search_online_guilds() -> void:
+	NakamaAuth.search_online_guilds(guild_search_input.text)
+
+func _join_online_guild() -> void:
+	NakamaAuth.join_online_guild(guild_id_input.text)
+
+func _invite_online_guild_member() -> void:
+	NakamaAuth.invite_online_guild_member(guild_member_id_input.text)
+
+func _refresh_online_guild_members() -> void:
+	NakamaAuth.refresh_online_guild_members()
+
+func _leave_online_guild() -> void:
+	NakamaAuth.leave_online_guild()
+
+func _on_guilds_updated(display_text: String) -> void:
+	if is_instance_valid(guild_log):
+		guild_log.text = display_text
+
+func _on_guild_action_result(message: String) -> void:
+	_set_status(message)
