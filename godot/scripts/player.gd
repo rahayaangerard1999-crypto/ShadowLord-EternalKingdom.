@@ -32,10 +32,15 @@ func _unhandled_input(event: InputEvent) -> void:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     elif event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    elif event is InputEventScreenDrag:
+        _rotate_camera(event.relative, 0.004)
     elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        rotate_y(-event.relative.x * 0.003)
-        camera_pivot.rotate_x(-event.relative.y * 0.003)
-        camera_pivot.rotation.x = clamp(camera_pivot.rotation.x, -1.0, 0.25)
+        _rotate_camera(event.relative, 0.003)
+
+func _rotate_camera(relative_motion: Vector2, sensitivity: float) -> void:
+    rotate_y(-relative_motion.x * sensitivity)
+    camera_pivot.rotate_x(-relative_motion.y * sensitivity)
+    camera_pivot.rotation.x = clamp(camera_pivot.rotation.x, -1.0, 0.25)
 
 func _physics_process(delta: float) -> void:
     if not is_local:
