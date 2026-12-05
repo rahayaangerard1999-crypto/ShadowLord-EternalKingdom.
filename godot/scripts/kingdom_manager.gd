@@ -59,6 +59,15 @@ func _ready() -> void:
 	_refresh()
 	_log("The kingdom awakens. Your Hunters begin their first patrol.")
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED:
+		if is_instance_valid(timer):
+			timer.stop()
+		_save_game()
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		if hunt_active and is_instance_valid(timer):
+			timer.start()
+
 func _refresh_daily_contract() -> void:
 	var today := int(Time.get_unix_time_from_system() / 86400.0)
 	if quest_day != today:
