@@ -1,0 +1,246 @@
+extends CanvasLayer
+
+const MAX_HUNTERS := 100
+const MAX_LEVEL := 100
+const HUNT_INTERVAL := 4.0
+
+var lord_level := 1
+var lord_xp := 0
+var gold := 500
+var hunt_active := true
+var defeats := 0
+var event_kills := 0
+var hunters: Array[Dictionary] = []
+var inventory := {"Slime Gel": 0, "Iron Ore": 0, "Wolf Fang": 0, "Healing Herb": 0}
+
+var lord_status: Label
+var roster_status: Label
+var hunt_status: Label
+var item_status: Label
+var event_status: Label
+var log_status: Label
+var timer: Timer
+
+func _ready() -> void:
+	randomize()
+	_add_hunter("Arden", "Warrior", "F")
+	_add_hunter("Lyra", "Archer", "E")
+	_build_hud()
+	timer = Timer.new()
+	timer.wait_time = HUNT_INTERVAL
+	timer.timeout.connect(_on_hunt_tick)
+	add_child(timer)
+	timer.start()
+	_refresh()
+	_log("The kingdom awakens. Your Hunters begin their first patrol.")
+
+func _build_hud() -> void:
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	panel.offset_left = -340
+	panel.offset_right = -18
+	panel.offset_top = 18
+	panel.offset_bottom = 590
+	panel.custom_minimum_size = Vector2(322, 0)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.035, 0.05, 0.085, 0.94)
+	panel_style.border_color = Color(0.56, 0.43, 0.22, 0.95)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(10)
+	panel_style.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", panel_style)
+	add_child(panel)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(296, 540)
+	panel.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 7)
+	scroll.add_child(content)
+
+	var title := Label.new()
+	title.text = "ETERNAL KINGDOM"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 19)
+	title.add_theme_color_override("font_color", Color(0.94, 0.78, 0.43))
+	content.add_child(title)
+
+	lord_status = _make_label("", 14, Color(0.95, 0.87, 0.68))
+	content.add_child(lord_status)
+	content.add_child(_make_label("HUNTER ROSTER", 15, Color(0.74, 0.85, 1.0)))
+	roster_status = _make_label("", 12)
+	roster_status.custom_minimum_size.y = 90
+	content.add_child(roster_status)
+
+	var recruit := _make_button("Recruit Hunter  •  100 Gold")
+	recruit.pressed.connect(_on_recruit)
+	content.add_child(recruit)
+
+	hunt_status = _make_label("", 12, Color(0.55, 0.9, 0.67))
+	content.add_child(hunt_status)
+	var hunt_toggle := _make_button("Pause / Resume Auto Hunt")
+	hunt_toggle.pressed.connect(_on_toggle_hunt)
+	content.add_child(hunt_toggle)
+
+	content.add_child(_make_label("MATERIALS & LOOT", 15, Color(0.74, 0.85, 1.0)))
+	item_status = _make_label("", 12)
+	content.add_child(item_status)
+	var sell := _make_button("Sell All Materials")
+	sell.pressed.connect(_on_sell)
+	content.add_child(sell)
+
+	content.add_child(_make_label("LIVE KINGDOM EVENT", 15, Color(0.94, 0.67, 0.48)))
+	event_status = _make_label("", 12)
+	content.add_child(event_status)
+	var boss := _make_button("Challenge Slime King")
+	boss.pressed.connect(_on_boss)
+	content.add_child(boss)
+
+	content.add_child(_make_label("ADVENTURE LOG", 15, Color(0.74, 0.85, 1.0)))
+	log_status = _make_label("Your journey begins.", 11)
+	log_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	log_status.custom_minimum_size.y = 54
+	content.add_child(log_status)
+
+func _make_label(value: String, size: int, tint: Color = Color(0.84, 0.88, 0.94)) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", tint)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+func _make_button(value: String) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.custom_minimum_size = Vector2(0, 38)
+	button.add_theme_font_size_override("font_size", 12)
+	return button
+
+func _add_hunter(hunter_name: String, hunter_class: String, grade: String) -> void:
+	hunters.append({
+		"name": hunter_name,
+		"class": hunter_class,
+		"grade": grade,
+		"level": 1,
+		"xp": 0,
+		"power": 10
+	})
+
+func _on_hunt_tick() -> void:
+	if not hunt_active or hunters.is_empty():
+		return
+	defeats += hunters.size()
+	event_kills += hunters.size()
+	for hunter in hunters:
+		if int(hunter["level"]) >= MAX_LEVEL:
+			continue
+		hunter["xp"] = int(hunter["xp"]) + 18
+		var required := _hunter_xp_required(int(hunter["level"]))
+		if int(hunter["xp"]) >= required:
+			hunter["xp"] = int(hunter["xp"]) - required
+			hunter["level"] = int(hunter["level"]) + 1
+			hunter["power"] = int(hunter["power"]) + 3
+			_log("%s reached Hunter Lv.%d!" % [hunter["name"], hunter["level"]])
+	lord_xp += 8 * hunters.size()
+	if lord_level < MAX_LEVEL and lord_xp >= _lord_xp_required():
+		lord_xp -= _lord_xp_required()
+		lord_level += 1
+		_log("Your Lord reached Level %d!" % lord_level)
+	_drop_loot()
+	_refresh()
+
+func _drop_loot() -> void:
+	var roll := randi_range(0, 99)
+	if roll < 45:
+		inventory["Slime Gel"] += 1
+	elif roll < 68:
+		inventory["Iron Ore"] += 1
+	elif roll < 86:
+		inventory["Healing Herb"] += 1
+	else:
+		inventory["Wolf Fang"] += 1
+
+func _on_recruit() -> void:
+	if hunters.size() >= MAX_HUNTERS:
+		_log("Roster full: 100 Hunter capacity reached.")
+		return
+	if gold < 100:
+		_log("Not enough Gold. Keep hunting to collect more.")
+		return
+	gold -= 100
+	var names := ["Borin", "Mira", "Kael", "Seren", "Darius", "Nyla", "Orin", "Vera", "Riven", "Elara"]
+	var classes := ["Warrior", "Mage", "Archer", "Assassin"]
+	var grades := ["F", "E", "D", "C", "B"]
+	var chosen_name: String = names[randi_range(0, names.size() - 1)]
+	var chosen_class: String = classes[randi_range(0, classes.size() - 1)]
+	var chosen_grade: String = grades[randi_range(0, grades.size() - 1)]
+	_add_hunter(chosen_name, chosen_class, chosen_grade)
+	_log("%s the %s (%s Rank) joined your kingdom." % [chosen_name, chosen_class, chosen_grade])
+	_refresh()
+
+func _on_toggle_hunt() -> void:
+	hunt_active = not hunt_active
+	if hunt_active:
+		timer.start()
+		_log("Auto-hunting resumed.")
+	else:
+		timer.stop()
+		_log("Auto-hunting paused.")
+	_refresh()
+
+func _on_boss() -> void:
+	if event_kills < 10:
+		_log("Slime King appears after 10 auto-hunt defeats. Progress: %d/10." % event_kills)
+		return
+	var total_power := 0
+	for hunter in hunters:
+		total_power += int(hunter["power"])
+	if total_power < 35:
+		_log("Your squad is not strong enough. Level up and recruit more Hunters.")
+		return
+	gold += 180
+	inventory["Wolf Fang"] += 2
+	event_kills = 0
+	_log("SLIME KING DEFEATED! +180 Gold and 2 Wolf Fangs.")
+	_refresh()
+
+func _on_sell() -> void:
+	var count := 0
+	for item_name in inventory.keys():
+		count += int(inventory[item_name])
+		inventory[item_name] = 0
+	if count == 0:
+		_log("No materials to sell yet.")
+	else:
+		var earned := count * 8
+		gold += earned
+		_log("Sold %d materials for %d Gold." % [count, earned])
+	_refresh()
+
+func _hunter_xp_required(level: int) -> int:
+	return 100 + level * 35
+
+func _lord_xp_required() -> int:
+	return 150 + lord_level * 50
+
+func _refresh() -> void:
+	if not is_instance_valid(lord_status):
+		return
+	lord_status.text = "Lord Lv.%d  •  EXP %d/%d  •  Gold %d" % [lord_level, lord_xp, _lord_xp_required(), gold]
+	var roster := ""
+	var display_count := mini(hunters.size(), 6)
+	for index in range(display_count):
+		var hunter: Dictionary = hunters[index]
+		roster += "%s  |  %s %s  |  Lv.%d\n" % [hunter["name"], hunter["grade"], hunter["class"], hunter["level"]]
+	if hunters.size() > display_count:
+		roster += "...and %d more Hunters\n" % (hunters.size() - display_count)
+	roster_status.text = roster + "Roster: %d/%d" % [hunters.size(), MAX_HUNTERS]
+	hunt_status.text = "AUTO HUNT: %s  •  Defeats: %d" % ["ON" if hunt_active else "OFF", defeats]
+	item_status.text = "Slime Gel %d  •  Iron Ore %d\nWolf Fang %d  •  Herb %d" % [inventory["Slime Gel"], inventory["Iron Ore"], inventory["Wolf Fang"], inventory["Healing Herb"]]
+	event_status.text = "SLIME KING INVASION\nBoss unlock: %d/10 defeats\nReward: 180 Gold + rare loot" % event_kills
+
+func _log(message: String) -> void:
+	if is_instance_valid(log_status):
+		log_status.text = message + "\n" + log_status.text
