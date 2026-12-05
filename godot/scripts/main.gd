@@ -12,6 +12,7 @@ var email_input: LineEdit
 var password_input: LineEdit
 var username_input: LineEdit
 var menu_panel: PanelContainer
+var kingdom_hud: CanvasLayer
 var is_server_mode: bool = false
 var global_chat_log: RichTextLabel
 var global_chat_input: LineEdit
@@ -37,8 +38,9 @@ func _ready() -> void:
     _build_world()
     _spawn_local_player()
     _build_ui()
-    var kingdom_hud := preload("res://scripts/kingdom_manager.gd").new()
+    kingdom_hud = preload("res://scripts/kingdom_manager.gd").new()
     add_child(kingdom_hud)
+    kingdom_hud.visible = false if menu_panel.visible else true
     var args := OS.get_cmdline_user_args()
     if args.has("--server"):
         is_server_mode = true
@@ -187,12 +189,16 @@ func _build_ui() -> void:
 
     menu_panel = PanelContainer.new()
     menu_panel.position = Vector2(12, 60)
-    menu_panel.custom_minimum_size = Vector2(minf(360.0, viewport_size.x * 0.92), minf(560.0, viewport_size.y * 0.78))
+    menu_panel.custom_minimum_size = Vector2(minf(360.0, viewport_size.x * 0.92), minf(560.0, viewport_size.y * (0.46 if viewport_size.x < 700.0 else 0.78)))
     layer.add_child(menu_panel)
-    menu_toggle.pressed.connect(func(): menu_panel.visible = not menu_panel.visible)
+    menu_toggle.pressed.connect(func():
+        menu_panel.visible = not menu_panel.visible
+        if is_instance_valid(kingdom_hud):
+            kingdom_hud.visible = not menu_panel.visible
+    )
 
     var menu_scroll := ScrollContainer.new()
-    menu_scroll.custom_minimum_size = Vector2(minf(340.0, viewport_size.x * 0.88), minf(540.0, viewport_size.y * 0.74))
+    menu_scroll.custom_minimum_size = Vector2(minf(340.0, viewport_size.x * 0.88), minf(540.0, viewport_size.y * (0.42 if viewport_size.x < 700.0 else 0.74)))
     menu_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     menu_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     menu_panel.add_child(menu_scroll)
