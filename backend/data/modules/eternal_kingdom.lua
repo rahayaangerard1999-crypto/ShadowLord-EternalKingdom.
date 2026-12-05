@@ -279,15 +279,25 @@ end
 
 local function market_browse(context, payload)
     if not context.user_id or context.user_id == "" then error("Authentication required.") end
-    local rows, err = nk.storage_list(nil, "player_market_listings", 100)
-    if err then error("Pasar tidak dapat dimuat.") end
     local listings = {}
-    for _, row in ipairs(rows) do
-        local listing = row.value
-        if listing and listing.seller_id and listing.item and listing.quantity and listing.price then
-            listing.version = row.version
-            table.insert(listings, listing)
+    local cursor = ""
+    -- Browse up to 500 public listings in bounded pages.
+    for page = 1, 5 do
+        local rows, next_cursor, list_err = nk.storage_list("", "player_market_listings", 100, cursor)
+        if list_err then error("Pasar tidak dapat dimuat.") end
+        for _, row in ipairs(rows) do
+            local listing = row.value
+            if listing and listing.seller_id and MARKET_ITEMS[listing.item]
+                and type(listing.quantity) == "number" and listing.quantity >= 1
+                and listing.quantity <= 99 and listing.quantity % 1 == 0
+                and type(listing.price) == "number" and listing.price >= 1
+                and listing.price <= MARKET_MAX_PRICE then
+                listing.version = row.version
+                table.insert(listings, listing)
+            end
         end
+        if not next_cursor or next_cursor == "" then break end
+        cursor = next_cursor
     end
     table.sort(listings, function(a, b) return (a.created_at or 0) > (b.created_at or 0) end)
     return nk.json_encode({ listings = listings })
@@ -307,7 +317,11 @@ local function market_buy(context, payload)
     if not row then error("Listing sudah tidak tersedia.") end
     local listing = row.value
     if listing.seller_id == context.user_id then error("Tidak dapat membeli listing sendiri.") end
-    if not MARKET_ITEMS[listing.item] or type(listing.quantity) ~= "number" or type(listing.price) ~= "number" then
+    if not MARKET_ITEMS[listing.item]
+        or type(listing.quantity) ~= "number" or listing.quantity < 1
+        or listing.quantity > 99 or listing.quantity % 1 ~= 0
+        or type(listing.price) ~= "number" or listing.price < 1
+        or listing.price > MARKET_MAX_PRICE or listing.price % 1 ~= 0 then
         error("Data listing rusak.")
     end
 
