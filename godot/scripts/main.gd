@@ -8,6 +8,9 @@ var local_player: ShadowLordPlayer
 var remote_players: Dictionary = {}
 var status_label: Label
 var address_input: LineEdit
+var email_input: LineEdit
+var password_input: LineEdit
+var username_input: LineEdit
 var menu_panel: PanelContainer
 var is_server_mode: bool = false
 
@@ -149,10 +152,49 @@ func _build_ui() -> void:
     subtitle.add_theme_font_size_override("font_size", 11)
     menu.add_child(subtitle)
 
+    var account_title := Label.new()
+    account_title.text = "AKUN ONLINE NAKAMA"
+    account_title.add_theme_font_size_override("font_size", 14)
+    menu.add_child(account_title)
+
+    email_input = LineEdit.new()
+    email_input.placeholder_text = "Email akun"
+    email_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    menu.add_child(email_input)
+
+    password_input = LineEdit.new()
+    password_input.placeholder_text = "Kata sandi (min. 8 karakter)"
+    password_input.secret = true
+    menu.add_child(password_input)
+
+    username_input = LineEdit.new()
+    username_input.placeholder_text = "Nama pemain (untuk daftar akun)"
+    menu.add_child(username_input)
+
+    var account_buttons := HBoxContainer.new()
+    menu.add_child(account_buttons)
+
+    var register_button := Button.new()
+    register_button.text = "Daftar"
+    register_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    register_button.pressed.connect(_register_online_account)
+    account_buttons.add_child(register_button)
+
+    var login_button := Button.new()
+    login_button.text = "Login"
+    login_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    login_button.pressed.connect(_login_online_account)
+    account_buttons.add_child(login_button)
+
     address_input = LineEdit.new()
-    address_input.placeholder_text = "Alamat server (IP publik)"
+    address_input.placeholder_text = "IP / domain server Nakama"
     address_input.text = "127.0.0.1"
     menu.add_child(address_input)
+
+    NakamaAuth.authentication_succeeded.connect(_on_authentication_succeeded)
+    NakamaAuth.authentication_failed.connect(_on_authentication_failed)
+    if NakamaAuth.is_authenticated():
+        status_label.text = "Sesi tersimpan: " + NakamaAuth.get_username()
 
     var host_button := Button.new()
     host_button.text = "Host Game (LAN)"
@@ -210,6 +252,20 @@ func _add_action_button(parent: GridContainer, caption: String, action: String) 
         button.button_down.connect(func(): Input.action_press(action))
         button.button_up.connect(func(): Input.action_release(action))
     parent.add_child(button)
+
+func _register_online_account() -> void:
+    NakamaAuth.configure_server(address_input.text, 7350)
+    NakamaAuth.register_account(email_input.text, password_input.text, username_input.text)
+
+func _login_online_account() -> void:
+    NakamaAuth.configure_server(address_input.text, 7350)
+    NakamaAuth.login_account(email_input.text, password_input.text)
+
+func _on_authentication_succeeded(user_id: String, username: String) -> void:
+    _set_status("Login online berhasil: %s (%s). Server akun terhubung." % [username, user_id])
+
+func _on_authentication_failed(message: String) -> void:
+    _set_status("Akun online: " + message)
 
 func _start_server() -> void:
     var peer := ENetMultiplayerPeer.new()
