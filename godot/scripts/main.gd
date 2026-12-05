@@ -168,6 +168,29 @@ func _build_ui() -> void:
     subtitle.add_theme_font_size_override("font_size", 11)
     menu.add_child(subtitle)
 
+    var audio_title := Label.new()
+    audio_title.text = "AUDIO KERAJAAN"
+    audio_title.add_theme_font_size_override("font_size", 13)
+    menu.add_child(audio_title)
+    var audio_row := HBoxContainer.new()
+    menu.add_child(audio_row)
+    var music_button := Button.new()
+    music_button.text = "Musik: ON"
+    music_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    music_button.pressed.connect(func():
+        AudioManager.set_music_enabled(not AudioManager.music_enabled)
+        music_button.text = "Musik: " + ("ON" if AudioManager.music_enabled else "OFF")
+    )
+    audio_row.add_child(music_button)
+    var sfx_button := Button.new()
+    sfx_button.text = "Efek: ON"
+    sfx_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    sfx_button.pressed.connect(func():
+        AudioManager.set_sfx_enabled(not AudioManager.sfx_enabled)
+        sfx_button.text = "Efek: " + ("ON" if AudioManager.sfx_enabled else "OFF")
+    )
+    audio_row.add_child(sfx_button)
+
     var account_title := Label.new()
     account_title.text = "AKUN ONLINE NAKAMA"
     account_title.add_theme_font_size_override("font_size", 14)
