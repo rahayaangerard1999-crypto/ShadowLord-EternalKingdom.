@@ -143,3 +143,80 @@ func get_username() -> String:
 
 func get_session_token() -> String:
     return _session_token
+
+
+signal realtime_world_joined(match_id: String)
+signal realtime_world_failed(message: String)
+
+var _nakama_client: Variant
+var _nakama_socket: Variant
+var _multiplayer_bridge: Variant
+var _world_match_id := ""
+
+func connect_realtime_world(match_name: String = "eternal-kingdom-global") -> void:
+	if _session_token.is_empty():
+		realtime_world_failed.emit("Login akun terlebih dahulu.")
+		return
+	if not ResourceLoader.exists("res://addons/com.heroiclabs.nakama/Nakama.gd"):
+		realtime_world_failed.emit("SDK Nakama belum terpasang. Jalankan setup SDK proyek.")
+		return
+	var nakama_singleton := get_node_or_null("/root/Nakama")
+	if nakama_singleton == null:
+		realtime_world_failed.emit("Autoload Nakama tidak ditemukan.")
+		return
+	var client_script := load("res://addons/com.heroiclabs.nakama/client/NakamaClient.gd")
+	if client_script == null:
+		realtime_world_failed.emit("NakamaClient.gd tidak ditemukan.")
+		return
+	_nakama_client = nakama_singleton.create_client(CLIENT_API_KEY, server_host, server_port, "http")
+	var restored_session: Variant = client_script.restore_session(_session_token)
+	if restored_session == null or restored_session.expired:
+		realtime_world_failed.emit("Sesi akun kedaluwarsa. Silakan login ulang.")
+		return
+	_nakama_socket = nakama_singleton.create_socket_from(_nakama_client)
+	_nakama_socket.received_error.connect(_on_realtime_socket_error)
+	_nakama_socket.closed.connect(_on_realtime_socket_closed)
+	var connected_result: Variant = await _nakama_socket.connect_async(restored_session)
+	if connected_result != null and connected_result is Object and connected_result.has_method("is_exception") and connected_result.is_exception():
+		realtime_world_failed.emit("Koneksi realtime gagal: " + str(connected_result.get_exception()))
+		return
+	var bridge_script := load("res://addons/com.heroiclabs.nakama/utils/NakamaMultiplayerBridge.gd")
+	if bridge_script == null:
+		realtime_world_failed.emit("Nakama multiplayer bridge tidak ditemukan.")
+		return
+	_multiplayer_bridge = bridge_script.new(_nakama_socket)
+	_multiplayer_bridge.match_joined.connect(_on_realtime_match_joined)
+	_multiplayer_bridge.match_join_error.connect(_on_realtime_match_join_error)
+	_multiplayer_bridge.join_named_match(match_name)
+
+func _on_realtime_match_joined() -> void:
+	_world_match_id = str(_multiplayer_bridge.match_id)
+	realtime_world_joined.emit(_world_match_id)
+
+func _on_realtime_match_join_error(exception: Variant) -> void:
+	realtime_world_failed.emit("Gagal masuk dunia online: " + str(exception))
+
+func _on_realtime_socket_error(exception: Variant) -> void:
+	realtime_world_failed.emit("Gangguan koneksi realtime: " + str(exception))
+
+func _on_realtime_socket_closed() -> void:
+	_world_match_id = ""
+	realtime_world_failed.emit("Koneksi dunia online terputus.")
+
+func get_multiplayer_peer() -> MultiplayerPeer:
+	if _multiplayer_bridge == null:
+		return null
+	return _multiplayer_bridge.multiplayer_peer
+
+func get_world_match_id() -> String:
+	return _world_match_id
+
+func leave_realtime_world() -> void:
+	if _multiplayer_bridge != null:
+		await _multiplayer_bridge.leave()
+	if _nakama_socket != null:
+		await _nakama_socket.close_async()
+	_multiplayer_bridge = null
+	_nakama_socket = null
+	_nakama_client = null
+	_world_match_id = ""
