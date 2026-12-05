@@ -14,6 +14,8 @@ var is_server_mode: bool = false
 func _ready() -> void:
     _build_world()
     _build_ui()
+    var kingdom_hud := preload("res://scripts/kingdom_manager.gd").new()
+    add_child(kingdom_hud)
     var args := OS.get_cmdline_user_args()
     if args.has("--server"):
         is_server_mode = true
