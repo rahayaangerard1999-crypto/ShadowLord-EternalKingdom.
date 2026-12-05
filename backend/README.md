@@ -63,3 +63,15 @@ Extract its `addons/` directory into `godot/addons/`. Keep the SDK's Apache-2.0 
 - The named match is a Nakama relayed realtime match. It is not yet a persistent authoritative MMO world; match lifetime and server-side game rules still need to be implemented.
 - The client needs a reachable Nakama host/domain and an active Nakama + PostgreSQL deployment. `127.0.0.1` only refers to the same device/computer and will not reach a remote host from an Android phone.
 - Current movement replication is a prototype. Before public release, move player state validation and game/economy authority to trusted server-side runtime code.
+
+
+## Named realtime match handler
+
+The backend mounts `backend/data` at Nakama's data directory and loads Lua runtime modules from `/nakama/data/modules`. The module `eternal_kingdom.lua` registers the match handler `eternal_kingdom_global`, which is the match name requested by the Godot client. It currently relays Godot multiplayer packets for development and caps a room at 24 peers. This is a relay prototype, not server-authoritative gameplay; do not expose it publicly without server-side validation, anti-cheat controls, and production hardening.
+
+After adding or changing the Lua module, restart Nakama:
+
+```sh
+docker compose --env-file backend/.env -f backend/docker-compose.yml up -d --force-recreate nakama
+docker compose --env-file backend/.env -f backend/docker-compose.yml logs -f nakama
+```
