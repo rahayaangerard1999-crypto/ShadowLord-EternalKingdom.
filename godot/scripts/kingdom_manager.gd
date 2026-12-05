@@ -16,6 +16,7 @@ var dungeon_clears := 0
 var gear_level := 0
 var quest_progress := 0
 var quest_claimed := false
+var quest_day := 0
 var guild_name := "Eternal Vanguard"
 var guild_level := 1
 var guild_xp := 0
@@ -45,6 +46,7 @@ var timer: Timer
 func _ready() -> void:
 	randomize()
 	_load_game()
+	_refresh_daily_contract()
 	if hunters.is_empty():
 		_add_hunter("Arden", "Warrior", "F")
 		_add_hunter("Lyra", "Archer", "E")
@@ -56,6 +58,13 @@ func _ready() -> void:
 	timer.start()
 	_refresh()
 	_log("The kingdom awakens. Your Hunters begin their first patrol.")
+
+func _refresh_daily_contract() -> void:
+	var today := int(Time.get_unix_time_from_system() / 86400.0)
+	if quest_day != today:
+		quest_day = today
+		quest_progress = 0
+		quest_claimed = false
 
 func _build_hud() -> void:
 	var panel := PanelContainer.new()
@@ -227,6 +236,17 @@ func _make_button(value: String) -> Button:
 	button.add_theme_font_size_override("font_size", 12)
 	return button
 
+func _grade_power_multiplier(grade: String) -> float:
+	match grade:
+		"SS": return 2.10
+		"S": return 1.80
+		"A": return 1.55
+		"B": return 1.38
+		"C": return 1.26
+		"D": return 1.16
+		"E": return 1.08
+		_: return 1.0
+
 func _add_hunter(hunter_name: String, hunter_class: String, grade: String) -> void:
 	hunters.append({
 		"name": hunter_name,
@@ -234,7 +254,7 @@ func _add_hunter(hunter_name: String, hunter_class: String, grade: String) -> vo
 		"grade": grade,
 		"level": 1,
 		"xp": 0,
-		"power": 10,
+		"power": int(round(10.0 * _grade_power_multiplier(grade))),
 		"weapon": "",
 		"armor": "",
 		"accessory": "",
@@ -409,6 +429,19 @@ func _on_recruit() -> void:
 	var classes := ["Warrior", "Mage", "Archer", "Assassin"]
 	var grades := ["F", "E", "D", "C", "B"]
 	var chosen_name: String = names[randi_range(0, names.size() - 1)]
+	var attempts := 0
+	while attempts < 20:
+		var name_taken := false
+		for existing_hunter in hunters:
+			if str(existing_hunter.get("name", "")) == chosen_name:
+				name_taken = true
+				break
+		if not name_taken:
+			break
+		chosen_name = names[randi_range(0, names.size() - 1)]
+		attempts += 1
+	if attempts >= 20:
+		chosen_name = "Hunter %03d" % (hunters.size() + 1)
 	var chosen_class: String = classes[randi_range(0, classes.size() - 1)]
 	var chosen_grade: String = grades[randi_range(0, grades.size() - 1)]
 	var grade_roll := randi_range(0, 999)
@@ -599,6 +632,8 @@ func _save_game() -> void:
 		"gear_level": gear_level,
 		"quest_progress": quest_progress,
 		"quest_claimed": quest_claimed,
+		"quest_day": quest_day,
+		"save_version": 2,
 		"guild_name": guild_name,
 		"guild_level": guild_level,
 		"guild_xp": guild_xp,
@@ -631,8 +666,9 @@ func _load_game() -> void:
 	dungeon_floor = int(data.get("dungeon_floor", 1))
 	dungeon_clears = int(data.get("dungeon_clears", 0))
 	gear_level = int(data.get("gear_level", 0))
-	quest_progress = int(data.get("quest_progress", 0))
+	quest_progress = clampi(int(data.get("quest_progress", 0)), 0, 25)
 	quest_claimed = bool(data.get("quest_claimed", false))
+	quest_day = int(data.get("quest_day", 0))
 	guild_name = str(data.get("guild_name", "Eternal Vanguard"))
 	guild_level = int(data.get("guild_level", 1))
 	guild_xp = int(data.get("guild_xp", 0))
@@ -677,7 +713,7 @@ func _refresh() -> void:
 	var display_count := mini(hunters.size(), 6)
 	for index in range(display_count):
 		var hunter: Dictionary = hunters[index]
-		roster += "%s  |  %s %s  |  Lv.%d\n" % [hunter["name"], hunter["grade"], hunter["class"], hunter["level"]]
+		roster += "%s  |  %s %s  |  Lv.%d  •  POW %d\n" % [hunter.get("name", "Hunter"), hunter.get("grade", "F"), hunter.get("class", "Warrior"), int(hunter.get("level", 1)), int(hunter.get("power", 10))]
 	if hunters.size() > display_count:
 		roster += "...and %d more Hunters\n" % (hunters.size() - display_count)
 	roster_status.text = roster + "Roster: %d/%d" % [hunters.size(), MAX_HUNTERS]
@@ -685,7 +721,8 @@ func _refresh() -> void:
 	item_status.text = "Slime Gel %d  •  Iron Ore %d\nWolf Fang %d  •  Herb %d\nEquipment: Sword %d / Armor %d / Charm %d" % [inventory["Slime Gel"], inventory["Iron Ore"], inventory["Wolf Fang"], inventory["Healing Herb"], inventory.get("Iron Sword", 0), inventory.get("Guard Armor", 0), inventory.get("Moon Charm", 0)]
 	event_status.text = "SLIME KING INVASION\nBoss unlock: %d/10 defeats\nReward: 180 Gold + rare loot" % event_kills
 	if is_instance_valid(quest_status):
-		quest_status.text = "Defeats: %d/25  •  %s" % [quest_progress, "Claimed" if quest_claimed else "Reward: 250 Gold + 3 Herbs"]
+		var quest_state := "Claimed" if quest_claimed else ("READY TO CLAIM" if quest_progress >= 25 else "Reward: 250 Gold + 3 Herbs")
+		quest_status.text = "Defeats: %d/25  •  %s" % [quest_progress, quest_state]
 	if is_instance_valid(dungeon_status):
 		dungeon_status.text = "Next Floor: %d  •  Clears: %d\nGear Tier: %d" % [dungeon_floor, dungeon_clears, gear_level]
 	if is_instance_valid(guild_status):
