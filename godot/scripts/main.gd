@@ -72,7 +72,8 @@ func _hide_loading_screen() -> void:
 func _build_world() -> void:
     var environment := WorldEnvironment.new()
     var env := Environment.new()
-    env.background_mode = Environment.BG_SKY
+    env.background_mode = Environment.BG_COLOR
+    env.background_color = Color(0.035, 0.045, 0.075, 1.0)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.48, 0.53, 0.68)
     env.ambient_light_energy = 0.65
