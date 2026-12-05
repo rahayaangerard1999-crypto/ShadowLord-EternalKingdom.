@@ -365,6 +365,11 @@ func _build_ui() -> void:
     market_title.text = "PASAR PEMAIN ONLINE"
     market_title.add_theme_font_size_override("font_size", 14)
     menu.add_child(market_title)
+    var market_inventory_button := Button.new()
+    market_inventory_button.text = "Cek Inventori Server"
+    market_inventory_button.pressed.connect(_refresh_market_inventory)
+    menu.add_child(market_inventory_button)
+    NakamaAuth.market_inventory_updated.connect(_on_market_inventory_updated)
     market_item_input = LineEdit.new()
     market_item_input.placeholder_text = "Item: iron_ore / slime_gel / healing_herb / wolf_fang"
     menu.add_child(market_item_input)
@@ -725,6 +730,13 @@ func _on_guild_raid_status_updated(display_text: String) -> void:
 	if is_instance_valid(guild_raid_log):
 		guild_raid_log.text = display_text
 
+
+func _refresh_market_inventory() -> void:
+    NakamaAuth.refresh_market_inventory()
+
+func _on_market_inventory_updated(display_text: String) -> void:
+    if is_instance_valid(market_log):
+        market_log.text = display_text
 
 func _create_market_listing() -> void:
     NakamaAuth.create_player_market_listing(market_item_input.text, market_quantity_input.text, market_price_input.text)
