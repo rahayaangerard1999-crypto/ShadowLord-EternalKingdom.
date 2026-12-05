@@ -16,6 +16,12 @@ var dungeon_clears := 0
 var gear_level := 0
 var quest_progress := 0
 var quest_claimed := false
+var guild_name := "Eternal Vanguard"
+var guild_level := 1
+var guild_xp := 0
+var guild_funds := 0
+var guild_raid_wins := 0
+var guild_members: Array[String] = ["You", "Captain Rowan", "Mystic Elara"]
 var hunters: Array[Dictionary] = []
 var inventory := {"Slime Gel": 0, "Iron Ore": 0, "Wolf Fang": 0, "Healing Herb": 0, "Iron Sword": 0, "Guard Armor": 0, "Moon Charm": 0}
 
@@ -28,6 +34,7 @@ var log_status: Label
 var battle_status: Label
 var quest_status: Label
 var dungeon_status: Label
+var guild_status: Label
 var hunter_picker: OptionButton
 var equipment_status: Label
 var skill_status: Label
@@ -142,6 +149,19 @@ func _build_hud() -> void:
 	var dungeon_button := _make_button("Enter Dungeon")
 	dungeon_button.pressed.connect(_on_enter_dungeon)
 	content.add_child(dungeon_button)
+
+	content.add_child(_make_label("GUILD HALL", 15, Color(0.72, 0.88, 0.78)))
+	guild_status = _make_label("", 12)
+	content.add_child(guild_status)
+	var guild_recruit := _make_button("Recruit Guild Member  •  150 Gold")
+	guild_recruit.pressed.connect(_on_guild_recruit)
+	content.add_child(guild_recruit)
+	var guild_contribute := _make_button("Contribute 50 Gold")
+	guild_contribute.pressed.connect(_on_guild_contribute)
+	content.add_child(guild_contribute)
+	var guild_raid := _make_button("Start Guild Raid")
+	guild_raid.pressed.connect(_on_guild_raid)
+	content.add_child(guild_raid)
 
 	content.add_child(_make_label("LIVE KINGDOM EVENT", 15, Color(0.94, 0.67, 0.48)))
 	event_status = _make_label("", 12)
@@ -401,6 +421,68 @@ func _on_boss() -> void:
 		_log("SLIME KING DEFEATED! +180 Gold and 2 Wolf Fangs.")
 	_refresh()
 
+func _on_guild_recruit() -> void:
+	var capacity := 10 + guild_level * 2
+	if guild_members.size() >= capacity:
+		_log("Guild roster is full. Upgrade Guild level to expand capacity.")
+		return
+	if gold < 150:
+		_log("Recruiting a Guild member costs 150 Gold.")
+		return
+	var candidates := ["Rook", "Sylvi", "Thorne", "Iris", "Bram", "Neris", "Kael", "Vesper", "Tarin", "Mira"]
+	var member_name: String = candidates[randi_range(0, candidates.size() - 1)]
+	var attempts := 0
+	while guild_members.has(member_name) and attempts < 12:
+		member_name = candidates[randi_range(0, candidates.size() - 1)]
+		attempts += 1
+	if guild_members.has(member_name):
+		_log("No new Guild recruit is available right now.")
+		return
+	gold -= 150
+	guild_members.append(member_name)
+	_log("%s joined %s!" % [member_name, guild_name])
+	_refresh()
+
+func _on_guild_contribute() -> void:
+	if gold < 50:
+		_log("Guild contribution requires 50 Gold.")
+		return
+	gold -= 50
+	guild_funds += 50
+	guild_xp += 50
+	var required := guild_level * 250
+	while guild_xp >= required and guild_level < 20:
+		guild_xp -= required
+		guild_level += 1
+		_log("%s reached Guild Level %d! Member capacity increased." % [guild_name, guild_level])
+		required = guild_level * 250
+	_log("You contributed 50 Gold to the Guild Treasury.")
+	_refresh()
+
+func _on_guild_raid() -> void:
+	if guild_members.size() < 3:
+		_log("Guild Raid requires at least 3 members.")
+		return
+	var guild_power := 0
+	for hunter in hunters:
+		guild_power += int(hunter.get("power", 10))
+	var required_power := 45 + guild_raid_wins * 18
+	if guild_power < required_power:
+		_log("Raid boss requires squad power %d. Current power: %d." % [required_power, guild_power])
+		return
+	var reward := 180 + guild_level * 35
+	guild_funds += 100
+	gold += reward
+	guild_raid_wins += 1
+	guild_xp += 100
+	var xp_required := guild_level * 250
+	if guild_xp >= xp_required and guild_level < 20:
+		guild_xp -= xp_required
+		guild_level += 1
+		_log("%s reached Guild Level %d!" % [guild_name, guild_level])
+	_log("GUILD RAID CLEAR! +%d Gold, +100 Treasury, +100 Guild EXP." % reward)
+	_refresh()
+
 func _on_claim_quest() -> void:
 	if quest_claimed:
 		_log("Daily contract already claimed. New contract arrives tomorrow.")
@@ -456,6 +538,12 @@ func _save_game() -> void:
 		"gear_level": gear_level,
 		"quest_progress": quest_progress,
 		"quest_claimed": quest_claimed,
+		"guild_name": guild_name,
+		"guild_level": guild_level,
+		"guild_xp": guild_xp,
+		"guild_funds": guild_funds,
+		"guild_raid_wins": guild_raid_wins,
+		"guild_members": guild_members,
 		"hunters": hunters,
 		"inventory": inventory
 	}
@@ -484,6 +572,15 @@ func _load_game() -> void:
 	gear_level = int(data.get("gear_level", 0))
 	quest_progress = int(data.get("quest_progress", 0))
 	quest_claimed = bool(data.get("quest_claimed", false))
+	guild_name = str(data.get("guild_name", "Eternal Vanguard"))
+	guild_level = int(data.get("guild_level", 1))
+	guild_xp = int(data.get("guild_xp", 0))
+	guild_funds = int(data.get("guild_funds", 0))
+	guild_raid_wins = int(data.get("guild_raid_wins", 0))
+	if data.has("guild_members") and typeof(data["guild_members"]) == TYPE_ARRAY:
+		guild_members.clear()
+		for member in data["guild_members"]:
+			guild_members.append(str(member))
 	if data.has("hunters") and typeof(data["hunters"]) == TYPE_ARRAY:
 		for hunter in data["hunters"]:
 			if typeof(hunter) == TYPE_DICTIONARY:
@@ -530,6 +627,10 @@ func _refresh() -> void:
 		quest_status.text = "Defeats: %d/25  •  %s" % [quest_progress, "Claimed" if quest_claimed else "Reward: 250 Gold + 3 Herbs"]
 	if is_instance_valid(dungeon_status):
 		dungeon_status.text = "Next Floor: %d  •  Clears: %d\nGear Tier: %d" % [dungeon_floor, dungeon_clears, gear_level]
+	if is_instance_valid(guild_status):
+		guild_status.text = "%s  •  Lv.%d\nGuild EXP: %d/%d  •  Treasury: %d Gold\nMembers: %d/%d  •  Raid Wins: %d" % [guild_name, guild_level, guild_xp, guild_level * 250, guild_funds, guild_members.size(), 10 + guild_level * 2, guild_raid_wins]
+		var visible_members := guild_members.slice(0, mini(guild_members.size(), 5))
+		guild_status.text += "\n" + ", ".join(visible_members)
 	_refresh_equipment()
 	if is_instance_valid(skill_status):
 		var cooldowns: Array[String] = []
