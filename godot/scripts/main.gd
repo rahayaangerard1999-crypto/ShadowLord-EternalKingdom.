@@ -340,6 +340,10 @@ func _build_ui() -> void:
     guild_kick_button.text = "Keluarkan"
     guild_kick_button.pressed.connect(_kick_online_guild_member)
     guild_role_row.add_child(guild_kick_button)
+    var guild_raid_button := Button.new()
+    guild_raid_button.text = "Serang Guild Raid (Harian)"
+    guild_raid_button.pressed.connect(_attack_online_guild_raid)
+    menu.add_child(guild_raid_button)
     var guild_refresh_button := Button.new()
     guild_refresh_button.text = "Anggota"
     guild_refresh_button.pressed.connect(_refresh_online_guild_members)
@@ -644,3 +648,7 @@ func _demote_online_guild_member() -> void:
 
 func _kick_online_guild_member() -> void:
 	NakamaAuth.kick_online_guild_member(guild_member_id_input.text)
+
+
+func _attack_online_guild_raid() -> void:
+	NakamaAuth.attack_online_guild_raid()
