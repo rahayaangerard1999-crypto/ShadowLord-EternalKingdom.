@@ -576,6 +576,20 @@ func _market_rpc(rpc_name: String, payload: Dictionary) -> Variant:
 		return null
 	return parsed
 
+signal market_inventory_updated(display_text: String)
+
+func refresh_market_inventory() -> void:
+	var parsed: Variant = await _market_rpc("market_inventory_status", {})
+	if parsed == null:
+		return
+	var items: Variant = parsed.get("items", {})
+	var lines := PackedStringArray()
+	lines.append("INVENTORI SERVER")
+	if items is Dictionary:
+		for item in ["iron_ore", "slime_gel", "healing_herb", "wolf_fang"]:
+			lines.append("%s: %d" % [item, int(items.get(item, 0))])
+	market_inventory_updated.emit("\\n".join(lines))
+
 func browse_player_market() -> void:
 	var parsed: Variant = await _market_rpc("market_browse", {})
 	if parsed == null:
