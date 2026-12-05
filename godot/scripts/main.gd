@@ -46,6 +46,7 @@ func _ready() -> void:
         is_server_mode = true
         _start_server()
         menu_panel.hide()
+    await get_tree().create_timer(0.6).timeout
     _hide_loading_screen()
 
 func _show_loading_screen() -> void:
@@ -65,6 +66,20 @@ func _show_loading_screen() -> void:
     label.add_theme_font_size_override("font_size", 22)
     label.add_theme_color_override("font_color", Color(0.86, 0.78, 0.55))
     backdrop.add_child(label)
+
+    var progress := ProgressBar.new()
+    progress.min_value = 0.0
+    progress.max_value = 100.0
+    progress.value = 8.0
+    progress.show_percentage = false
+    progress.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+    progress.offset_left = -130
+    progress.offset_right = 130
+    progress.offset_top = -82
+    progress.offset_bottom = -66
+    layer.add_child(progress)
+    var loading_tween := create_tween()
+    loading_tween.tween_property(progress, "value", 100.0, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 func _hide_loading_screen() -> void:
     var loading := get_node_or_null("StartupLoading")
