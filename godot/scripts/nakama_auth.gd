@@ -492,3 +492,30 @@ func kick_online_guild_member(user_id: String) -> void:
 		return
 	guild_action_result.emit("Anggota dikeluarkan dari guild.")
 	await refresh_online_guild_members()
+
+
+func attack_online_guild_raid() -> void:
+	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+		guild_action_result.emit("Login dan pilih guild aktif sebelum ikut raid.")
+		return
+	var result: Variant = await _nakama_client.rpc_async(
+		_active_session,
+		"guild_raid_attack",
+		JSON.stringify({"group_id": _active_guild_id})
+	)
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Guild Raid gagal: " + str(result.get_exception()))
+		return
+	var payload_text := str(_read_nakama_field(result, "payload"))
+	var parsed: Variant = JSON.parse_string(payload_text)
+	if not parsed is Dictionary:
+		guild_action_result.emit("Respons Guild Raid tidak valid.")
+		return
+	var message := str(parsed.get("message", "Raid selesai."))
+	if bool(parsed.get("success", false)):
+		message += " Damage: %d | Total kontribusi: %d | Hadiah: %d koin." % [
+			int(parsed.get("damage", 0)),
+			int(parsed.get("total_damage", 0)),
+			int(parsed.get("reward_coins", 0))
+		]
+	guild_action_result.emit(message)
