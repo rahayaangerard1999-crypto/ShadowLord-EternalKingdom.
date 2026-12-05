@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: shadowlord-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nakama
+      POSTGRES_USER: nakama
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
+    volumes:
+      - shadowlord-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nakama -d nakama"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - shadowlord-backend
+
+  nakama:
+    image: heroiclabs/nakama:3.22.0
+    container_name: shadowlord-nakama
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        /nakama/nakama migrate up --database.address nakama:$${POSTGRES_PASSWORD}@postgres:5432/nakama
+        exec /nakama/nakama --name shadowlord-dev --database.address nakama:$${POSTGRES_PASSWORD}@postgres:5432/nakama --logger.level INFO --session.token_expiry_sec 7200 --socket.server_key $${NAKAMA_SERVER_KEY}
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
+      NAKAMA_SERVER_KEY: ${NAKAMA_SERVER_KEY:?Set NAKAMA_SERVER_KEY in backend/.env}
+    ports:
+      - "7349:7349" # Client API (HTTP)
+      - "7350:7350" # Client API (gRPC)
+      - "7351:7351" # Console (development only)
+    volumes:
+      - ./data:/nakama/data
+    networks:
+      - shadowlord-backend
+
+volumes:
+  shadowlord-postgres-data:
+
+networks:
+  shadowlord-backend:
+    driver: bridge
