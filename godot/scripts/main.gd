@@ -267,7 +267,7 @@ func _join_nakama_world() -> void:
         _set_status("Login akun Nakama terlebih dahulu.")
         return
     _set_status("Menghubungkan ke dunia Eternal Kingdom...")
-    NakamaAuth.connect_realtime_world("eternal-kingdom-global")
+    NakamaAuth.connect_realtime_world("eternal_kingdom_global")
 
 func _on_nakama_world_joined(match_id: String) -> void:
     var nakama_peer := NakamaAuth.get_multiplayer_peer()
