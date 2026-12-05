@@ -217,3 +217,157 @@ nk.register_rpc(guild_raid_status, "guild_raid_status")
 nk.register_rpc(guild_raid_attack, "guild_raid_attack")
 
 return M
+
+
+-- Secure player bazaar prototype. Items must already exist in server-owned inventory.
+-- Clients cannot create inventory through these RPCs; only server gameplay rewards may do so.
+local MARKET_ITEMS = {
+    iron_ore = true,
+    slime_gel = true,
+    healing_herb = true,
+    wolf_fang = true
+}
+local MARKET_MAX_PRICE = 1000000
+local MARKET_MAX_LISTINGS = 10
+
+local function market_inventory(user_id)
+    local rows, err = nk.storage_read({
+        { collection = "player_inventory", key = "items", user_id = user_id }
+    })
+    if err then error("Inventory tidak dapat dibaca.") end
+    local row = rows[1]
+    local value = row and row.value or { items = {} }
+    value.items = value.items or {}
+    return value, row
+end
+
+local function market_list(context, payload)
+    if not context.user_id or context.user_id == "" then error("Authentication required.") end
+    local ok, request = pcall(nk.json_decode, payload or "{}")
+    if not ok or type(request) ~= "table" then error("Permintaan tidak valid.") end
+    local item = request.item
+    local quantity = tonumber(request.quantity)
+    local price = tonumber(request.price)
+    if type(item) ~= "string" or not MARKET_ITEMS[item] then error("Item tidak didukung.") end
+    if not quantity or quantity % 1 ~= 0 or quantity < 1 or quantity > 99 then error("Jumlah harus 1–99.") end
+    if not price or price % 1 ~= 0 or price < 1 or price > MARKET_MAX_PRICE then error("Harga tidak valid.") end
+
+    local inventory, inv_row = market_inventory(context.user_id)
+    local owned = tonumber(inventory.items[item]) or 0
+    if owned < quantity then error("Stok item tidak mencukupi di inventori server.") end
+
+    local rows = nk.storage_list(context.user_id, "player_market_listings", 100)
+    if #rows >= MARKET_MAX_LISTINGS then error("Maksimal 10 listing aktif.") end
+    inventory.items[item] = owned - quantity
+    local listing_id = nk.uuid_v4()
+    local listing = {
+        id = listing_id, seller_id = context.user_id, item = item,
+        quantity = quantity, price = price, created_at = os.time()
+    }
+    local writes = {
+        {
+            collection = "player_inventory", key = "items", user_id = context.user_id,
+            value = inventory, version = inv_row and inv_row.version or "*",
+            permission_read = 1, permission_write = 0
+        },
+        {
+            collection = "player_market_listings", key = listing_id,
+            value = listing, version = "*", permission_read = 2, permission_write = 0
+        }
+    }
+    local _, _, err = nk.multi_update({}, writes, {}, {}, true)
+    if err then error("Listing gagal disimpan. Coba muat ulang inventori.") end
+    return nk.json_encode({ success = true, listing = listing })
+end
+
+local function market_browse(context, payload)
+    if not context.user_id or context.user_id == "" then error("Authentication required.") end
+    local rows, err = nk.storage_list("", "player_market_listings", 100)
+    if err then error("Pasar tidak dapat dimuat.") end
+    local listings = {}
+    for _, row in ipairs(rows) do
+        local listing = row.value
+        if listing and listing.seller_id and listing.item and listing.quantity and listing.price then
+            listing.version = row.version
+            table.insert(listings, listing)
+        end
+    end
+    table.sort(listings, function(a, b) return (a.created_at or 0) > (b.created_at or 0) end)
+    return nk.json_encode({ listings = listings })
+end
+
+local function market_buy(context, payload)
+    if not context.user_id or context.user_id == "" then error("Authentication required.") end
+    local ok, request = pcall(nk.json_decode, payload or "{}")
+    if not ok or type(request) ~= "table" or type(request.listing_id) ~= "string" then
+        error("ID listing tidak valid.")
+    end
+    local rows, read_err = nk.storage_read({
+        { collection = "player_market_listings", key = request.listing_id }
+    })
+    if read_err then error("Listing tidak dapat dibaca.") end
+    local row = rows[1]
+    if not row then error("Listing sudah tidak tersedia.") end
+    local listing = row.value
+    if listing.seller_id == context.user_id then error("Tidak dapat membeli listing sendiri.") end
+    if not MARKET_ITEMS[listing.item] or type(listing.quantity) ~= "number" or type(listing.price) ~= "number" then
+        error("Data listing rusak.")
+    end
+
+    local buyer_inventory, buyer_row = market_inventory(context.user_id)
+    local seller_inventory, seller_row = market_inventory(listing.seller_id)
+    buyer_inventory.items[listing.item] = (tonumber(buyer_inventory.items[listing.item]) or 0) + listing.quantity
+    seller_inventory.items[listing.item] = (tonumber(seller_inventory.items[listing.item]) or 0)
+    local writes = {
+        {
+            collection = "player_inventory", key = "items", user_id = context.user_id,
+            value = buyer_inventory, version = buyer_row and buyer_row.version or "*",
+            permission_read = 1, permission_write = 0
+        },
+        {
+            collection = "player_inventory", key = "items", user_id = listing.seller_id,
+            value = seller_inventory, version = seller_row and seller_row.version or "*",
+            permission_read = 1, permission_write = 0
+        }
+    }
+    local wallet_updates = {
+        { user_id = context.user_id, changeset = { coins = -listing.price }, metadata = { source = "player_market_purchase", listing_id = listing.id } },
+        { user_id = listing.seller_id, changeset = { coins = listing.price }, metadata = { source = "player_market_sale", listing_id = listing.id } }
+    }
+    local _, _, update_err = nk.multi_update({}, writes, {
+        { collection = "player_market_listings", key = listing.id, version = row.version }
+    }, wallet_updates, true)
+    if update_err then error("Transaksi gagal atau saldo tidak cukup. Listing tetap aman; coba muat ulang.") end
+    return nk.json_encode({ success = true, item = listing.item, quantity = listing.quantity, price = listing.price })
+end
+
+local function market_cancel(context, payload)
+    if not context.user_id or context.user_id == "" then error("Authentication required.") end
+    local ok, request = pcall(nk.json_decode, payload or "{}")
+    if not ok or type(request) ~= "table" or type(request.listing_id) ~= "string" then error("ID listing tidak valid.") end
+    local rows, read_err = nk.storage_read({
+        { collection = "player_market_listings", key = request.listing_id }
+    })
+    if read_err then error("Listing tidak dapat dibaca.") end
+    local row = rows[1]
+    if not row then error("Listing sudah tidak tersedia.") end
+    local listing = row.value
+    if listing.seller_id ~= context.user_id then error("Hanya pemilik listing yang dapat membatalkan.") end
+    local inventory, inv_row = market_inventory(context.user_id)
+    inventory.items[listing.item] = (tonumber(inventory.items[listing.item]) or 0) + listing.quantity
+    local writes = {{
+        collection = "player_inventory", key = "items", user_id = context.user_id,
+        value = inventory, version = inv_row and inv_row.version or "*",
+        permission_read = 1, permission_write = 0
+    }}
+    local _, _, update_err = nk.multi_update({}, writes, {
+        { collection = "player_market_listings", key = listing.id, version = row.version }
+    }, {}, true)
+    if update_err then error("Pembatalan gagal. Coba muat ulang.") end
+    return nk.json_encode({ success = true, message = "Listing dibatalkan; item dikembalikan." })
+end
+
+nk.register_rpc(market_list, "market_list")
+nk.register_rpc(market_browse, "market_browse")
+nk.register_rpc(market_buy, "market_buy")
+nk.register_rpc(market_cancel, "market_cancel")
