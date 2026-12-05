@@ -446,3 +446,49 @@ func leave_online_guild() -> void:
 	_active_guild_id = ""
 	guild_action_result.emit("Kamu keluar dari guild.")
 	guilds_updated.emit("Belum memilih guild.")
+
+
+func promote_online_guild_member(user_id: String) -> void:
+	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+		guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
+		return
+	var uid := user_id.strip_edges()
+	if uid.is_empty():
+		guild_action_result.emit("Masukkan ID pemain.")
+		return
+	var result: Variant = await _nakama_client.promote_group_users_async(_active_session, _active_guild_id, PackedStringArray([uid]))
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Gagal menaikkan peran: " + str(result.get_exception()))
+		return
+	guild_action_result.emit("Peran anggota berhasil dinaikkan.")
+	await refresh_online_guild_members()
+
+func demote_online_guild_member(user_id: String) -> void:
+	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+		guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
+		return
+	var uid := user_id.strip_edges()
+	if uid.is_empty():
+		guild_action_result.emit("Masukkan ID pemain.")
+		return
+	var result: Variant = await _nakama_client.demote_group_users_async(_active_session, _active_guild_id, [uid])
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Gagal menurunkan peran: " + str(result.get_exception()))
+		return
+	guild_action_result.emit("Peran anggota berhasil diturunkan.")
+	await refresh_online_guild_members()
+
+func kick_online_guild_member(user_id: String) -> void:
+	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+		guild_action_result.emit("Pilih guild aktif terlebih dahulu.")
+		return
+	var uid := user_id.strip_edges()
+	if uid.is_empty():
+		guild_action_result.emit("Masukkan ID pemain.")
+		return
+	var result: Variant = await _nakama_client.kick_group_users_async(_active_session, _active_guild_id, PackedStringArray([uid]))
+	if _is_nakama_exception(result):
+		guild_action_result.emit("Gagal mengeluarkan anggota: " + str(result.get_exception()))
+		return
+	guild_action_result.emit("Anggota dikeluarkan dari guild.")
+	await refresh_online_guild_members()
