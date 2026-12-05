@@ -16,6 +16,9 @@ var is_server_mode: bool = false
 var global_chat_log: RichTextLabel
 var global_chat_input: LineEdit
 var online_players_list: RichTextLabel
+var friends_log: RichTextLabel
+var friend_username_input: LineEdit
+var friend_id_input: LineEdit
 
 func _ready() -> void:
     _build_world()
@@ -250,6 +253,44 @@ func _build_ui() -> void:
     online_players_list.text = "Belum terhubung ke dunia online."
     menu.add_child(online_players_list)
 
+    var friends_title := Label.new()
+    friends_title.text = "FRIENDS & PERMINTAAN TEMAN"
+    friends_title.add_theme_font_size_override("font_size", 14)
+    menu.add_child(friends_title)
+    friend_username_input = LineEdit.new()
+    friend_username_input.placeholder_text = "Username pemain untuk ditambahkan"
+    menu.add_child(friend_username_input)
+    var add_friend_button := Button.new()
+    add_friend_button.text = "Kirim Permintaan Teman"
+    add_friend_button.pressed.connect(_send_friend_request)
+    menu.add_child(add_friend_button)
+    friend_id_input = LineEdit.new()
+    friend_id_input.placeholder_text = "ID pemain (terima / hapus teman)"
+    menu.add_child(friend_id_input)
+    var friend_actions := HBoxContainer.new()
+    menu.add_child(friend_actions)
+    var accept_friend_button := Button.new()
+    accept_friend_button.text = "Terima"
+    accept_friend_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    accept_friend_button.pressed.connect(_accept_friend_request)
+    friend_actions.add_child(accept_friend_button)
+    var remove_friend_button := Button.new()
+    remove_friend_button.text = "Hapus"
+    remove_friend_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    remove_friend_button.pressed.connect(_remove_friend)
+    friend_actions.add_child(remove_friend_button)
+    var refresh_friends_button := Button.new()
+    refresh_friends_button.text = "Muat Ulang Teman"
+    refresh_friends_button.pressed.connect(_refresh_friends)
+    menu.add_child(refresh_friends_button)
+    friends_log = RichTextLabel.new()
+    friends_log.custom_minimum_size = Vector2(270, 100)
+    friends_log.bbcode_enabled = true
+    friends_log.text = "Login dan masuk dunia online untuk memakai Friends."
+    menu.add_child(friends_log)
+    NakamaAuth.friends_updated.connect(_on_friends_updated)
+    NakamaAuth.friends_action_result.connect(_on_friends_action_result)
+
     status_label = Label.new()
     status_label.text = "Pilih Daftar atau Login untuk akun online."
     status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -469,6 +510,25 @@ func update_remote_player(peer_id: int, pos: Vector3, yaw: float) -> void:
 func _set_status(message: String) -> void:
     if is_instance_valid(status_label):
         status_label.text = message
+
+func _send_friend_request() -> void:
+    NakamaAuth.send_friend_request(friend_username_input.text)
+
+func _accept_friend_request() -> void:
+    NakamaAuth.accept_friend_request(friend_id_input.text)
+
+func _remove_friend() -> void:
+    NakamaAuth.remove_friend(friend_id_input.text)
+
+func _refresh_friends() -> void:
+    NakamaAuth.refresh_friends()
+
+func _on_friends_updated(display_text: String) -> void:
+    if is_instance_valid(friends_log):
+        friends_log.text = display_text
+
+func _on_friends_action_result(message: String) -> void:
+    _set_status(message)
 
 func _send_global_chat(message: String) -> void:
     if message.strip_edges().is_empty():
