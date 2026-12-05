@@ -24,6 +24,7 @@ var hunt_status: Label
 var item_status: Label
 var event_status: Label
 var log_status: Label
+var battle_status: Label
 var timer: Timer
 
 func _ready() -> void:
@@ -86,6 +87,8 @@ func _build_hud() -> void:
 
 	hunt_status = _make_label("", 12, Color(0.55, 0.9, 0.67))
 	content.add_child(hunt_status)
+	battle_status = _make_label("", 12, Color(1.0, 0.68, 0.48))
+	content.add_child(battle_status)
 	var hunt_toggle := _make_button("Pause / Resume Auto Hunt")
 	hunt_toggle.pressed.connect(_on_toggle_hunt)
 	content.add_child(hunt_toggle)
@@ -156,25 +159,61 @@ func _add_hunter(hunter_name: String, hunter_class: String, grade: String) -> vo
 func _on_hunt_tick() -> void:
 	if not hunt_active or hunters.is_empty():
 		return
-	defeats += hunters.size()
-	event_kills += hunters.size()
-	quest_progress = mini(25, quest_progress + hunters.size())
+
+	var monster_names := ["Cursed Slime", "Forest Wolf", "Ash Goblin", "Crypt Bat", "Ironfang Boar"]
+	var monster_name: String = monster_names[randi_range(0, monster_names.size() - 1)]
+	var monster_hp := 35 + lord_level * 10 + dungeon_floor * 5
+	var monster_attack := 2 + int(dungeon_floor / 2)
+	var squad_damage := 0
+	var squad_guard := 0
+
+	for hunter in hunters:
+		var power := int(hunter.get("power", 10))
+		var hunter_class := str(hunter.get("class", "Warrior"))
+		var class_multiplier := 1.0
+		match hunter_class:
+			"Warrior":
+				class_multiplier = 1.25
+				squad_guard += 3
+			"Mage":
+				class_multiplier = 1.45
+			"Archer":
+				class_multiplier = 1.30
+			"Assassin":
+				class_multiplier = 1.55
+		squad_damage += int(round(power * class_multiplier))
+
+	var damage_taken := maxi(0, monster_attack * hunters.size() - squad_guard)
+	var remaining_hp := maxi(0, monster_hp - squad_damage)
+	battle_status.text = "%s  •  HP %d → %d  •  Squad DMG %d" % [monster_name, monster_hp, remaining_hp, squad_damage]
+
+	if remaining_hp > 0:
+		_log("%s resisted the attack. Squad needs more Power." % monster_name)
+		_refresh()
+		return
+
+	defeats += 1
+	event_kills += 1
+	quest_progress = mini(25, quest_progress + 1)
+	gold += 5 + lord_level
 	for hunter in hunters:
 		if int(hunter["level"]) >= MAX_LEVEL:
 			continue
 		hunter["xp"] = int(hunter["xp"]) + 18
 		var required := _hunter_xp_required(int(hunter["level"]))
-		if int(hunter["xp"]) >= required:
+		while int(hunter["level"]) < MAX_LEVEL and int(hunter["xp"]) >= required:
 			hunter["xp"] = int(hunter["xp"]) - required
 			hunter["level"] = int(hunter["level"]) + 1
 			hunter["power"] = int(hunter["power"]) + 3
 			_log("%s reached Hunter Lv.%d!" % [hunter["name"], hunter["level"]])
+			required = _hunter_xp_required(int(hunter["level"]))
 	lord_xp += 8 * hunters.size()
 	while lord_level < MAX_LEVEL and lord_xp >= _lord_xp_required():
 		lord_xp -= _lord_xp_required()
 		lord_level += 1
 		_log("Your Lord reached Level %d!" % lord_level)
 	_drop_loot()
+	_log("%s defeated! +%d Gold." % [monster_name, 5 + lord_level])
 	_refresh()
 
 func _drop_loot() -> void:
