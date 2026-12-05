@@ -35,6 +35,7 @@ var battle_status: Label
 var quest_status: Label
 var dungeon_status: Label
 var guild_status: Label
+var market_status: Label
 var hunter_picker: OptionButton
 var equipment_status: Label
 var skill_status: Label
@@ -162,6 +163,25 @@ func _build_hud() -> void:
 	var guild_raid := _make_button("Start Guild Raid")
 	guild_raid.pressed.connect(_on_guild_raid)
 	content.add_child(guild_raid)
+
+	content.add_child(_make_label("KINGDOM TRADE BOARD", 15, Color(0.94, 0.78, 0.43)))
+	market_status = _make_label("", 12)
+	content.add_child(market_status)
+	var buy_ore := _make_button("Buy 1 Iron Ore  •  30 Gold")
+	buy_ore.pressed.connect(func(): _market_buy("Iron Ore", 30))
+	content.add_child(buy_ore)
+	var buy_gel := _make_button("Buy 1 Slime Gel  •  20 Gold")
+	buy_gel.pressed.connect(func(): _market_buy("Slime Gel", 20))
+	content.add_child(buy_gel)
+	var buy_herb := _make_button("Buy 1 Healing Herb  •  25 Gold")
+	buy_herb.pressed.connect(func(): _market_buy("Healing Herb", 25))
+	content.add_child(buy_herb)
+	var buy_fang := _make_button("Buy 1 Wolf Fang  •  60 Gold")
+	buy_fang.pressed.connect(func(): _market_buy("Wolf Fang", 60))
+	content.add_child(buy_fang)
+	var sell_market := _make_button("Sell All Materials at Market Rates")
+	sell_market.pressed.connect(_on_market_sell)
+	content.add_child(sell_market)
 
 	content.add_child(_make_label("LIVE KINGDOM EVENT", 15, Color(0.94, 0.67, 0.48)))
 	event_status = _make_label("", 12)
@@ -483,6 +503,31 @@ func _on_guild_raid() -> void:
 	_log("GUILD RAID CLEAR! +%d Gold, +100 Treasury, +100 Guild EXP." % reward)
 	_refresh()
 
+func _market_buy(item_name: String, price: int) -> void:
+	if gold < price:
+		_log("Not enough Gold to buy %s." % item_name)
+		return
+	gold -= price
+	inventory[item_name] = int(inventory.get(item_name, 0)) + 1
+	_log("Market purchase: 1 %s for %d Gold." % [item_name, price])
+	_refresh()
+
+func _on_market_sell() -> void:
+	var prices := {"Slime Gel": 12, "Iron Ore": 18, "Wolf Fang": 40, "Healing Herb": 10}
+	var earned := 0
+	var sold := 0
+	for item_name in prices:
+		var quantity := int(inventory.get(item_name, 0))
+		sold += quantity
+		earned += quantity * int(prices[item_name])
+		inventory[item_name] = 0
+	if sold == 0:
+		_log("No trade materials available. Hunt monsters or explore dungeons.")
+		return
+	gold += earned
+	_log("Market trade completed: sold %d materials for %d Gold." % [sold, earned])
+	_refresh()
+
 func _on_claim_quest() -> void:
 	if quest_claimed:
 		_log("Daily contract already claimed. New contract arrives tomorrow.")
@@ -631,6 +676,8 @@ func _refresh() -> void:
 		guild_status.text = "%s  •  Lv.%d\nGuild EXP: %d/%d  •  Treasury: %d Gold\nMembers: %d/%d  •  Raid Wins: %d" % [guild_name, guild_level, guild_xp, guild_level * 250, guild_funds, guild_members.size(), 10 + guild_level * 2, guild_raid_wins]
 		var visible_members := guild_members.slice(0, mini(guild_members.size(), 5))
 		guild_status.text += "\n" + ", ".join(visible_members)
+	if is_instance_valid(market_status):
+		market_status.text = "NPC merchant offers: Ore 30G • Gel 20G • Herb 25G • Fang 60G\nSell rates: Ore 18G • Gel 12G • Herb 10G • Fang 40G\nTrading here is currently offline NPC commerce."
 	_refresh_equipment()
 	if is_instance_valid(skill_status):
 		var cooldowns: Array[String] = []
