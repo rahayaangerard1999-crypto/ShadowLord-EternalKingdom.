@@ -149,6 +149,9 @@ signal realtime_world_joined(match_id: String)
 signal realtime_world_failed(message: String)
 signal global_chat_message_received(sender: String, message: String)
 signal global_chat_presence_changed(message: String)
+signal friends_updated(display_text: String)
+signal friends_action_result(message: String)
+var _active_session: Variant
 
 var _nakama_client: Variant
 var _nakama_socket: Variant
@@ -176,6 +179,7 @@ func connect_realtime_world(match_name: String = "eternal-kingdom-global") -> vo
 	if restored_session == null or restored_session.expired:
 		realtime_world_failed.emit("Sesi akun kedaluwarsa. Silakan login ulang.")
 		return
+	_active_session = restored_session
 	_nakama_socket = nakama_singleton.create_socket_from(_nakama_client)
 	_nakama_socket.received_error.connect(_on_realtime_socket_error)
 	_nakama_socket.received_channel_message.connect(_on_global_chat_message)
@@ -240,6 +244,87 @@ func get_multiplayer_peer() -> MultiplayerPeer:
 
 func get_world_match_id() -> String:
 	return _world_match_id
+
+func send_friend_request(username: String) -> void:
+	var clean_name := username.strip_edges()
+	if _active_session == null or _nakama_client == null:
+		friends_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
+		return
+	if clean_name.is_empty():
+		friends_action_result.emit("Masukkan username pemain.")
+		return
+	var result: Variant = await _nakama_client.add_friends_async(_active_session, null, PackedStringArray([clean_name]))
+	if _is_nakama_exception(result):
+		friends_action_result.emit("Permintaan teman gagal: " + str(result.get_exception()))
+		return
+	friends_action_result.emit("Permintaan pertemanan dikirim ke %s." % clean_name)
+	await refresh_friends()
+
+func accept_friend_request(user_id: String) -> void:
+	if _active_session == null or _nakama_client == null:
+		friends_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
+		return
+	var clean_id := user_id.strip_edges()
+	if clean_id.is_empty():
+		return
+	var result: Variant = await _nakama_client.add_friends_async(_active_session, PackedStringArray([clean_id]))
+	if _is_nakama_exception(result):
+		friends_action_result.emit("Gagal menerima permintaan: " + str(result.get_exception()))
+		return
+	friends_action_result.emit("Permintaan teman diterima.")
+	await refresh_friends()
+
+func remove_friend(user_id: String) -> void:
+	if _active_session == null or _nakama_client == null:
+		friends_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
+		return
+	var result: Variant = await _nakama_client.delete_friends_async(_active_session, PackedStringArray([user_id]))
+	if _is_nakama_exception(result):
+		friends_action_result.emit("Gagal menghapus teman: " + str(result.get_exception()))
+		return
+	friends_action_result.emit("Teman dihapus.")
+	await refresh_friends()
+
+func refresh_friends() -> void:
+	if _active_session == null or _nakama_client == null:
+		friends_updated.emit("Login dan hubungkan ke dunia online untuk melihat teman.")
+		return
+	var result: Variant = await _nakama_client.list_friends_async(_active_session)
+	if _is_nakama_exception(result):
+		friends_action_result.emit("Gagal memuat teman: " + str(result.get_exception()))
+		return
+	var entries := PackedStringArray()
+	var friends: Variant = _read_nakama_field(result, "friends")
+	if friends is Array:
+		for friend in friends:
+			var user: Variant = _read_nakama_field(friend, "user")
+			var username := str(_read_nakama_field(user, "username"))
+			var user_id := str(_read_nakama_field(user, "id"))
+			var state := int(_read_nakama_field(friend, "state"))
+			var label := "Teman"
+			if state == 1:
+				label = "Menunggu diterima"
+			elif state == 2:
+				label = "Permintaan masuk — gunakan ID untuk menerima"
+			elif state == 3:
+				label = "Diblokir"
+			entries.append("%s | %s | ID: %s" % [username, label, user_id])
+	if entries.is_empty():
+		friends_updated.emit("Belum ada teman. Cari username untuk mengirim permintaan.")
+	else:
+		friends_updated.emit("\\n".join(entries))
+
+func _read_nakama_field(value: Variant, field: String) -> Variant:
+	if value is Dictionary:
+		return value.get(field, "")
+	if value is Object:
+		return value.get(field)
+	return ""
+
+func _is_nakama_exception(value: Variant) -> bool:
+	return value is Object and value.has_method("is_exception") and value.is_exception()
+
+
 
 func leave_realtime_world() -> void:
 	if not _global_channel_id.is_empty() and _nakama_socket != null:
