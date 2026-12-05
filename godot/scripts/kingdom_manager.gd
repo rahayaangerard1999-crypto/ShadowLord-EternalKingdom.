@@ -42,6 +42,10 @@ var equipment_status: Label
 var skill_status: Label
 var selected_hunter_index := 0
 var timer: Timer
+var current_monster_name := ""
+var current_monster_hp := 0
+var current_monster_max_hp := 0
+var current_monster_attack := 0
 
 func _ready() -> void:
 	randomize()
@@ -275,8 +279,13 @@ func _on_hunt_tick() -> void:
 		return
 
 	var monster_names := ["Cursed Slime", "Forest Wolf", "Ash Goblin", "Crypt Bat", "Ironfang Boar"]
-	var monster_name: String = monster_names[randi_range(0, monster_names.size() - 1)]
-	var monster_attack := 2 + int(dungeon_floor / 2)
+	if current_monster_hp <= 0:
+		current_monster_name = str(monster_names[randi_range(0, monster_names.size() - 1)])
+		current_monster_max_hp = maxi(22, 20 + dungeon_floor * 5 + lord_level * 3 + int(defeats / 8))
+		current_monster_hp = current_monster_max_hp
+		current_monster_attack = 2 + int(dungeon_floor / 2) + int(lord_level / 10)
+	var monster_name := current_monster_name
+	var monster_attack := current_monster_attack
 	var squad_damage := 0
 	var squad_guard := 0
 	var skill_messages: Array[String] = []
@@ -322,17 +331,22 @@ func _on_hunt_tick() -> void:
 			hunter["skill_cooldown"] = skill_cooldown - 1
 		squad_damage += int(round(power * class_multiplier))
 
-	var monster_hp := maxi(12, int(squad_damage * 0.78) + lord_level * 2 + dungeon_floor * 2)
+	var monster_hp := current_monster_max_hp
 	var damage_taken := maxi(0, monster_attack * hunters.size() - squad_guard)
-	var remaining_hp := maxi(0, monster_hp - squad_damage)
-	battle_status.text = "%s  •  HP %d → %d  •  DMG %d  •  Incoming %d" % [monster_name, monster_hp, remaining_hp, squad_damage, damage_taken]
+	var remaining_hp := maxi(0, current_monster_hp - squad_damage)
+	current_monster_hp = remaining_hp
+	battle_status.text = "%s  •  HP %d/%d  •  DMG %d  •  Incoming %d" % [monster_name, remaining_hp, monster_hp, squad_damage, damage_taken]
 	skill_status.text = "SKILLS: %s" % ("  |  ".join(skill_messages) if not skill_messages.is_empty() else "All class skills recharging")
 
 	if remaining_hp > 0:
-		_log("%s resisted the attack. Squad needs more Power." % monster_name)
+		_log("%s masih bertahan dengan %d HP. Skuad menyerang lagi pada patroli berikutnya." % [monster_name, remaining_hp])
 		_refresh()
 		return
 
+	current_monster_name = ""
+	current_monster_hp = 0
+	current_monster_max_hp = 0
+	current_monster_attack = 0
 	defeats += 1
 	event_kills += 1
 	quest_progress = mini(25, quest_progress + 1)
