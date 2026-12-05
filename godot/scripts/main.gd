@@ -326,6 +326,20 @@ func _build_ui() -> void:
     guild_invite_button.text = "Undang"
     guild_invite_button.pressed.connect(_invite_online_guild_member)
     guild_member_row.add_child(guild_invite_button)
+    var guild_role_row := HBoxContainer.new()
+    menu.add_child(guild_role_row)
+    var guild_promote_button := Button.new()
+    guild_promote_button.text = "Naikkan Rank"
+    guild_promote_button.pressed.connect(_promote_online_guild_member)
+    guild_role_row.add_child(guild_promote_button)
+    var guild_demote_button := Button.new()
+    guild_demote_button.text = "Turunkan Rank"
+    guild_demote_button.pressed.connect(_demote_online_guild_member)
+    guild_role_row.add_child(guild_demote_button)
+    var guild_kick_button := Button.new()
+    guild_kick_button.text = "Keluarkan"
+    guild_kick_button.pressed.connect(_kick_online_guild_member)
+    guild_role_row.add_child(guild_kick_button)
     var guild_refresh_button := Button.new()
     guild_refresh_button.text = "Anggota"
     guild_refresh_button.pressed.connect(_refresh_online_guild_members)
@@ -620,3 +634,13 @@ func _on_guilds_updated(display_text: String) -> void:
 
 func _on_guild_action_result(message: String) -> void:
 	_set_status(message)
+
+
+func _promote_online_guild_member() -> void:
+	NakamaAuth.promote_online_guild_member(guild_member_id_input.text)
+
+func _demote_online_guild_member() -> void:
+	NakamaAuth.demote_online_guild_member(guild_member_id_input.text)
+
+func _kick_online_guild_member() -> void:
+	NakamaAuth.kick_online_guild_member(guild_member_id_input.text)
