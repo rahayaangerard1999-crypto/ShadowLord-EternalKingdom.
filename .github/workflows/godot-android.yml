@@ -75,9 +75,25 @@ jobs:
           sudo apt-get install -y lua5.4
           luac -p backend/data/modules/eternal_kingdom.lua
 
-      - name: Validate project
+      - name: Validate project scripts
         working-directory: godot
-        run: godot --headless --editor --path . --quit
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-editor-validation.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|ERROR: Failed to create an autoload' /tmp/godot-editor-validation.log; then
+            echo 'Godot script validation failed.'
+            exit 1
+          fi
+
+      - name: Smoke test game startup
+        working-directory: godot
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-runtime-smoke.log
+          if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|ERROR: Failed to create an autoload' /tmp/godot-runtime-smoke.log; then
+            echo 'Game startup smoke test failed.'
+            exit 1
+          fi
 
       - name: Verify Android export configuration
         working-directory: godot
