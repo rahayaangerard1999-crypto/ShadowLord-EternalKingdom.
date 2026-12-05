@@ -1,0 +1,253 @@
+extends Node3D
+
+const PORT: int = 7777
+const MAX_CLIENTS: int = 24
+const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
+
+var local_player: ShadowLordPlayer
+var remote_players: Dictionary = {}
+var status_label: Label
+var address_input: LineEdit
+var menu_panel: PanelContainer
+var is_server_mode: bool = false
+
+func _ready() -> void:
+    _build_world()
+    _build_ui()
+    var args := OS.get_cmdline_user_args()
+    if args.has("--server"):
+        is_server_mode = true
+        _start_server()
+        menu_panel.hide()
+
+func _build_world() -> void:
+    var environment := WorldEnvironment.new()
+    var env := Environment.new()
+    env.background_mode = Environment.BG_SKY
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    env.ambient_light_color = Color(0.48, 0.53, 0.68)
+    env.ambient_light_energy = 0.65
+    environment.environment = env
+    add_child(environment)
+
+    var sun := DirectionalLight3D.new()
+    sun.rotation_degrees = Vector3(-52, -28, 0)
+    sun.light_energy = 1.15
+    add_child(sun)
+
+    var ground := StaticBody3D.new()
+    ground.name = "Ground"
+    var ground_mesh := MeshInstance3D.new()
+    var plane := PlaneMesh.new()
+    plane.size = Vector2(100, 100)
+    ground_mesh.mesh = plane
+    var ground_material := StandardMaterial3D.new()
+    ground_material.albedo_color = Color(0.12, 0.19, 0.16)
+    ground_material.roughness = 1.0
+    ground_mesh.material_override = ground_material
+    ground.add_child(ground_mesh)
+    var ground_collision := CollisionShape3D.new()
+    var ground_shape := BoxShape3D.new()
+    ground_shape.size = Vector3(100, 0.2, 100)
+    ground_collision.shape = ground_shape
+    ground_collision.position.y = -0.1
+    ground.add_child(ground_collision)
+    add_child(ground)
+
+    _add_landmark(Vector3(0, 1.5, -12), Vector3(5, 3, 2), Color(0.24, 0.25, 0.34))
+    _add_landmark(Vector3(-9, 1.0, -5), Vector3(2, 2, 2), Color(0.32, 0.22, 0.17))
+    _add_landmark(Vector3(9, 1.0, -7), Vector3(2, 2, 2), Color(0.32, 0.22, 0.17))
+
+func _add_landmark(pos: Vector3, dimensions: Vector3, tint: Color) -> void:
+    var block := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    block.mesh = mesh
+    block.position = pos
+    var material := StandardMaterial3D.new()
+    material.albedo_color = tint
+    block.material_override = material
+    add_child(block)
+
+func _build_ui() -> void:
+    var layer := CanvasLayer.new()
+    add_child(layer)
+
+    menu_panel = PanelContainer.new()
+    menu_panel.position = Vector2(20, 20)
+    menu_panel.custom_minimum_size = Vector2(300, 0)
+    layer.add_child(menu_panel)
+
+    var menu := VBoxContainer.new()
+    menu.add_theme_constant_override("separation", 8)
+    menu_panel.add_child(menu)
+
+    var title := Label.new()
+    title.text = "SHADOWLORD: ETERNAL KINGDOM"
+    title.add_theme_font_size_override("font_size", 18)
+    menu.add_child(title)
+
+    var subtitle := Label.new()
+    subtitle.text = "3D ONLINE RPG • PROTOTYPE"
+    subtitle.add_theme_font_size_override("font_size", 11)
+    menu.add_child(subtitle)
+
+    address_input = LineEdit.new()
+    address_input.placeholder_text = "Alamat server (IP publik)"
+    address_input.text = "127.0.0.1"
+    menu.add_child(address_input)
+
+    var host_button := Button.new()
+    host_button.text = "Host Game (LAN)"
+    host_button.pressed.connect(_start_server)
+    menu.add_child(host_button)
+
+    var join_button := Button.new()
+    join_button.text = "Join Server"
+    join_button.pressed.connect(_join_server)
+    menu.add_child(join_button)
+
+    status_label = Label.new()
+    status_label.text = "Pilih Host atau Join untuk mulai."
+    status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    menu.add_child(status_label)
+
+    var help := Label.new()
+    help.text = "PC: WASD bergerak • Space lompat • Klik untuk kamera"
+    help.add_theme_font_size_override("font_size", 10)
+    menu.add_child(help)
+
+    _build_touch_controls(layer)
+
+func _build_touch_controls(layer: CanvasLayer) -> void:
+    var pad := GridContainer.new()
+    pad.columns = 3
+    pad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    pad.position = Vector2(20, -150)
+    pad.add_theme_constant_override("h_separation", 5)
+    pad.add_theme_constant_override("v_separation", 5)
+    layer.add_child(pad)
+
+    _add_action_button(pad, "", "")
+    _add_action_button(pad, "▲", "move_forward")
+    _add_action_button(pad, "", "")
+    _add_action_button(pad, "◀", "move_left")
+    _add_action_button(pad, "▼", "move_back")
+    _add_action_button(pad, "▶", "move_right")
+
+    var jump_button := Button.new()
+    jump_button.text = "JUMP"
+    jump_button.custom_minimum_size = Vector2(84, 64)
+    jump_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    jump_button.position = Vector2(-110, -90)
+    jump_button.button_down.connect(func(): Input.action_press("jump"))
+    jump_button.button_up.connect(func(): Input.action_release("jump"))
+    layer.add_child(jump_button)
+
+func _add_action_button(parent: GridContainer, caption: String, action: String) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(58, 48)
+    button.disabled = action.is_empty()
+    if not action.is_empty():
+        button.button_down.connect(func(): Input.action_press(action))
+        button.button_up.connect(func(): Input.action_release(action))
+    parent.add_child(button)
+
+func _start_server() -> void:
+    var peer := ENetMultiplayerPeer.new()
+    var result := peer.create_server(PORT, MAX_CLIENTS)
+    if result != OK:
+        _set_status("Server gagal dimulai. Kode: %s" % result)
+        return
+    multiplayer.multiplayer_peer = peer
+    multiplayer.peer_connected.connect(_on_peer_connected)
+    multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+    _spawn_local_player()
+    _set_status("Host aktif di port %d. Pemain lain dapat Join memakai IP host." % PORT)
+
+func _join_server() -> void:
+    var host_address := address_input.text.strip_edges()
+    if host_address.is_empty():
+        _set_status("Masukkan alamat IP server.")
+        return
+    var peer := ENetMultiplayerPeer.new()
+    var result := peer.create_client(host_address, PORT)
+    if result != OK:
+        _set_status("Tidak bisa menghubungi server. Kode: %s" % result)
+        return
+    multiplayer.multiplayer_peer = peer
+    multiplayer.connected_to_server.connect(_on_connected_to_server)
+    multiplayer.connection_failed.connect(func(): _set_status("Koneksi gagal. Periksa IP, port 7777, dan server."))
+    multiplayer.server_disconnected.connect(func(): _set_status("Koneksi ke server terputus."))
+    _set_status("Menghubungkan ke %s:%d ..." % [host_address, PORT])
+
+func _on_connected_to_server() -> void:
+    _spawn_local_player()
+    _set_status("Terhubung! Selamat datang di Eternal Kingdom.")
+    rpc_id(1, "request_existing_players")
+
+func _on_peer_connected(peer_id: int) -> void:
+    rpc("spawn_remote_player", peer_id)
+
+func _on_peer_disconnected(peer_id: int) -> void:
+    _remove_remote_player(peer_id)
+
+@rpc("any_peer", "reliable")
+func request_existing_players() -> void:
+    if not multiplayer.is_server():
+        return
+    var requester := multiplayer.get_remote_sender_id()
+    rpc_id(requester, "spawn_remote_player", 1)
+    for peer_id in multiplayer.get_peers():
+        rpc_id(requester, "spawn_remote_player", peer_id)
+
+@rpc("authority", "call_local", "reliable")
+func spawn_remote_player(peer_id: int) -> void:
+    if peer_id == multiplayer.get_unique_id() or remote_players.has(peer_id):
+        return
+    var player := PLAYER_SCENE.instantiate() as ShadowLordPlayer
+    player.name = "RemotePlayer_%d" % peer_id
+    player.is_local = false
+    player.position = Vector3(float(peer_id % 5) * 2.0, 0.1, -3.0)
+    add_child(player)
+    remote_players[peer_id] = player
+
+func _spawn_local_player() -> void:
+    if is_instance_valid(local_player):
+        return
+    local_player = PLAYER_SCENE.instantiate() as ShadowLordPlayer
+    local_player.name = "LocalPlayer"
+    local_player.is_local = true
+    local_player.position = Vector3(0, 0.1, 2)
+    add_child(local_player)
+    local_player.state_changed.connect(_on_local_state_changed)
+
+func _remove_remote_player(peer_id: int) -> void:
+    if remote_players.has(peer_id):
+        remote_players[peer_id].queue_free()
+        remote_players.erase(peer_id)
+
+func _on_local_state_changed(pos: Vector3, yaw: float) -> void:
+    if not multiplayer.has_multiplayer_peer():
+        return
+    if multiplayer.is_server():
+        rpc("update_remote_player", 1, pos, yaw)
+    else:
+        rpc_id(1, "submit_player_state", pos, yaw)
+
+@rpc("any_peer", "unreliable")
+func submit_player_state(pos: Vector3, yaw: float) -> void:
+    if not multiplayer.is_server():
+        return
+    var sender := multiplayer.get_remote_sender_id()
+    rpc("update_remote_player", sender, pos, yaw)
+
+@rpc("authority", "call_local", "unreliable")
+func update_remote_player(peer_id: int, pos: Vector3, yaw: float) -> void:
+    if remote_players.has(peer_id):
+        (remote_players[peer_id] as ShadowLordPlayer).apply_remote_state(pos, yaw)
+
+func _set_status(message: String) -> void:
+    if is_instance_valid(status_label):
+        status_label.text = message
