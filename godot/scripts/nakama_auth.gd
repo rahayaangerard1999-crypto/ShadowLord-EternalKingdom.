@@ -557,3 +557,59 @@ func refresh_online_guild_raid_status() -> void:
 		guild_raid_status_updated.emit(_format_guild_raid_status(parsed))
 	else:
 		guild_raid_status_updated.emit("Data raid tidak valid.")
+
+
+signal market_updated(display_text: String)
+signal market_action_result(message: String)
+
+func _market_rpc(rpc_name: String, payload: Dictionary) -> Variant:
+	if _active_session == null or _nakama_client == null:
+		market_action_result.emit("Login akun online terlebih dahulu.")
+		return null
+	var result: Variant = await _nakama_client.rpc_async(_active_session, rpc_name, JSON.stringify(payload))
+	if _is_nakama_exception(result):
+		market_action_result.emit("Pasar gagal: " + str(result.get_exception()))
+		return null
+	var parsed: Variant = JSON.parse_string(str(_read_nakama_field(result, "payload")))
+	if not parsed is Dictionary:
+		market_action_result.emit("Respons pasar tidak valid.")
+		return null
+	return parsed
+
+func browse_player_market() -> void:
+	var parsed: Variant = await _market_rpc("market_browse", {})
+	if parsed == null:
+		return
+	var listings: Variant = parsed.get("listings", [])
+	var lines := PackedStringArray()
+	if listings is Array:
+		for entry in listings:
+			lines.append("%s | x%d | %d gold | ID: %s" % [
+				str(entry.get("item", "")), int(entry.get("quantity", 0)),
+				int(entry.get("price", 0)), str(entry.get("id", ""))
+			])
+	market_updated.emit("\\n".join(lines) if not lines.is_empty() else "Belum ada barang di pasar pemain.")
+
+func create_player_market_listing(item: String, quantity_text: String, price_text: String) -> void:
+	var parsed: Variant = await _market_rpc("market_list", {
+		"item": item.strip_edges().to_lower(),
+		"quantity": int(quantity_text),
+		"price": int(price_text)
+	})
+	if parsed != null:
+		market_action_result.emit("Listing dibuat. ID: " + str(parsed.get("listing", {}).get("id", "")))
+		await browse_player_market()
+
+func buy_player_market_listing(listing_id: String) -> void:
+	var parsed: Variant = await _market_rpc("market_buy", {"listing_id": listing_id.strip_edges()})
+	if parsed != null:
+		market_action_result.emit("Pembelian berhasil: %s x%d seharga %d gold." % [
+			str(parsed.get("item", "")), int(parsed.get("quantity", 0)), int(parsed.get("price", 0))
+		])
+		await browse_player_market()
+
+func cancel_player_market_listing(listing_id: String) -> void:
+	var parsed: Variant = await _market_rpc("market_cancel", {"listing_id": listing_id.strip_edges()})
+	if parsed != null:
+		market_action_result.emit(str(parsed.get("message", "Listing dibatalkan.")))
+		await browse_player_market()
