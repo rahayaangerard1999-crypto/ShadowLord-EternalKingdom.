@@ -19,6 +19,7 @@ var online_players_list: RichTextLabel
 var friends_log: RichTextLabel
 var friend_username_input: LineEdit
 var friend_id_input: LineEdit\nvar guild_name_input: LineEdit\nvar guild_search_input: LineEdit\nvar guild_id_input: LineEdit\nvar guild_member_id_input: LineEdit\nvar guild_log: RichTextLabel
+var guild_raid_log: RichTextLabel
 
 func _ready() -> void:
     _build_world()
@@ -344,6 +345,16 @@ func _build_ui() -> void:
     guild_raid_button.text = "Serang Guild Raid (Harian)"
     guild_raid_button.pressed.connect(_attack_online_guild_raid)
     menu.add_child(guild_raid_button)
+    var guild_raid_refresh := Button.new()
+    guild_raid_refresh.text = "Muat Status & Leaderboard Raid"
+    guild_raid_refresh.pressed.connect(_refresh_online_guild_raid_status)
+    menu.add_child(guild_raid_refresh)
+    guild_raid_log = RichTextLabel.new()
+    guild_raid_log.custom_minimum_size = Vector2(270, 120)
+    guild_raid_log.bbcode_enabled = true
+    guild_raid_log.text = "Boss guild belum dimuat."
+    menu.add_child(guild_raid_log)
+    NakamaAuth.guild_raid_status_updated.connect(_on_guild_raid_status_updated)
     var guild_refresh_button := Button.new()
     guild_refresh_button.text = "Anggota"
     guild_refresh_button.pressed.connect(_refresh_online_guild_members)
@@ -652,3 +663,11 @@ func _kick_online_guild_member() -> void:
 
 func _attack_online_guild_raid() -> void:
 	NakamaAuth.attack_online_guild_raid()
+
+
+func _refresh_online_guild_raid_status() -> void:
+	NakamaAuth.refresh_online_guild_raid_status()
+
+func _on_guild_raid_status_updated(display_text: String) -> void:
+	if is_instance_valid(guild_raid_log):
+		guild_raid_log.text = display_text
