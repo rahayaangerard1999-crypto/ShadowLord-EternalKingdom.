@@ -512,10 +512,48 @@ func attack_online_guild_raid() -> void:
 		guild_action_result.emit("Respons Guild Raid tidak valid.")
 		return
 	var message := str(parsed.get("message", "Raid selesai."))
-	if bool(parsed.get("success", false)):
-		message += " Damage: %d | Total kontribusi: %d | Hadiah: %d koin." % [
-			int(parsed.get("damage", 0)),
-			int(parsed.get("total_damage", 0)),
-			int(parsed.get("reward_coins", 0))
-		]
+	message += " Damage: %d | HP Boss: %d/%d." % [
+		int(parsed.get("damage", 0)),
+		int(parsed.get("boss_hp", 0)),
+		int(parsed.get("boss_max_hp", 100000))
+	]
 	guild_action_result.emit(message)
+	guild_raid_status_updated.emit(_format_guild_raid_status(parsed))
+	await refresh_online_guild_raid_status()
+
+signal guild_raid_status_updated(display_text: String)
+
+func _format_guild_raid_status(data: Dictionary) -> String:
+	var lines := PackedStringArray()
+	lines.append("BOSS GUILD — HP %d / %d" % [
+		int(data.get("boss_hp", 100000)), int(data.get("boss_max_hp", 100000))
+	])
+	if bool(data.get("defeated", false)):
+		lines.append("Boss dikalahkan! Hadiah sudah dibagikan.")
+	var ranking: Variant = data.get("ranking", [])
+	if ranking is Array:
+		lines.append("LEADERBOARD KONTRIBUSI")
+		for index in range(ranking.size()):
+			var entry: Variant = ranking[index]
+			lines.append("%d. %s — %d damage" % [
+				index + 1, str(entry.get("user_id", "Pemain")),
+				int(entry.get("damage", 0))
+			])
+	return "\\n".join(lines)
+
+func refresh_online_guild_raid_status() -> void:
+	if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
+		guild_raid_status_updated.emit("Pilih guild untuk melihat raid.")
+		return
+	var result: Variant = await _nakama_client.rpc_async(
+		_active_session, "guild_raid_status",
+		JSON.stringify({"group_id": _active_guild_id})
+	)
+	if _is_nakama_exception(result):
+		guild_raid_status_updated.emit("Gagal memuat status raid: " + str(result.get_exception()))
+		return
+	var parsed: Variant = JSON.parse_string(str(_read_nakama_field(result, "payload")))
+	if parsed is Dictionary:
+		guild_raid_status_updated.emit(_format_guild_raid_status(parsed))
+	else:
+		guild_raid_status_updated.emit("Data raid tidak valid.")
