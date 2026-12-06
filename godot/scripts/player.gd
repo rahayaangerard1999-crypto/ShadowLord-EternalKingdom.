@@ -1,6 +1,8 @@
 extends CharacterBody3D
 class_name ShadowLordPlayer
 
+const CharacterVisual = preload("res://scripts/character_visual.gd")
+
 signal state_changed(position_3d: Vector3, yaw: float)
 
 @export var is_local: bool = true
@@ -12,18 +14,10 @@ var _sync_timer: float = 0.0
 
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var player_camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
-@onready var body_mesh: MeshInstance3D = $BodyMesh
 
 func _ready() -> void:
     player_camera.current = is_local
-    if not is_local:
-        body_mesh.material_override = _remote_material()
-
-func _remote_material() -> StandardMaterial3D:
-    var material := StandardMaterial3D.new()
-    material.albedo_color = Color(0.35, 0.65, 1.0)
-    material.metallic = 0.15
-    return material
+    CharacterVisual.build(self, "Warrior", 1.0, not is_local)
 
 func _unhandled_input(event: InputEvent) -> void:
     if not is_local:
