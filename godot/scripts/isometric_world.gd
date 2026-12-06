@@ -1885,8 +1885,27 @@ func _process_shadow_squad(delta: float) -> void:
                         _grant_monster_loot()
                         _set_status("%s mendapat kill #%d: +8 XP Shadow, loot masuk inventaris." % [str(shadow["species"]), int(shadow["farm_kills"])])
         var current_position: Vector2 = shadow["position"]
-        shadow["position"] = current_position.lerp(destination, clampf(delta * 3.0, 0.0, 1.0))
+        shadow["position"] = _move_shadow_with_wall_sliding(current_position, destination, delta)
         shadows[i] = shadow
+
+func _move_shadow_with_wall_sliding(current: Vector2, destination: Vector2, delta: float) -> Vector2:
+    var next_position := current.move_toward(destination, 3.0 * delta)
+    if _is_walkable_cell(next_position):
+        return next_position
+
+    # Slide along the blocked wall axis instead of walking through the wall.
+    var horizontal_step := Vector2(next_position.x, current.y)
+    var vertical_step := Vector2(current.x, next_position.y)
+    var horizontal_clear := _is_walkable_cell(horizontal_step)
+    var vertical_clear := _is_walkable_cell(vertical_step)
+
+    if horizontal_clear and vertical_clear:
+        return horizontal_step if horizontal_step.distance_to(destination) < vertical_step.distance_to(destination) else vertical_step
+    if horizontal_clear:
+        return horizontal_step
+    if vertical_clear:
+        return vertical_step
+    return current
 
 func _process_wild_monsters(delta: float) -> void:
     for i in range(wild_monsters.size()):
