@@ -6,10 +6,10 @@ namespace ShadowLord {
   void OnEnable(){if(!activeMonsters.Contains(this))activeMonsters.Add(this);}
   void OnDisable(){activeMonsters.Remove(this);}
   public string monsterId="slime"; public string displayName="Forest Slime"; public int level=1,maxHp=50,xpReward=25,coinReward=8; public string dropId="slime_gel"; public int dropAmount=1; public bool boss=false; public bool secretBoss=false; public bool worldBoss=false; public int worldBossTier=0; public string variantId=""; public string ecologyRole=""; public int CurrentHp=>hp; public bool CanBeExtracted=>!boss||hp<=Mathf.CeilToInt(maxHp*.25f);
-  int hp; bool dying; bool monsterKill; bool playerContributed; float attackTimer; Transform target; ShadowLordMonster targetMonster; float monsterScanTimer; ShadowArmyManager.Shadow lastShadowAttacker; float poisonTimer; float habitatLeash=24f; int poisonTicks; int poisonDamage; ShadowArmyManager.Shadow poisonAttacker; int huntXp; int monsterKills; float breedingTimer; float breedingCooldown; Vector3 homePosition; Vector3 wanderTarget; float wanderTimer; float wanderPause; ShadowLordMonsterSpawner ownerSpawner; bool bossEnraged; bool bossSummoned; float bossSpecialTimer=8f; float bossWarningTimer; Vector3 bossWarningPosition; GameObject bossWarning; string bossAttackKind="slam"; float bossAttackRadius=5.5f; int bossAttackDamage=36;
+  int hp; bool dying; bool monsterKill; bool playerContributed; float attackTimer; Transform target; ShadowLordMonster targetMonster; float monsterScanTimer; ShadowArmyManager.Shadow lastShadowAttacker; float poisonTimer; float habitatLeash=24f; int poisonTicks; int poisonDamage; ShadowArmyManager.Shadow poisonAttacker; int huntXp; int monsterKills; float breedingTimer; float breedingCooldown; Vector3 homePosition; Vector3 wanderTarget; float wanderTimer; float wanderPause; ShadowLordMonsterSpawner ownerSpawner; Vector3 raidTargetPosition; bool isRaiding; int raidKills; bool bossEnraged; bool bossSummoned; float bossSpecialTimer=8f; float bossWarningTimer; Vector3 bossWarningPosition; GameObject bossWarning; string bossAttackKind="slam"; float bossAttackRadius=5.5f; int bossAttackDamage=36;
   public void Configure(string id,string title,int lv,int health,int xp,int coins,string drop,bool isBoss=false){monsterId=id;displayName=title;level=lv;maxHp=health;hp=health;xpReward=xp;coinReward=coins;dropId=drop;boss=isBoss;}
   void Start(){hp=maxHp;breedingTimer=Random.Range(35f,75f);homePosition=transform.position;if(boss)habitatLeash=48f;ChooseWanderTarget();var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
-  public void SetSpawner(ShadowLordMonsterSpawner spawner){ownerSpawner=spawner;}
+  public void SetSpawner(ShadowLordMonsterSpawner spawner){ownerSpawner=spawner;}\n  public void SetRaidTarget(Vector3 destination){raidTargetPosition=destination;isRaiding=true;habitatLeash=100f;}\n  public bool IsRaiding=>isRaiding;\n  void RegisterRaidKill(ShadowLordMonster victim){if(!isRaiding||victim==null||victim.ownerSpawner==ownerSpawner)return;raidKills++;if(raidKills>=3){isRaiding=false;if(ownerSpawner!=null)ownerSpawner.RegisterTerritoryRaidSuccess(victim.ownerSpawner,raidKills);}}
   void ChooseWanderTarget(){Vector2 offset=Random.insideUnitCircle*9f;wanderTarget=homePosition+new Vector3(offset.x,0,offset.y);wanderTimer=Random.Range(3f,6f);}
   void FaceDirection(Vector3 direction){direction.y=0;if(direction.sqrMagnitude>.01f)transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*5f);}
   float GetAggroRange(){
@@ -27,7 +27,7 @@ namespace ShadowLord {
   float GetAttackCooldown(){if(boss)return bossEnraged?1.8f:2.5f;if(monsterId.Contains("wolf"))return 1.8f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 2.8f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 3.2f;return 3.6f;}
   int GetAttackDamage(){
    int damage=boss?(bossEnraged?27:18):monsterId.Contains("wolf")?5:monsterId.Contains("demon")||monsterId.Contains("abyss")?8:monsterId.Contains("skeleton")||monsterId.Contains("guardian")?10:6;
-   damage+=Mathf.Max(0,(level-1)/5);
+   damage+=Mathf.Max(0,(level-1)/5);\n   if(IsPackLeader())damage=Mathf.RoundToInt(damage*1.12f);
    if(ecologyRole=="alpha")damage=Mathf.RoundToInt(damage*1.25f);
    if(ecologyRole=="territory_guardian")damage=Mathf.RoundToInt(damage*1.55f);if(ecologyRole=="boss_guard")damage=Mathf.RoundToInt(damage*1.2f);
    return damage;
@@ -39,7 +39,14 @@ namespace ShadowLord {
    return "slime";
   }
   bool IsHostileTo(ShadowLordMonster other){return other!=null&&other!=this&&GetFaction()!=other.GetFaction();}
+  ShadowLordMonster GetPackLeader(){
+   ShadowLordMonster leader=this;float radius=12f;
+   foreach(var other in activeMonsters){if(other==null||other==this||other.dying||other.monsterId!=monsterId)continue;float d=Vector3.Distance(transform.position,other.transform.position);if(d<=radius&&(other.level>leader.level||(other.level==leader.level&&other.GetInstanceID()<leader.GetInstanceID())))leader=other;}
+   return leader;
+  }
+  bool IsPackLeader(){return GetPackLeader()==this;}
   void FindMonsterRival(){
+   if(!IsPackLeader()){var leader=GetPackLeader();if(leader!=this&&leader.targetMonster!=null&&!leader.targetMonster.dying){targetMonster=leader.targetMonster;return;}}
    targetMonster=null;float best=10f;
    foreach(var other in activeMonsters){
     if(!IsHostileTo(other)||other.dying)continue;
@@ -65,6 +72,7 @@ namespace ShadowLord {
    float playerDistance=target?Vector3.Distance(transform.position,target.position):999f;
    float rivalDistance=targetMonster?Vector3.Distance(transform.position,targetMonster.transform.position):999f;
    bool resting=IsRestingBySchedule();
+   if(isRaiding&&!resting){Vector3 raidDirection=raidTargetPosition-transform.position;raidDirection.y=0;if(raidDirection.magnitude>7f){FaceDirection(raidDirection);transform.position=Vector3.MoveTowards(transform.position,raidTargetPosition,GetMoveSpeed()*Time.deltaTime);return;}isRaiding=false;FindMonsterRival();Debug.Log(displayName+" raid party reached enemy territory.");}
    if(targetMonster!=null&&!resting&&rivalDistance<10f&&rivalDistance<playerDistance*.85f){
     Vector3 rivalDirection=targetMonster.transform.position-transform.position;rivalDirection.y=0;FaceDirection(rivalDirection);
     if(rivalDistance<=2.6f){
@@ -201,7 +209,7 @@ namespace ShadowLord {
   public void TakeDamage(int damage){TakeDamage(damage,null);}
   public void TakeDamage(int damage,ShadowArmyManager.Shadow attacker){playerContributed=true;if(attacker!=null)lastShadowAttacker=attacker;hp-=Mathf.Max(1,damage);if(hp<=0)Die();}
   public void TakeDamageFromMonster(int damage){TakeDamageFromMonster(damage,null);}
-  public void TakeDamageFromMonster(int damage,ShadowLordMonster attacker){monsterKill=true;hp-=Mathf.Max(1,damage);if(hp<=0){if(attacker!=null){attacker.FeedAfterHunt(Mathf.Max(1,attacker.maxHp/5));attacker.GainHuntExperience(this);}Die();}}
+  public void TakeDamageFromMonster(int damage,ShadowLordMonster attacker){monsterKill=true;hp-=Mathf.Max(1,damage);if(hp<=0){if(attacker!=null){attacker.FeedAfterHunt(Mathf.Max(1,attacker.maxHp/5));attacker.GainHuntExperience(this);attacker.RegisterRaidKill(this);}Die();}}
   void FeedAfterHunt(int amount){if(dying)return;hp=Mathf.Min(maxHp,hp+amount);}
   void Die(){if(dying)return;dying=true;if(bossWarning!=null)Destroy(bossWarning);if(!monsterKill||playerContributed){var army=FindObjectOfType<ShadowArmyManager>();if(army&&lastShadowAttacker!=null)army.AwardShadowXp(lastShadowAttacker,xpReward);var gm=ShadowLordGameManager.Instance;if(gm){gm.AddXp(xpReward);gm.AddCoins(coinReward);gm.AddItem(dropId,dropAmount);if(secretBoss){gm.AddItem("abyss_sigil",3);Debug.Log("Abyssal Sovereign dropped 3 Abyss Sigils!");}else if(worldBoss){gm.AddItem("abyss_sigil",Mathf.Clamp(1+worldBossTier/3,1,2));string mythic=monsterId.Contains("wolf")?"voidfang_staff":monsterId.Contains("skeleton")||monsterId.Contains("guardian")?"bone_sovereign_armor":"infernal_crown";gm.AddItem(mythic,1);Debug.Log("WORLD BOSS MYTHIC DROP: "+mythic);}else if(boss&&Random.value<0.35f){gm.AddItem("abyss_sigil",1);}
     if(worldBoss||secretBoss||variantId=="elite"||variantId=="ancient"||variantId=="prismatic"||Random.value<(boss ? 0.45f : 0.035f)){string gear=level>=40?(Random.value<.5f?"abyss_staff":"abyss_armor"):level>=15?(Random.value<.5f?"shadow_staff":"bone_armor"):(Random.value<.5f?"shadow_staff":"bone_armor");gm.AddItem(gear,1);Debug.Log("Equipment loot: "+gear);}
