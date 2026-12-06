@@ -43,7 +43,7 @@ func awaken_necromancer() -> bool:
 	return true
 
 func choose_specialization(value: String) -> bool:
-	var valid := ["Shadow Monarch", "Soul Reaper", "Bone Commander", "Plague Necromancer", "Blood Necromancer", "Wraith Caller"]
+	var valid := ["Shadow Monarch", "Plague Necromancer"]
 	if not awakened or level < 20 or not valid.has(value):
 		return false
 	specialization = value
