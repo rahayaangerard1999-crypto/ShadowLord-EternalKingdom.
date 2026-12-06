@@ -51,6 +51,10 @@ func _process(delta: float) -> void:
 			attack_clock = 1.8
 			if target.is_in_group("monsters") and target.has_method("take_damage"):
 				target.take_damage(maxi(1, attack_damage), self)
+			elif target.is_in_group("shadows"):
+				var army := get_tree().get_first_node_in_group("shadow_army")
+				if army != null:
+					army.damage_shadow(target, attack_damage)
 			elif target.is_in_group("players"):
 				PlayerProgression.take_damage(attack_damage)
 
@@ -67,6 +71,14 @@ func _choose_target() -> void:
 		if other_faction != faction and global_position.distance_to(other.global_position) < best:
 			target = other
 			best = global_position.distance_to(other.global_position)
+	for shadow in get_tree().get_nodes_in_group("shadows"):
+		if not is_instance_valid(shadow):
+			continue
+		var shadow_node := shadow as Node3D
+		var shadow_distance := global_position.distance_to(shadow_node.global_position)
+		if shadow_distance < best:
+			target = shadow_node
+			best = shadow_distance
 	var player := get_tree().get_first_node_in_group("players") as Node3D
 	if is_instance_valid(player) and global_position.distance_to(player.global_position) < best + 4.0:
 		target = player
