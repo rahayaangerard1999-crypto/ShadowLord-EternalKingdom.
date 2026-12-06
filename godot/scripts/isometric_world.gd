@@ -231,9 +231,9 @@ func _process(delta: float) -> void:
         else:
             # Axis-separated collision lets the hero slide along walls instead of freezing.
             var slide_x := Vector2(clampf(player_cell.x + movement.x, 0.5, MAP_SIZE - 0.5), player_cell.y)
-            var slide_y := Vector2(player_cell.x, clampf(player_cell.y + movement.y, 0.5, MAP_SIZE - 0.5))
             if _is_walkable_cell(slide_x):
                 player_cell = slide_x
+            var slide_y := Vector2(player_cell.x, clampf(player_cell.y + movement.y, 0.5, MAP_SIZE - 0.5))
             if _is_walkable_cell(slide_y):
                 player_cell = slide_y
     _process_shadow_squad(delta)
@@ -2818,18 +2818,24 @@ func _set_status(message: String) -> void:
 
 func _input(event: InputEvent) -> void:
     var view := get_viewport_rect().size
-    joystick_center = Vector2(clampf(view.x * 0.16, 76.0, 108.0), view.y - clampf(view.y * 0.22, 96.0, 132.0))
+    var default_center := Vector2(clampf(view.x * 0.16, 76.0, 108.0), view.y - clampf(view.y * 0.22, 96.0, 132.0))
+    if not joystick_active:
+        joystick_center = default_center
     if event is InputEventScreenTouch:
         var touch := event as InputEventScreenTouch
         if touch.pressed and not joystick_active and touch.position.x < view.x * 0.42 and touch.position.y > view.y * 0.52:
             joystick_active = true
             joystick_touch_index = touch.index
+            joystick_center = touch.position
+            joystick_vector = Vector2.ZERO
             _update_virtual_joystick(touch.position)
             get_viewport().set_input_as_handled()
         elif not touch.pressed and joystick_active and touch.index == joystick_touch_index:
             joystick_active = false
             joystick_touch_index = -1
             joystick_vector = Vector2.ZERO
+            var view_size := get_viewport_rect().size
+            joystick_center = Vector2(clampf(view_size.x * 0.16, 76.0, 108.0), view_size.y - clampf(view_size.y * 0.22, 96.0, 132.0))
             queue_redraw()
             get_viewport().set_input_as_handled()
     elif event is InputEventScreenDrag and joystick_active:
@@ -2847,7 +2853,8 @@ func _update_virtual_joystick(touch_position: Vector2) -> void:
 
 func _draw_virtual_joystick() -> void:
     var view := get_viewport_rect().size
-    joystick_center = Vector2(clampf(view.x * 0.16, 76.0, 108.0), view.y - clampf(view.y * 0.22, 96.0, 132.0))
+    if not joystick_active:
+        joystick_center = Vector2(clampf(view.x * 0.16, 76.0, 108.0), view.y - clampf(view.y * 0.22, 96.0, 132.0))
     var base_color := Color(0.12, 0.10, 0.19, 0.62)
     var rim_color := Color(0.68, 0.53, 0.91, 0.72)
     draw_circle(joystick_center, JOYSTICK_RADIUS + 5.0, Color(0.02, 0.025, 0.05, 0.42))
