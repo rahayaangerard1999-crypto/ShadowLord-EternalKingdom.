@@ -12,16 +12,19 @@ namespace ShadowLord {
    summary=MakeText(panel.transform,"",new Vector2(.04f,.82f),new Vector2(.96f,.90f),14);
    itemList=MakeText(panel.transform,"",new Vector2(.05f,.48f),new Vector2(.47f,.80f),15);itemList.alignment=TextAnchor.UpperLeft;
    equipment=MakeText(panel.transform,"",new Vector2(.52f,.48f),new Vector2(.96f,.80f),14);equipment.alignment=TextAnchor.UpperLeft;
-   MakeButton(panel.transform,"USE HERB +45 HP",new Vector2(.05f,.37f),new Vector2(.46f,.45f),UseHerb);
-   MakeButton(panel.transform,"SHADOW STAFF 100",new Vector2(.05f,.26f),new Vector2(.47f,.35f),()=>Buy("weapon","shadow_staff",100));
-   MakeButton(panel.transform,"BONE ARMOR 120",new Vector2(.52f,.26f),new Vector2(.95f,.35f),()=>Buy("armor","bone_armor",120));
-   MakeButton(panel.transform,"SOUL RING 150",new Vector2(.05f,.15f),new Vector2(.47f,.24f),()=>Buy("accessory","soul_ring",150));
-   MakeButton(panel.transform,"CLOSE",new Vector2(.52f,.15f),new Vector2(.95f,.24f),Toggle);
+   MakeButton(panel.transform,"SHADOW STAFF 100",new Vector2(.05f,.37f),new Vector2(.47f,.45f),()=>Buy("weapon","shadow_staff",100,1));
+   MakeButton(panel.transform,"BONE ARMOR 120",new Vector2(.52f,.37f),new Vector2(.95f,.45f),()=>Buy("armor","bone_armor",120,1));
+   MakeButton(panel.transform,"SOUL RING 150",new Vector2(.05f,.27f),new Vector2(.47f,.35f),()=>Buy("accessory","soul_ring",150,1));
+   MakeButton(panel.transform,"ABYSS STAFF 500",new Vector2(.52f,.27f),new Vector2(.95f,.35f),()=>Buy("weapon","abyss_staff",500,40));
+   MakeButton(panel.transform,"ABYSS ARMOR 550",new Vector2(.05f,.17f),new Vector2(.47f,.25f),()=>Buy("armor","abyss_armor",550,40));
+   MakeButton(panel.transform,"ABYSS AMULET 600",new Vector2(.52f,.17f),new Vector2(.95f,.25f),()=>Buy("accessory","abyss_amulet",600,40));
+   MakeButton(panel.transform,"USE HERB +45 HP",new Vector2(.05f,.07f),new Vector2(.47f,.15f),UseHerb);
+   MakeButton(panel.transform,"CLOSE",new Vector2(.52f,.07f),new Vector2(.95f,.15f),Toggle);
    panel.SetActive(false);
   }
   void Toggle(){if(panel)panel.SetActive(!panel.activeSelf);Refresh();}
   void Update(){if(!panel||!panel.activeSelf)return;refresh+=Time.unscaledDeltaTime;if(refresh<.3f)return;refresh=0;Refresh();}
-  void Buy(string slot,string id,int price){var gm=ShadowLordGameManager.Instance;if(gm==null)return;if(gm.BuyAndEquip(slot,id,price))Refresh();else Debug.Log("Not enough coins to buy "+id);}
+  void Buy(string slot,string id,int price,int requiredLevel){var gm=ShadowLordGameManager.Instance;if(gm==null)return;if(gm.data.level<requiredLevel){Debug.Log("Reach level "+requiredLevel+" to equip "+id);return;}if(gm.BuyAndEquip(slot,id,price))Refresh();else Debug.Log("Not enough coins to buy "+id);}
   void UseHerb(){var gm=ShadowLordGameManager.Instance;if(gm==null||gm.data.herbs<=0||gm.data.hp>=gm.EffectiveMaxHp)return;gm.data.herbs--;gm.data.hp=Mathf.Min(gm.EffectiveMaxHp,gm.data.hp+45);gm.Save();Refresh();}
   void Refresh(){
    var gm=ShadowLordGameManager.Instance;if(gm==null||summary==null||itemList==null||equipment==null)return;
