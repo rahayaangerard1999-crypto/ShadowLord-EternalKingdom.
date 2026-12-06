@@ -3,11 +3,11 @@
 config_version=5
 
 [application]
-config/name="ShadowLord: Eternal Kingdom"
+config/name="Shadow Lord: Eternal Kingdom"
 config/icon="res://assets/shadowlord_icon.svg"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/isometric_world.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/description="A 3D online fantasy RPG prototype."
+config/description="A 2D isometric pixel-art dark fantasy RPG prototype."
 
 [display]
 window/size/viewport_width=960
