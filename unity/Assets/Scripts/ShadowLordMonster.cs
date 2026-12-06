@@ -91,6 +91,7 @@ if(IsPackLeader())damage=Mathf.RoundToInt(damage*1.12f);
    float rivalDistance=targetMonster?Vector3.Distance(transform.position,targetMonster.transform.position):999f;
    bool resting=IsRestingBySchedule();
    if(isRaiding&&!raidReached&&!resting){Vector3 raidDirection=raidTargetPosition-transform.position;raidDirection.y=0;if(raidDirection.magnitude>7f){FaceDirection(raidDirection);transform.position=Vector3.MoveTowards(transform.position,raidTargetPosition,GetMoveSpeed()*Time.deltaTime);return;}raidReached=true;FindMonsterRival();Debug.Log(displayName+" raid party reached enemy territory.");}
+   if(targetMonster!=null&&!resting&&GetIntelligence()>=4&&hp<maxHp*.22f&&targetMonster.level>=level+3){Vector3 escape=transform.position-targetMonster.transform.position;escape.y=0;if(escape.sqrMagnitude<.01f)escape=transform.position-homePosition;FaceDirection(escape);transform.position=Vector3.MoveTowards(transform.position,transform.position+escape.normalized*8f,GetMoveSpeed()*Time.deltaTime);return;}
    if(targetMonster!=null&&!resting&&rivalDistance<(hunger<58f?18f:10f)&&(hunger<58f||rivalDistance<playerDistance*.85f)){
     Vector3 rivalDirection=targetMonster.transform.position-transform.position;rivalDirection.y=0;FaceDirection(rivalDirection);
     if(rivalDistance<=2.6f){
