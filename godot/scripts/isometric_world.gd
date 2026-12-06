@@ -849,21 +849,40 @@ func _try_evolve_shadow(index: int) -> void:
         return
     if stage == 1 and (level < 20 or kills < 50):
         return
-    var is_slime := str(shadow.get("species", "")).to_lower().contains("slime")
+    var species := str(shadow.get("species", "Shadow")).to_lower()
+    var archetype := "slime"
+    if species.contains("wolf") or species.contains("warg"):
+        archetype = "beast"
+    elif species.contains("skeleton") or species.contains("bone"):
+        archetype = "undead"
+    elif species.contains("goblin") or species.contains("orc"):
+        archetype = "raider"
     stage += 1
     shadow["evolution_stage"] = stage
+    var evolution_names := {
+        "slime": ["Abyssal Slime", "Void Slime"],
+        "beast": ["Dreadfang Beast", "Fenrir Shade"],
+        "undead": ["Grave Knight", "Bone Sovereign"],
+        "raider": ["Shadow Marauder", "Eclipse Warlord"]
+    }
+    var skill_names := {
+        "slime": ["Abyssal Acid", "Void Devour"],
+        "beast": ["Phantom Pounce", "Fenrir Ravage"],
+        "undead": ["Grave Cleave", "Soul Reaper"],
+        "raider": ["Ruin Breaker", "Eclipse Crush"]
+    }
+    var archetype_names: Array = evolution_names[archetype]
+    var archetype_skills: Array = skill_names[archetype]
+    shadow["evolution_name"] = archetype_names[stage - 1]
+    shadow["skill_name"] = archetype_skills[stage - 1]
     if stage == 1:
-        shadow["evolution_name"] = "Abyssal Slime" if is_slime else "Greater Shadow"
         shadow["max_hp"] = int(shadow.get("max_hp", 20)) + 40
         shadow["attack"] = int(shadow.get("attack", 5)) + 8
         shadow["skill_damage"] = int(shadow.get("skill_damage", 4)) + 8
-        shadow["skill_name"] = "Abyssal Acid" if is_slime else "Greater Shadow Slash"
     else:
-        shadow["evolution_name"] = "Void Slime" if is_slime else "Shadow Sovereign"
         shadow["max_hp"] = int(shadow.get("max_hp", 20)) + 80
         shadow["attack"] = int(shadow.get("attack", 5)) + 15
         shadow["skill_damage"] = int(shadow.get("skill_damage", 4)) + 15
-        shadow["skill_name"] = "Void Devour" if is_slime else "Sovereign Rupture"
     shadow["hp"] = int(shadow["max_hp"])
     shadows[index] = shadow
     _save_shadows()
