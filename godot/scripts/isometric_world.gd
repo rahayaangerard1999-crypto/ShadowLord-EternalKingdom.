@@ -1122,6 +1122,7 @@ func _process_enemy_kingdom(delta: float) -> void:
         var troop_cooldown := 1.0 if is_commander else 2.0 if troop_role == "pemanah" else 1.4 if troop_role == "penjaga" else 0.8 + float(troop_index) * 0.25
         enemy_kingdom_troops.append({
             "position": troop_spawn, "role": troop_role,
+            "formation_offset": formation_offset,
             "hp": troop_hp, "max_hp": troop_hp,
             "attack": troop_attack + (1 if target_region == "Lembah Orc" else 0),
             "speed": troop_speed, "cooldown": troop_cooldown
