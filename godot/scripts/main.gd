@@ -372,6 +372,84 @@ func _build_starter_training_ground() -> void:
         rock.material_override = _starter_material(Color(0.34, 0.37, 0.34))
         add_child(rock)
 
+    # Three straw-and-wood practice dummies with visible bindings and crossbars.
+    var timber := _make_procedural_surface(Color(0.30, 0.17, 0.09), Color(0.10, 0.055, 0.03), Color(0.52, 0.32, 0.17), 0.34)
+    var straw := _make_procedural_surface(Color(0.58, 0.43, 0.22), Color(0.30, 0.20, 0.09), Color(0.78, 0.63, 0.36), 0.48)
+    var iron := _starter_material(Color(0.19, 0.22, 0.24))
+    iron.metallic = 0.72
+    for x in [-8.0, 0.0, 8.0]:
+        var post := _add_starter_box(Vector3(x, 1.45, 29.0), Vector3(0.24, 2.9, 0.24), Color.WHITE)
+        post.material_override = timber
+        var torso := MeshInstance3D.new()
+        var torso_mesh := CapsuleMesh.new()
+        torso_mesh.radius = 0.48
+        torso_mesh.height = 1.35
+        torso.mesh = torso_mesh
+        torso.position = Vector3(x, 1.85, 28.82)
+        torso.material_override = straw
+        add_child(torso)
+        var head := MeshInstance3D.new()
+        var head_mesh := SphereMesh.new()
+        head_mesh.radius = 0.34
+        head_mesh.height = 0.58
+        head.mesh = head_mesh
+        head.position = Vector3(x, 2.75, 28.82)
+        head.material_override = straw
+        add_child(head)
+        var arms := _add_starter_box(Vector3(x, 2.05, 28.82), Vector3(1.65, 0.16, 0.18), Color.WHITE)
+        arms.material_override = timber
+        for binding_y in [1.45, 2.05, 2.55]:
+            var binding := _add_starter_box(Vector3(x, binding_y, 28.55), Vector3(0.92, 0.055, 0.045), Color.WHITE)
+            binding.material_override = timber
+        var cap := _add_starter_box(Vector3(x, 3.15, 29.0), Vector3(0.42, 0.12, 0.42), Color.WHITE)
+        cap.material_override = iron
+
+    # Two layered archery targets facing the entrance, with dark outer rims and rings.
+    for x in [-9.0, 9.0]:
+        var target_post := _add_starter_box(Vector3(x, 1.35, 38.0), Vector3(0.18, 2.7, 0.18), Color.WHITE)
+        target_post.material_override = timber
+        var target := MeshInstance3D.new()
+        var target_mesh := CylinderMesh.new()
+        target_mesh.top_radius = 0.92
+        target_mesh.bottom_radius = 0.92
+        target_mesh.height = 0.16
+        target.mesh = target_mesh
+        target.rotation_degrees.x = 90.0
+        target.position = Vector3(x, 2.05, 37.82)
+        target.material_override = straw
+        add_child(target)
+        for ring_index in range(3):
+            var ring := MeshInstance3D.new()
+            var ring_mesh := TorusMesh.new()
+            ring_mesh.inner_radius = 0.12 + float(ring_index) * 0.19
+            ring_mesh.outer_radius = ring_mesh.inner_radius + 0.055
+            ring.mesh = ring_mesh
+            ring.rotation_degrees.x = 90.0
+            ring.position = Vector3(x, 2.05, 37.70)
+            ring.material_override = iron if ring_index == 0 else _starter_material(Color(0.48, 0.18, 0.12))
+            add_child(ring)
+
+    # Weapon rack with practice blades and spears beside the sparring space.
+    var rack_left := _add_starter_box(Vector3(11.2, 1.05, 26.0), Vector3(0.16, 2.1, 0.16), Color.WHITE)
+    rack_left.material_override = timber
+    var rack_right := _add_starter_box(Vector3(13.0, 1.05, 26.0), Vector3(0.16, 2.1, 0.16), Color.WHITE)
+    rack_right.material_override = timber
+    var rack_shelf := _add_starter_box(Vector3(12.1, 1.45, 26.0), Vector3(2.0, 0.16, 0.42), Color.WHITE)
+    rack_shelf.material_override = timber
+    for weapon_index in range(4):
+        var weapon := _add_starter_box(Vector3(11.45 + float(weapon_index) * 0.42, 1.95, 25.98), Vector3(0.075, 1.0, 0.10), Color.WHITE)
+        weapon.material_override = iron
+        var grip := _add_starter_box(Vector3(11.45 + float(weapon_index) * 0.42, 1.55, 25.98), Vector3(0.13, 0.24, 0.16), Color.WHITE)
+        grip.material_override = timber
+
+    # Low timber sparring boundary keeps the central practice patch readable.
+    for side in [-1.0, 1.0]:
+        var rail := _add_starter_box(Vector3(side * 5.0, 0.32, 34.0), Vector3(0.16, 0.64, 7.0), Color.WHITE)
+        rail.material_override = timber
+    for z in [30.5, 37.5]:
+        var rail := _add_starter_box(Vector3(0, 0.32, z), Vector3(10.0, 0.64, 0.16), Color.WHITE)
+        rail.material_override = timber
+
 
 func _build_training_enclosure() -> void:
     var stone := _make_procedural_surface(Color(0.34, 0.36, 0.38), Color(0.16, 0.18, 0.20), Color(0.58, 0.55, 0.49), 0.17)
