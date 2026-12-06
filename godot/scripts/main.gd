@@ -789,26 +789,41 @@ func _build_ui() -> void:
     Presentation.apply_ui(layer, self)
 
 func _build_touch_controls(layer: CanvasLayer) -> void:
+    var viewport_size := get_viewport().get_visible_rect().size
+    var compact := viewport_size.x < 700.0
+
+    # Left movement pad stays inside the safe screen area on narrow phones.
     var pad := GridContainer.new()
+    pad.name = "MovementPad"
     pad.columns = 3
     pad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-    pad.position = Vector2(20, -150)
-    pad.add_theme_constant_override("h_separation", 5)
-    pad.add_theme_constant_override("v_separation", 5)
+    pad.position = Vector2(12, -145 if compact else -170)
+    pad.add_theme_constant_override("h_separation", 4)
+    pad.add_theme_constant_override("v_separation", 4)
     layer.add_child(pad)
+    _add_action_button(pad, "", "", compact)
+    _add_action_button(pad, "▲", "move_forward", compact)
+    _add_action_button(pad, "", "", compact)
+    _add_action_button(pad, "◀", "move_left", compact)
+    _add_action_button(pad, "▼", "move_back", compact)
+    _add_action_button(pad, "▶", "move_right", compact)
 
-    _add_action_button(pad, "", "")
-    _add_action_button(pad, "▲", "move_forward")
-    _add_action_button(pad, "", "")
-    _add_action_button(pad, "◀", "move_left")
-    _add_action_button(pad, "▼", "move_back")
-    _add_action_button(pad, "▶", "move_right")
+    # Combat and army commands use a compact two-column cluster at bottom-right.
+    _add_combat_button(layer, "ATTACK", Vector2.ZERO, "attack")
+    _add_combat_button(layer, "SOUL", Vector2.ZERO, "bolt")
+    _add_combat_button(layer, "NOVA", Vector2.ZERO, "nova")
+    _add_combat_button(layer, "FOLLOW", Vector2.ZERO, "follow")
+    _add_combat_button(layer, "GUARD", Vector2.ZERO, "guard")
+    _add_combat_button(layer, "HUNT", Vector2.ZERO, "hunt")
+    _add_combat_button(layer, "GATHER", Vector2.ZERO, "gather")
+    _add_combat_button(layer, "SPECIAL", Vector2.ZERO, "special")
 
     var jump_button := Button.new()
+    jump_button.name = "JumpButton"
     jump_button.text = "JUMP"
-    jump_button.custom_minimum_size = Vector2(84, 64)
+    jump_button.custom_minimum_size = Vector2(76, 40) if compact else Vector2(88, 48)
     jump_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    jump_button.position = Vector2(-110, -90)
+    jump_button.position = Vector2(-10 - jump_button.custom_minimum_size.x, -220 if compact else -250)
     jump_button.button_down.connect(func(): Input.action_press("jump"))
     jump_button.button_up.connect(func(): Input.action_release("jump"))
     layer.add_child(jump_button)
@@ -818,28 +833,36 @@ func _build_touch_controls(layer: CanvasLayer) -> void:
     progression_label.add_theme_font_size_override("font_size", 13)
     progression_label.add_theme_color_override("font_color", Color(0.95, 0.84, 0.62))
     layer.add_child(progression_label)
-    _add_combat_button(layer, "ATTACK", Vector2(-112, -170), "attack")
-    _add_combat_button(layer, "SOUL BOLT", Vector2(-222, -170), "bolt")
-    _add_combat_button(layer, "DARK NOVA", Vector2(-332, -170), "nova")
-    _add_combat_button(layer, "FOLLOW", Vector2(-112, -112), "follow")
-    _add_combat_button(layer, "GUARD", Vector2(-222, -112), "guard")
-    _add_combat_button(layer, "HUNT", Vector2(-332, -112), "hunt")
-    _add_combat_button(layer, "GATHER", Vector2(-112, -226), "gather")
-    _add_combat_button(layer, "SPECIAL", Vector2(-222, -226), "special")
 
-func _add_combat_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String) -> void:
+func _add_combat_button(layer: CanvasLayer, caption: String, _offset: Vector2, action: String) -> void:
+    var actions := ["attack", "bolt", "nova", "follow", "guard", "hunt", "gather", "special"]
+    var index := actions.find(action)
+    if index < 0:
+        return
+    var viewport_size := get_viewport().get_visible_rect().size
+    var compact := viewport_size.x < 700.0
+    var button_size := Vector2(74, 42) if compact else Vector2(92, 48)
+    var column := index % 2
+    var row := int(index / 2)
     var button := Button.new()
+    button.name = "Action_" + action
     button.text = caption
-    button.custom_minimum_size = Vector2(96, 48)
+    button.custom_minimum_size = button_size
     button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    button.position = offset
+    button.position = Vector2(
+        -10.0 - float(column + 1) * (button_size.x + 4.0),
+        -10.0 - float(row + 1) * (button_size.y + 4.0)
+    )
+    button.add_theme_font_size_override("font_size", 10 if compact else 12)
+    button.focus_mode = Control.FOCUS_NONE
     button.pressed.connect(func(): _combat_action(action))
     layer.add_child(button)
 
-func _add_action_button(parent: GridContainer, caption: String, action: String) -> void:
+func _add_action_button(parent: GridContainer, caption: String, action: String, compact: bool = true) -> void:
     var button := Button.new()
     button.text = caption
-    button.custom_minimum_size = Vector2(58, 48)
+    button.custom_minimum_size = Vector2(52, 44) if compact else Vector2(62, 54)
+    button.focus_mode = Control.FOCUS_NONE
     button.disabled = action.is_empty()
     if not action.is_empty():
         button.button_down.connect(func(): Input.action_press(action))
