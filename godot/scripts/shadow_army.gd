@@ -37,16 +37,16 @@ func _process(delta: float) -> void:
 					var timer := float(_attack_timers.get(key, 0.0)) - delta
 					if timer <= 0.0:
 						timer = 1.6
-						prey.take_damage(12 + int(shadows[i].get("level", 1)) * 4, unit)
+						prey.take_damage(int(shadows[i].get("attack_damage", 8)) + int(shadows[i].get("level", 1)) * 4, unit)
 						shadows[i]["xp"] = int(shadows[i].get("xp", 0)) + 8
 						_check_shadow_level(i)
 					_attack_timers[key] = timer
 		unit.global_position = unit.global_position.lerp(destination, clampf(delta * 2.8, 0.0, 1.0))
 
-func raise_shadow(species: String, faction: String, monster_level: int, monster_hp: int) -> bool:
+func raise_shadow(species: String, faction: String, monster_level: int, monster_hp: int, monster_attack: int = 8, monster_evolution: int = 0) -> bool:
 	if not PlayerProgression.awakened or shadows.size() >= _max_slots():
 		return false
-	var shadow := {"species": species, "faction": faction, "level": monster_level, "hp": monster_hp, "max_hp": monster_hp, "xp": 0, "dead": false, "rarity": "Common"}
+	var shadow := {"species": species, "faction": faction, "level": monster_level, "hp": monster_hp, "max_hp": monster_hp, "attack_damage": monster_attack, "evolution_stage": monster_evolution, "xp": 0, "dead": false, "rarity": "Common"}
 	var roll := randi_range(0, 9999)
 	if roll >= 9900:
 		shadow["rarity"] = "Mythic"
@@ -129,6 +129,7 @@ func _check_shadow_level(index: int) -> void:
 		shadows[index]["xp"] = int(shadows[index]["xp"]) - xp_needed
 		shadows[index]["level"] = int(shadows[index]["level"]) + 1
 		shadows[index]["max_hp"] = int(shadows[index]["max_hp"]) + 12
+		shadows[index]["attack_damage"] = int(shadows[index].get("attack_damage", 8)) + 2
 		shadows[index]["hp"] = int(shadows[index]["max_hp"])
 		_save_army()
 
