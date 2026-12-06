@@ -1045,8 +1045,10 @@ func _refresh_kingdom_panel() -> void:
     lines.append("LAPORAN PENGEPUNGAN TERAKHIR")
     lines.append(last_siege_report)
     if not enemy_kingdom_siege.is_empty():
-        lines.append("DISERANG: %s | tersisa %d detik" % [str(enemy_kingdom_siege.get("region", "?")), ceili(float(enemy_kingdom_siege.get("timer", 0.0)))])
-        lines.append("Kirim Shadow atau datang ke pos sebelum waktu habis!")
+        var operation_type := str(enemy_kingdom_siege.get("type", "siege"))
+        var operation_label := "SERANG BALIK" if operation_type == "counterattack" else "DISERANG"
+        lines.append("%s: %s | tersisa %d detik" % [operation_label, str(enemy_kingdom_siege.get("region", "?")), ceili(float(enemy_kingdom_siege.get("timer", 0.0)))])
+        lines.append("Shadow di sekitar wilayah akan ikut bertempur." if operation_type == "counterattack" else "Kirim Shadow atau datang ke pos sebelum waktu habis!")
     else:
         lines.append("Bayangi pos dengan Shadow untuk memperkuat pertahanan.")
     kingdom_label.text = "\n".join(lines)
@@ -1514,21 +1516,25 @@ func _draw_enemy_siege() -> void:
     var center: Vector2 = region_centers.get(region_name, Vector2(10, 10))
     var p := _iso(center + Vector2(0, 1))
     draw_line(p + Vector2(0, -4), p + Vector2(0, -34), Color("#c8c2b4"), 2.0)
-    draw_colored_polygon(PackedVector2Array([p + Vector2(0, -33), p + Vector2(19, -28), p + Vector2(0, -21)]), Color("#b84a45"))
-    draw_circle(p + Vector2(0, -39), 4.0 + sin(world_time * 7.0) * 1.5, Color("#f06a55"))
-    # Fixed-screen siege HUD: current wave, target region, and remaining defense time.
+    var is_counterattack := str(enemy_kingdom_siege.get("type", "")) == "counterattack"
+    var banner_color := Color("#477fc2") if is_counterattack else Color("#b84a45")
+    var marker_color := Color("#72b8f0") if is_counterattack else Color("#f06a55")
+    draw_colored_polygon(PackedVector2Array([p + Vector2(0, -33), p + Vector2(19, -28), p + Vector2(0, -21)]), banner_color)
+    draw_circle(p + Vector2(0, -39), 4.0 + sin(world_time * 7.0) * 1.5, marker_color)
+    # Fixed-screen operation HUD: distinguish an offensive counterattack from a defensive siege.
     var wave := int(enemy_kingdom_siege.get("wave", 1))
     var total_waves := int(enemy_kingdom_siege.get("total_waves", 1))
     var remaining := maxf(0.0, float(enemy_kingdom_siege.get("timer", 0.0)))
-    var phase_duration := 8.0 if wave >= 2 else 20.0
+    var phase_duration := 18.0 if is_counterattack else 8.0 if wave >= 2 else 20.0
     var progress := clampf(remaining / phase_duration, 0.0, 1.0)
     var hud_rect := Rect2(Vector2(14, 92), Vector2(224, 48))
     draw_rect(hud_rect, Color(0.055, 0.065, 0.085, 0.94))
-    draw_rect(Rect2(hud_rect.position, Vector2(hud_rect.size.x, 2)), Color("#bd514c"))
-    draw_string(ThemeDB.fallback_font, Vector2(23, 109), "PENGEPUNGAN: %s" % region_name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 205, 10, Color("#f0d8c0"))
+    draw_rect(Rect2(hud_rect.position, Vector2(hud_rect.size.x, 2)), banner_color)
+    var operation_label := "SERANG BALIK" if is_counterattack else "PENGEPUNGAN"
+    draw_string(ThemeDB.fallback_font, Vector2(23, 109), "%s: %s" % [operation_label, region_name.to_upper()], HORIZONTAL_ALIGNMENT_LEFT, 205, 10, Color("#f0d8c0"))
     draw_string(ThemeDB.fallback_font, Vector2(23, 125), "GELOMBANG %d/%d  |  %.1f dtk" % [wave, total_waves, remaining], HORIZONTAL_ALIGNMENT_LEFT, 205, 11, Color("#ffffff"))
     draw_rect(Rect2(Vector2(23, 131), Vector2(205, 4)), Color("#392d31"))
-    draw_rect(Rect2(Vector2(23, 131), Vector2(205.0 * progress, 4)), Color("#d85c52"))
+    draw_rect(Rect2(Vector2(23, 131), Vector2(205.0 * progress, 4)), banner_color)
 
 func _process_kingdom_economy(delta: float) -> void:
     var treasury_level := int(kingdom_buildings.get("treasury", 0))
