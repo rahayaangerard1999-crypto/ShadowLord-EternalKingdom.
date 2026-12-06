@@ -22,7 +22,8 @@ namespace ShadowLord {
   public void SetAutoFarm(bool enabled){autoFarm=enabled&&ShadowLordGameManager.Instance!=null&&ShadowLordGameManager.Instance.data.necromancerAwakened;SaveArmy();}
   public void SetFormation(Formation value){formation=value;if(value==Formation.Hunt)autoFarm=true;if(value==Formation.Follow)foreach(var s in army)s.target=null;SaveArmy();}
   public void SetPatrolRadius(float radius){patrolRadius=Mathf.Clamp(radius,8f,40f);SaveArmy();}
-  public string GetRoleDescription(ShadowRole role){switch(role){case ShadowRole.Tank:return "Draws enemy attacks and reduces damage taken";case ShadowRole.Assassin:return "Deals bonus damage to weakened enemies";case ShadowRole.Berserker:return "Increases all attack damage";case ShadowRole.Support:return "Heals nearby Shadows every 6 seconds";default:return "No role bonus";}}\n  public void SetRole(int index,ShadowRole role){if(index<0||index>=army.Count)return;army[index].role=role;SaveArmy();}
+  public string GetRoleDescription(ShadowRole role){switch(role){case ShadowRole.Tank:return "Draws enemy attacks and reduces damage taken";case ShadowRole.Assassin:return "Deals bonus damage to weakened enemies";case ShadowRole.Berserker:return "Increases all attack damage";case ShadowRole.Support:return "Heals nearby Shadows every 6 seconds";default:return "No role bonus";}}
+  public void SetRole(int index,ShadowRole role){if(index<0||index>=army.Count)return;army[index].role=role;SaveArmy();}
   public void CycleRole(int index){if(index<0||index>=army.Count)return;army[index].role=(ShadowRole)(((int)army[index].role+1)%5);SaveArmy();}
   public void RecallAll(){foreach(var s in army){if(s.visual)s.visual.transform.position=home;if(s.target)s.target=null;s.attackTimer=0f;}SaveArmy();}
   void OnApplicationPause(bool paused){if(paused)SaveArmy();}
