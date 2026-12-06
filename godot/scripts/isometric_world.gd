@@ -247,8 +247,7 @@ func _process(delta: float) -> void:
             var slide_x := Vector2(clampf(player_cell.x + movement.x, 0.5, MAP_SIZE - 0.5), player_cell.y)
             if _is_walkable_cell(slide_x):
                 player_cell = slide_x
-            var slide_y := Vector2(player_cell.x, clampf(player_cell.y + movement.y, 0.5, MAP_SIZE - 0.5))
-            if _is_walkable_cell(slide_y):
+            var slide_y := Vector2(player_cell.x, clampf(player_cell.y + movement.y, 0.5, MAP_SIZE - 0.5))            if _is_walkable_cell(slide_y):
                 player_cell = slide_y
     _process_shadow_squad(delta)
     _process_kingdom_economy(delta)
@@ -400,6 +399,7 @@ func _draw() -> void:
             var grass: Color = [Color("#344b3d"), Color("#38513f"), Color("#3b5542"), Color("#30483a"), Color("#405743")][variation]
             _diamond(_iso(Vector2(x, y)), grass, Color("#24372f"))
     _draw_ground_details()
+    _draw_ambient_atmosphere()
     _draw_stone_path()
     _draw_training_walls()
     _draw_training_hall()
@@ -437,6 +437,57 @@ func _draw_ground_details() -> void:
                 draw_rect(Rect2(p + Vector2(16, 4), Vector2(2, 1)), Color("#a09b85"))
             if seed_value % 13 == 0:
                 draw_rect(Rect2(p + Vector2(-18, 5), Vector2(5, 2)), Color("#263b31"))
+
+func _draw_ambient_atmosphere() -> void:
+    # Ruined kingdom traces, bioluminescent flora and drifting soul motes.
+    # Positions are deterministic so the world remains visually stable between saves.
+    var ruins := [Vector2(1, 5), Vector2(18, 9), Vector2(3, 18), Vector2(16, 17), Vector2(12, 2)]
+    for i in range(ruins.size()):
+        var p := _iso(ruins[i])
+        _draw_ground_ellipse(p + Vector2(0, 3), Vector2(13, 5), Color("#111a20", 0.75))
+        draw_colored_polygon(PackedVector2Array([
+            p + Vector2(-8, 0), p + Vector2(-7, -17), p + Vector2(-3, -22),
+            p + Vector2(5, -20), p + Vector2(7, -2), p + Vector2(2, 1)
+        ]), Color("#555b5b"))
+        draw_colored_polygon(PackedVector2Array([
+            p + Vector2(-7, -17), p + Vector2(-3, -22),
+            p + Vector2(5, -20), p + Vector2(7, -15)
+        ]), Color("#92918a"))
+        draw_line(p + Vector2(-4, -14), p + Vector2(3, -12), Color("#343e43"), 1.2)
+        draw_line(p + Vector2(-2, -7), p + Vector2(4, -5), Color("#343e43"), 1.0)
+        if i % 2 == 0:
+            draw_circle(p + Vector2(0, -25), 2.2, Color("#9b6bd5", 0.72))
+            draw_circle(p + Vector2(0, -25), 4.5, Color("#7542ad", 0.16))
+    var mushrooms := [Vector2(3, 6), Vector2(15, 2), Vector2(18, 13), Vector2(4, 17), Vector2(12, 18), Vector2(1, 9)]
+    for i in range(mushrooms.size()):
+        var p := _iso(mushrooms[i])
+        var glow := 0.65 + 0.25 * sin(world_time * 2.4 + float(i))
+        draw_line(p, p + Vector2(0, -5), Color("#b8a58a"), 2.0)
+        draw_colored_polygon(PackedVector2Array([
+            p + Vector2(-5, -5), p + Vector2(-3, -9),
+            p + Vector2(0, -11), p + Vector2(4, -9), p + Vector2(5, -5)
+        ]), Color(0.48, 0.30, 0.72, glow))
+        draw_circle(p + Vector2(0, -8), 1.5, Color("#e4c8ff", glow))
+        draw_circle(p + Vector2(0, -8), 7.0, Color(0.48, 0.25, 0.78, 0.08))
+    for i in range(9):
+        var phase := world_time * (0.55 + float(i % 3) * 0.12) + float(i) * 2.17
+        var cell := Vector2(1.0 + fposmod(float(i * 7), 18.0), 1.0 + fposmod(float(i * 11), 18.0))
+        var p := _iso(cell) + Vector2(sin(phase) * 9.0, cos(phase * 0.8) * 5.0 - 9.0)
+        var alpha := 0.35 + 0.45 * (0.5 + 0.5 * sin(phase * 1.7))
+        draw_circle(p, 4.0, Color(0.45, 0.72, 0.95, alpha * 0.12))
+        draw_circle(p, 1.5, Color(0.72, 0.88, 1.0, alpha))
+    # Weathered stepping stones and tiny fern clusters add scale near the paths.
+    for i in range(12):
+        var cell := Vector2(float((i * 5 + 2) % MAP_SIZE), float((i * 7 + 3) % MAP_SIZE))
+        var p := _iso(cell) + Vector2(float((i % 3) * 5 - 5), 7)
+        draw_colored_polygon(PackedVector2Array([
+            p + Vector2(-4, 0), p + Vector2(-2, -2),
+            p + Vector2(3, -1), p + Vector2(5, 1), p + Vector2(0, 2)
+        ]), Color("#59635b", 0.72))
+        if i % 3 == 0:
+            draw_line(p + Vector2(-2, 0), p + Vector2(-5, -5), Color("#7e9a61"), 1.2)
+            draw_line(p + Vector2(0, 0), p + Vector2(1, -6), Color("#8da66a"), 1.2)
+            draw_line(p + Vector2(2, 0), p + Vector2(6, -4), Color("#668653"), 1.2)
 
 func _draw_stone_path() -> void:
     for i in range(5, 12):
@@ -497,8 +548,7 @@ func _draw_kingdom_claims() -> void:
     for region in regions:
         var region_name := str(region["name"])
         if not bool(kingdom_claims.get(region_name, false)):
-            continue
-        var center: Vector2 = region["center"]
+            continue        var center: Vector2 = region["center"]
         for y in range(-2, 3):
             for x in range(-2, 3):
                 var cell := center + Vector2(x, y)
@@ -696,7 +746,7 @@ func _draw_soul_target(p: Vector2) -> void:
     draw_line(p + Vector2(-14, -22), p + Vector2(14, -22), Color("#68458f"), 1.0)
 
 func _draw_forest_edges() -> void:
-    var trees := [Vector2(2, 3), Vector2(3, 14), Vector2(16, 3), Vector2(17, 15), Vector2(2, 17), Vector2(15, 18), Vector2(18, 7), Vector2(7, 1), Vector2(12, 1), Vector2(19, 11), Vector2(0, 8)]
+    var trees := [Vector2(2, 3), Vector2(3, 14), Vector2(16, 3), Vector2(17, 15), Vector2(2, 17), Vector2(15, 18), Vector2(18, 7), Vector2(7, 1), Vector2(12, 1), Vector2(19, 11), Vector2(0, 8), Vector2(0, 3), Vector2(4, 1), Vector2(18, 2), Vector2(19, 17), Vector2(1, 19), Vector2(9, 19), Vector2(13, 19), Vector2(19, 5), Vector2(4, 18), Vector2(1, 11)]
     for i in range(trees.size()):
         _draw_dark_fantasy_tree(_iso(trees[i]), i)
 
@@ -747,8 +797,7 @@ func _draw_slime(p: Vector2, growth: float = 1.0) -> void:
         body + Vector2(12, -6) * scale_factor,
         body + Vector2(9, -2) * scale_factor,
         body + Vector2(-8, -2) * scale_factor
-    ])
-    draw_colored_polygon(silhouette, Color("#31563d"))
+    ])    draw_colored_polygon(silhouette, Color("#31563d"))
     draw_polyline(PackedVector2Array([silhouette[0], silhouette[1], silhouette[2], silhouette[3], silhouette[4], silhouette[5], silhouette[6]]), Color("#182f29"), 2.0)
     draw_colored_polygon(PackedVector2Array([
         body + Vector2(-9, -10) * scale_factor,
@@ -997,8 +1046,7 @@ func _build_mobile_ui() -> void:
     var south_claim_button := Button.new()
     south_claim_button.text = "KLAIM LEMBAH ORC"
     south_claim_button.pressed.connect(_claim_kingdom_region.bind("Lembah Orc"))
-    kingdom_stack.add_child(south_claim_button)
-    var counter_regions := ["Hutan Barat", "Reruntuhan Utara", "Perkemahan Timur", "Lembah Orc"]
+    kingdom_stack.add_child(south_claim_button)    var counter_regions := ["Hutan Barat", "Reruntuhan Utara", "Perkemahan Timur", "Lembah Orc"]
     for counter_region in counter_regions:
         var counter_button := Button.new()
         counter_button.text = "SERANG BALIK " + counter_region.to_upper()
@@ -1247,8 +1295,7 @@ func _refresh_kingdom_panel() -> void:
 
 func _launch_counterattack(region_name: String) -> void:
     if not bool(enemy_controlled_regions.get(region_name, false)):
-        _set_status("Wilayah ini belum direbut musuh.")
-        return
+        _set_status("Wilayah ini belum direbut musuh.")        return
     if not enemy_kingdom_siege.is_empty():
         _set_status("Selesaikan operasi militer yang sedang berlangsung terlebih dahulu.")
         return
@@ -1497,8 +1544,7 @@ func _process_enemy_kingdom(delta: float) -> void:
                 formation_offset = Vector2(0, 1.1 + float(troop_index % 2) * 0.35)
         var troop_spawn := Vector2(
             clampf(float(region_centers[target_region].x) + formation_offset.x + randf_range(-0.18, 0.18), 0.5, MAP_SIZE - 0.5),
-            clampf(float(region_centers[target_region].y) + formation_offset.y + randf_range(-0.18, 0.18), 0.5, MAP_SIZE - 0.5)
-        )
+            clampf(float(region_centers[target_region].y) + formation_offset.y + randf_range(-0.18, 0.18), 0.5, MAP_SIZE - 0.5)        )
         var troop_hp := 52 if is_commander else 22 if troop_role == "pemanah" else 40 if troop_role == "penjaga" else 24 + troop_index * 3
         var troop_attack := 7 if is_commander else 5 if troop_role == "pemanah" else 6 if troop_role == "penjaga" else 4
         var troop_speed := 0.56 if is_commander else 0.52 if troop_role == "pemanah" else 0.45 if troop_role == "penjaga" else 0.68 + float(troop_index % 2) * 0.12
@@ -1748,7 +1794,6 @@ func _process_kingdom_economy(delta: float) -> void:
         if kingdom_panel and kingdom_panel.visible:
             _refresh_kingdom_panel()
         _set_status("Perbendaharaan menghasilkan +%d Gold." % treasury_level)
-
 func _save_kingdom() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("kingdom", "buildings", kingdom_buildings)
@@ -1997,8 +2042,7 @@ func _attack() -> void:
                     _raise_shadow(defeated_species)
             else:
                 wild_monsters[i] = wild
-                _set_status("%s terkena serangan! HP %d/%d" % [str(wild["species"]), int(wild["hp"]), int(wild["max_hp"])])
-            return
+                _set_status("%s terkena serangan! HP %d/%d" % [str(wild["species"]), int(wild["hp"]), int(wild["max_hp"])])            return
     if player_cell.distance_to(Vector2(6, 7)) < 2.2 or player_cell.distance_to(Vector2(9, 7)) < 2.2 or player_cell.distance_to(Vector2(7, 9)) < 2.2:
         _set_status("Area latihan ini khusus Shadow. Perintahkan pasukan dengan TRAIN.")
     else:
@@ -2247,8 +2291,7 @@ func _process_wild_monsters(delta: float) -> void:
         elif str(monster["species"]) == "Goblin Raider":
             # Goblin raiders also hunt small slimes when prey is nearby.
             var prey_index := -1
-            var prey_distance := 2.8
-            for slime_index in range(slimes.size()):
+            var prey_distance := 2.8            for slime_index in range(slimes.size()):
                 var prey_range: float = position.distance_to(slimes[slime_index])
                 if prey_range < prey_distance:
                     prey_distance = prey_range
@@ -2497,8 +2540,7 @@ func _wild_pack_leader_position(monster_index: int) -> Vector2:
             continue
         var distance: float = member["position"].distance_to(candidate["position"])
         if distance < best_distance:
-            best_distance = distance
-            best_index = i
+            best_distance = distance            best_index = i
     if best_index >= 0:
         return wild_monsters[best_index]["position"]
     return Vector2(-100.0, -100.0)
@@ -2747,8 +2789,7 @@ func _try_evolve_shadow(index: int) -> void:
     if stage == 0 and (level < 10 or kills < 10):
         return
     if stage == 1 and (level < 20 or kills < 50):
-        return
-    var species := str(shadow.get("species", "Shadow")).to_lower()
+        return    var species := str(shadow.get("species", "Shadow")).to_lower()
     var archetype := "slime"
     if species.contains("wolf") or species.contains("warg"):
         archetype = "beast"
