@@ -42,7 +42,7 @@ namespace ShadowLord {
    var wm=FindObjectOfType<ShadowLordWorldManager>();if(!wm||wm.zones.Length<=3)return;
    Vector3 entrance=wm.zones[3].portal+new Vector3(35,0,35);Vector3 room=new Vector3(600,0,600);
    var marker=GameObject.CreatePrimitive(PrimitiveType.Sphere);marker.name="Hidden Dungeon Secret Trigger";marker.transform.position=entrance+Vector3.up*.8f;marker.transform.localScale=Vector3.one*4;marker.GetComponent<Renderer>().enabled=false;var trigger=marker.GetComponent<SphereCollider>();trigger.isTrigger=true;trigger.radius=1.5f;
-   var enter=marker.AddComponent<ShadowLordHiddenDungeon>();enter.roomPoint=room;enter.returnPoint=wm.zones[3].portal+new Vector3(35,0,30);enter.requiredLevel=30;enter.requiredQuest="";
+   var enter=marker.AddComponent<ShadowLordHiddenDungeon>();enter.roomPoint=room;enter.returnPoint=wm.zones[3].portal+new Vector3(35,0,30);enter.requiredLevel=30;
    Cube("Hidden Dungeon Floor",room+new Vector3(0,-.4f,0),new Vector3(52,.8f,52),ground[3]);
    for(int side=-1;side<=1;side+=2){Cube("Hidden Dungeon Wall",room+new Vector3(side*26,4,0),new Vector3(1,8,52),stone);Cube("Hidden Dungeon Wall",room+new Vector3(0,4,side*26),new Vector3(52,8,1),stone);}
    var exit=GameObject.CreatePrimitive(PrimitiveType.Cylinder);exit.name="Hidden Dungeon Exit";exit.transform.position=room+new Vector3(0,1,-21);exit.transform.localScale=new Vector3(4,.5f,4);exit.GetComponent<Renderer>().sharedMaterial=glow;exit.GetComponent<Collider>().isTrigger=true;var exitScript=exit.AddComponent<ShadowLordHiddenDungeon>();exitScript.isExit=true;exitScript.returnPoint=enter.returnPoint;
