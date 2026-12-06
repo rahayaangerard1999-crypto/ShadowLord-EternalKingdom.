@@ -55,3 +55,10 @@ The core loop is exploration, hunting, gathering, looting, leveling, equipping, 
 The Unity branch has begun removing quest managers from the bootstrap, quest HUD elements, hidden quest landmarks and quest gates. Awakening, region access and dungeon entry are now intended to use level-based progression. The Merchant is a loot buyback trader, equipment is moving to monster drop tables and inventory equip actions, and the Blacksmith upgrades looted gear.
 
 This remains an offline prototype. Unity compilation, Play Mode, Android device testing, online server architecture and final art/audio production are still required.
+
+### Persistent habitat ecology
+- Each habitat tracks its own monster population and a 0–100 ecology health value.
+- Low populations degrade habitat health and slow natural respawns; healthy populations recover habitat health.
+- Habitats can become depleted and, if their local population reaches zero after prolonged decline, enter temporary extinction.
+- Extinct habitats pause normal spawning, then recover through slime recolonization after a recovery period.
+- Habitat health, faction control, level, population cap, and extinction state persist locally with PlayerPrefs. This is local-device persistence, not shared server-authoritative world state.
