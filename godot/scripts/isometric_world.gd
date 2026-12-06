@@ -8,6 +8,8 @@ const MAP_SIZE := 20
 const FOOD_PATCHES: Array[Vector2] = [Vector2(3, 8), Vector2(15, 7), Vector2(13, 16), Vector2(5, 16)]
 
 var player_cell := Vector2(8.0, 8.0)
+var camera_cell := Vector2(8.0, 8.0)
+var attack_effect_timer := 0.0
 var move_axis := Vector2.ZERO
 var joystick_active := false
 var joystick_touch_index := -1
@@ -107,6 +109,7 @@ func _ready() -> void:
 
     _set_loading_stage("MEMUAT DUNIA DAN HABITAT...", 62.0)
     _load_world_state()
+    camera_cell = player_cell
     await get_tree().process_frame
 
     _set_loading_stage("MENYIAPKAN ANTARMUKA...", 84.0)
@@ -200,6 +203,8 @@ func _process(delta: float) -> void:
         autosave_accumulator = 0.0
         _save_game()
     world_time += delta
+    camera_cell = camera_cell.lerp(player_cell, 1.0 - exp(-delta * 9.0))
+    attack_effect_timer = maxf(0.0, attack_effect_timer - delta)
     if move_axis.length_squared() > 0.0:
         movement_phase += delta * 11.0
     else:
@@ -352,8 +357,8 @@ func _iso(cell: Vector2) -> Vector2:
     var map_center := Vector2(0.0, (MAP_SIZE - 1) * TILE_H * 0.5)
     var map_scale := minf(viewport_size.x / 720.0, viewport_size.y / 660.0)
     var iso_position := Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
-    var camera_cell := Vector2((player_cell.x - player_cell.y) * TILE_W * 0.5, (player_cell.x + player_cell.y) * TILE_H * 0.5)
-    return viewport_size * 0.5 + (iso_position - camera_cell) * map_scale
+    var camera_position := Vector2((camera_cell.x - camera_cell.y) * TILE_W * 0.5, (camera_cell.x + camera_cell.y) * TILE_H * 0.5)
+    return viewport_size * 0.5 + (iso_position - camera_position) * map_scale
 
 func _is_walkable_cell(cell: Vector2) -> bool:
     # True means the destination is clear; false means it overlaps a wall segment.
@@ -818,6 +823,10 @@ func _draw_player(p: Vector2) -> void:
     draw_circle(body + Vector2(15, -39), 5.0, Color(0.45, 0.18, 0.82, rune_glow * 0.35))
     draw_colored_polygon(PackedVector2Array([body + Vector2(15, -45), body + Vector2(19, -39), body + Vector2(15, -33), body + Vector2(11, -39)]), Color("#c7a1ff"))
     draw_circle(body + Vector2(15, -39), 1.5, Color("#f2e6ff"))
+    if attack_effect_timer > 0.0:
+        var slash_alpha := clampf(attack_effect_timer / 0.24, 0.0, 1.0)
+        draw_arc(body + Vector2(0, -13), 25.0, -1.15, 1.15, 20, Color(0.76, 0.60, 1.0, slash_alpha), 3.0, true)
+        draw_arc(body + Vector2(0, -13), 31.0, -0.92, 0.92, 20, Color(0.93, 0.79, 1.0, slash_alpha * 0.55), 1.5, true)
 
 func _draw_title_marks() -> void:
     var gate := _iso(Vector2(8, 10))
@@ -1947,6 +1956,7 @@ func _attack() -> void:
     if player_attack_cooldown > 0.0:
         return
     player_attack_cooldown = 0.55
+    attack_effect_timer = 0.24
     AudioManager.play_combat()
     for i in range(slimes.size()):
         if slimes[i].distance_to(player_cell) <= 1.7:
