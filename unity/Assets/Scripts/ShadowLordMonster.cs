@@ -6,7 +6,7 @@ namespace ShadowLord {
   void OnEnable(){if(!activeMonsters.Contains(this))activeMonsters.Add(this);}
   void OnDisable(){activeMonsters.Remove(this);}
   public string monsterId="slime"; public string displayName="Forest Slime"; public int level=1,maxHp=50,xpReward=25,coinReward=8; public string dropId="slime_gel"; public int dropAmount=1; public bool boss=false; public bool secretBoss=false; public bool worldBoss=false; public int worldBossTier=0; public string variantId=""; public string ecologyRole=""; public int CurrentHp=>hp; public bool CanBeExtracted=>!boss||hp<=Mathf.CeilToInt(maxHp*.25f);
-  int hp; bool dying; bool monsterKill; bool playerContributed;bool environmentalDeath; float attackTimer; Transform target; ShadowLordMonster targetMonster; float monsterScanTimer; ShadowArmyManager.Shadow lastShadowAttacker; float poisonTimer; float habitatLeash=24f; int poisonTicks; int poisonDamage; ShadowArmyManager.Shadow poisonAttacker; int huntXp; int monsterKills; float hunger=100f;float hungerTick;float starvationTick;float breedingTimer; float breedingCooldown; Vector3 homePosition; Vector3 wanderTarget; float wanderTimer; float wanderPause; ShadowLordMonsterSpawner ownerSpawner; Vector3 raidTargetPosition; bool isRaiding; bool raidReached; int raidKills; bool bossEnraged; bool bossSummoned; float bossSpecialTimer=8f; float bossWarningTimer; Vector3 bossWarningPosition; GameObject bossWarning; string bossAttackKind="slam"; float bossAttackRadius=5.5f; int bossAttackDamage=36;
+  int hp; bool dying; bool monsterKill; bool playerContributed;bool environmentalDeath; float attackTimer; Transform target; ShadowLordMonster targetMonster; float monsterScanTimer; ShadowArmyManager.Shadow lastShadowAttacker; float poisonTimer; float habitatLeash=24f; int poisonTicks; int poisonDamage; ShadowArmyManager.Shadow poisonAttacker; int huntXp; int monsterKills; float hunger=100f;float hungerTick;float starvationTick;float breedingTimer; float breedingCooldown; bool isJuvenile; float juvenileAge; ShadowLordMonster parentA; ShadowLordMonster parentB; Vector3 homePosition; Vector3 wanderTarget; float wanderTimer; float wanderPause; ShadowLordMonsterSpawner ownerSpawner; Vector3 raidTargetPosition; bool isRaiding; bool raidReached; int raidKills; bool bossEnraged; bool bossSummoned; float bossSpecialTimer=8f; float bossWarningTimer; Vector3 bossWarningPosition; GameObject bossWarning; string bossAttackKind="slam"; float bossAttackRadius=5.5f; int bossAttackDamage=36;
   public void Configure(string id,string title,int lv,int health,int xp,int coins,string drop,bool isBoss=false){monsterId=id;displayName=title;level=lv;maxHp=health;hp=health;xpReward=xp;coinReward=coins;dropId=drop;boss=isBoss;}
   void Start(){hp=maxHp;breedingTimer=Random.Range(35f,75f);homePosition=transform.position;if(boss)habitatLeash=48f;ChooseWanderTarget();var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
   public void SetSpawner(ShadowLordMonsterSpawner spawner){ownerSpawner=spawner;}
@@ -83,9 +83,10 @@ if(IsPackLeader())damage=Mathf.RoundToInt(damage*1.12f);
    if(boss&&worldBoss)UpdateBossPhases();
    UpdateBreeding();
    UpdateHunger();
+   if(isJuvenile){UpdateJuvenile();return;}
    if(poisonTicks>0){poisonTimer+=Time.deltaTime;if(poisonTimer>=1f){poisonTimer=0;poisonTicks--;hp-=poisonDamage;if(hp<=0){lastShadowAttacker=poisonAttacker;Die();return;}}}
    monsterScanTimer-=Time.deltaTime;
-   if(monsterScanTimer<=0f){monsterScanTimer=Random.Range(1.5f,2.5f);FindMonsterRival();}
+   if(monsterScanTimer<=0f){monsterScanTimer=Random.Range(1.5f,2.5f);FindMonsterRival();var threat=FindThreatNearYoung();if(threat!=null)targetMonster=threat;}
    if(target==null){var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
    float playerDistance=target?Vector3.Distance(transform.position,target.position):999f;
    float rivalDistance=targetMonster?Vector3.Distance(transform.position,targetMonster.transform.position):999f;
@@ -136,7 +137,25 @@ if(IsPackLeader())damage=Mathf.RoundToInt(damage*1.12f);
    Vector3 roam=wanderTarget-transform.position;roam.y=0;FaceDirection(roam);
    transform.position=Vector3.MoveTowards(transform.position,wanderTarget,Mathf.Min(.8f,GetMoveSpeed()*.55f)*Time.deltaTime);
   }
-  bool CanBreed(){return !boss&&!worldBoss&&!secretBoss&&!dying&&breedingCooldown<=0f&&breedingTimer<=0f;}
+  bool CanBreed(){return !boss&&!worldBoss&&!secretBoss&&!isJuvenile&&!dying&&breedingCooldown<=0f&&breedingTimer<=0f;}
+  public void SetParents(ShadowLordMonster first,ShadowLordMonster second){isJuvenile=true;juvenileAge=120f;parentA=first;parentB=second;breedingTimer=999999f;homePosition=transform.position;}
+  void UpdateJuvenile(){
+   juvenileAge-=Time.deltaTime;
+   if(juvenileAge<=0f||(parentA==null&&parentB==null)){isJuvenile=false;parentA=null;parentB=null;breedingTimer=Random.Range(45f,90f);Debug.Log(displayName+" has matured and can join the habitat.");return;}
+   ShadowLordMonster guardian=parentA!=null&&!parentA.dying?parentA:parentB!=null&&!parentB.dying?parentB:null;
+   ShadowLordMonster threat=null;float threatDistance=6.5f;
+   foreach(var other in activeMonsters){if(other==null||other==this||other.dying||other.isJuvenile||!IsHostileTo(other))continue;float d=Vector3.Distance(transform.position,other.transform.position);if(d<threatDistance){threatDistance=d;threat=other;}}
+   if(threat!=null){Vector3 away=transform.position-threat.transform.position;away.y=0;FaceDirection(away);transform.position=Vector3.MoveTowards(transform.position,transform.position+away.normalized*7f,GetMoveSpeed()*1.15f*Time.deltaTime);return;}
+   if(guardian!=null){float d=Vector3.Distance(transform.position,guardian.transform.position);if(d>2.2f){Vector3 follow=guardian.transform.position-transform.position;follow.y=0;FaceDirection(follow);transform.position=Vector3.MoveTowards(transform.position,guardian.transform.position,GetMoveSpeed()*.8f*Time.deltaTime);}return;}
+   if(Vector3.Distance(transform.position,homePosition)>5f)transform.position=Vector3.MoveTowards(transform.position,homePosition,GetMoveSpeed()*.5f*Time.deltaTime);
+  }
+  ShadowLordMonster FindThreatNearYoung(){
+   if(isJuvenile)return null;ShadowLordMonster best=null;float bestDistance=9f;
+   foreach(var young in activeMonsters){if(young==null||!young.isJuvenile||young.dying||(young.parentA!=this&&young.parentB!=this))continue;
+    foreach(var other in activeMonsters){if(other==null||other==this||other==young||other.dying||!IsHostileTo(other))continue;float d=Vector3.Distance(young.transform.position,other.transform.position);if(d<bestDistance){bestDistance=d;best=other;}}
+   }
+   return best;
+  }
   void UpdateBreeding(){
    if(boss||worldBoss||secretBoss||dying)return;
    if(breedingCooldown>0f)breedingCooldown-=Time.deltaTime;
