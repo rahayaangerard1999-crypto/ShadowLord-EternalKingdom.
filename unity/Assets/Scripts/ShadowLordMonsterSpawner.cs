@@ -36,7 +36,7 @@ namespace ShadowLord {
    Part(root,PrimitiveType.Capsule,"Spine",new Vector3(0,1.05f*k,-.08f),new Vector3(.16f,.95f,.16f)*k,bone);
    Part(root,PrimitiveType.Cube,"Rusty Chest Armor",new Vector3(0,1.15f*k,.12f),new Vector3(.55f,.32f,.16f)*k,Make(new Color(.24f,.22f,.25f)));
   }
-  public void Spawn(string id){
+  public ShadowLordMonster Spawn(string id){
    Vector2 r=Random.insideUnitCircle*22f;Vector3 pos=transform.position+new Vector3(r.x,0,r.y);
    bool boss=id.Contains("boss")||id.Contains("guardian")||id=="abyss_demon"||id=="demon_king";
    bool wolf=id=="wolf"||id=="wolf_boss";bool skeleton=id=="skeleton"||id.Contains("guardian");
@@ -49,6 +49,7 @@ namespace ShadowLord {
    int hp=id=="slime"?50:lv*(boss?300:90);
    m.Configure(id,id.Replace("_"," "),lv,hp,id=="slime"?25:lv*(boss?100:40),lv*8,id=="slime"?"slime_gel":wolf?"wolf_fang":"iron_ore",boss);
    var animator=g.AddComponent<ShadowLordMonsterAnimator>();animator.Configure(id,boss);
+   return m;
   }
 }
 }
