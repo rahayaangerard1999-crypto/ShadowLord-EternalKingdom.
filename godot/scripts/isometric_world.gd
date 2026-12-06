@@ -1299,6 +1299,34 @@ func _resolve_enemy_siege() -> void:
     var attacker_text := "Komandan %d | Pemanah %d | Penjaga %d | Penyerbu %d" % [commander_count, archer_count, guard_count, raider_count]
     enemy_kingdom_siege.clear()
     enemy_kingdom_troops.clear()
+    if str(enemy_kingdom_siege.get("type", "")) == "counterattack":
+        var assault_power := 0
+        var assault_count := 0
+        for shadow in shadows:
+            assault_count += 1
+            assault_power += maxi(1, int(shadow.get("attack", 5)) + int(shadow.get("level", 1)) / 5 + PlayerProgression.shadow_attack_bonus)
+        var difficulty := 24 + (1 if region_name == "Lembah Orc" else 0)
+        if assault_count > 0 and assault_power >= difficulty:
+            kingdom_claims[region_name] = true
+            enemy_controlled_regions[region_name] = false
+            kingdom_region_integrity[region_name] = 3
+            var recapture_reward := 25
+            PlayerProgression.add_gold(recapture_reward)
+            var recapture_item := "orc_fang" if region_name == "Lembah Orc" else "wolf_pelt" if region_name == "Hutan Barat" else "bone_shard" if region_name == "Reruntuhan Utara" else "raider_token"
+            PlayerProgression.add_item(recapture_item, 2)
+            last_siege_report = "SERANGAN BALIK BERHASIL — %s direbut kembali! Kekuatan %d vs pertahanan musuh %d. %d Shadow dikerahkan. Hadiah +%d Gold dan 2 material." % [region_name, assault_power, difficulty, assault_count, recapture_reward]
+            _set_status("%s berhasil direbut kembali! +25 Gold dan 2 material." % region_name)
+        else:
+            last_siege_report = "SERANGAN BALIK GAGAL — %s masih dikuasai musuh. Kekuatan %d vs pertahanan %d. Tambah level atau jumlah Shadow, lalu coba lagi." % [region_name, assault_power, difficulty]
+            _set_status("Serangan balik %s gagal. Pasukan selamat; perkuat Shadow lalu coba lagi." % region_name)
+        _save_kingdom()
+        PlayerProgression.save_data()
+        if kingdom_panel and kingdom_panel.visible:
+            _refresh_kingdom_panel()
+        if territory_panel and territory_panel.visible:
+            _refresh_territory_panel()
+        queue_redraw()
+        return
     if defense >= threat:
         enemy_kingdom_raids_repulsed += 1
         var reward := randi_range(12, 20)
