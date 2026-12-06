@@ -414,3 +414,8 @@ func _load_progress() -> void:
 
 func _exit_tree() -> void:
     _save_progress()
+
+func draw_ellipse(center: Vector2, radius: Vector2, tint: Color) -> void:
+    draw_set_transform(center,0.0,radius)
+    draw_circle(Vector2.ZERO,1.0,tint)
+    draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
