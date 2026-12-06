@@ -12,7 +12,7 @@ Primary engine: Unity 6 (6000.0.32f1), Android landscape target. This folder is 
 - Monster chase/attack/health/reward loop, regional spawns, and boss prototypes. Slimes now pulse and bob, wolves animate their legs/tails, skeletons sway their arms, and bosses hover subtly; these are lightweight procedural idle motions on placeholder meshes, not final rigged animations.
 - EXP, level progression, HP/MP, coins, material inventory, death penalty and town respawn.
 - Local quest chain, quest progress and map unlock requirements.
-- Shadow extraction that clones the defeated monster's visible form, purple tint, bounded auto-hunting, and permanent removal when killed.
+- Shadow extraction that clones the defeated monster's visible form, purple tint, bounded auto-hunting with a home-territory leash, configurable patrol radius (8–40m), recall-all command, and permanent removal when killed.
 - Local save data through PlayerPrefs.
 - Generated ambient placeholder audio.
 
