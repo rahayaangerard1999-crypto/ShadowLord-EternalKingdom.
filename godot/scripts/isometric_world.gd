@@ -819,7 +819,7 @@ func _process_shadow_squad(delta: float) -> void:
         elif shadow_formation == "hunt":
             var prey_index := _nearest_slime_index(shadow["position"])
             var wild_index := _nearest_wild_monster_index(shadow["position"])
-            var hunt_wild := wild_index >= 0 and (prey_index < 0 or shadow["position"].distance_to(wild_monsters[wild_index]["position"]) < shadow["position"].distance_to(slimes[prey_index]))
+            var hunt_wild: bool = wild_index >= 0 and (prey_index < 0 or shadow["position"].distance_to(wild_monsters[wild_index]["position"]) < shadow["position"].distance_to(slimes[prey_index]))
             if hunt_wild:
                 var wild: Dictionary = wild_monsters[wild_index]
                 destination = wild["position"]
