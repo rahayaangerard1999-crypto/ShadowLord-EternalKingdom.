@@ -836,7 +836,6 @@ func _process_shadow_squad(delta: float) -> void:
                     wild["hp"] = maxi(0, int(wild["hp"]) - wild_strike_damage)
                     if int(wild["hp"]) <= 0:
                         var defeated_species := str(wild["species"])
-                        var defeated_species := str(wild["species"])
                         wild_monsters.remove_at(wild_index)
                         _queue_wild_respawn(defeated_species)
                         shadow["xp"] = int(shadow.get("xp", 0)) + 16
