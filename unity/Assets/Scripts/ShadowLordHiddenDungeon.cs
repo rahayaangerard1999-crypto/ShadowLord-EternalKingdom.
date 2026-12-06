@@ -11,11 +11,11 @@ namespace ShadowLord {
   static ShadowLordMonsterSpawner dungeonSpawner;
   static int activeWave;
   static float nextWaveTime;
-  static bool runActive;
+  static bool runActive;\n  static bool insideDungeon;
   const string CooldownKey="shadowlord_hidden_dungeon_next_utc";
   void OnTriggerEnter(Collider other){
    if(!other.CompareTag("Player"))return;
-   if(isExit){if(runActive){other.transform.position=returnPoint+Vector3.up;runActive=false;activeWave=0;}return;}
+   if(isExit){if(insideDungeon){other.transform.position=returnPoint+Vector3.up;runActive=false;insideDungeon=false;activeWave=0;}return;}
    var gm=ShadowLordGameManager.Instance;if(gm==null)return;
    if(gm.data.level<requiredLevel||!gm.data.completedQuests.Contains(requiredQuest)){Debug.Log("Hidden Dungeon sealed: level or quest requirement not met.");return;}
    long next=0;long.TryParse(PlayerPrefs.GetString(CooldownKey,"0"),out next);
@@ -26,17 +26,17 @@ namespace ShadowLord {
    BeginRun();
   }
   void BeginRun(){
-   runActive=true;activeWave=1;nextWaveTime=Time.time+1.5f;
+   runActive=true;insideDungeon=true;activeWave=1;nextWaveTime=Time.time+1.5f;
    if(dungeonSpawner==null){var go=new GameObject("Hidden Dungeon Wave Controller");go.transform.position=roomPoint;dungeonSpawner=go.AddComponent<ShadowLordMonsterSpawner>();dungeonSpawner.zoneLevel=35;dungeonSpawner.maxMonsters=0;dungeonSpawner.manualWaves=true;}
    SpawnWave(activeWave);
   }
   void Update(){
    if(!runActive||dungeonSpawner==null||Time.time<nextWaveTime)return;
-   if(FindObjectsOfType<ShadowLordMonster>().Length>0)return;
+   if(CountDungeonMonsters()>0)return;
    if(activeWave>=3){runActive=false;activeWave=0;Debug.Log("Hidden Dungeon cleared! Return through the exit portal.");return;}
    activeWave++;nextWaveTime=Time.time+4f;SpawnWave(activeWave);
   }
-  void SpawnWave(int wave){
+  int CountDungeonMonsters(){int count=0;foreach(var monster in FindObjectsOfType<ShadowLordMonster>())if(Vector3.Distance(monster.transform.position,roomPoint)<65f)count++;return count;}\n  void SpawnWave(int wave){
    if(dungeonSpawner==null)return;
    if(wave==1){for(int i=0;i<4;i++)dungeonSpawner.Spawn(i%2==0?"skeleton":"abyss_demon");}
    else if(wave==2){for(int i=0;i<5;i++)dungeonSpawner.Spawn(i%2==0?"abyss_demon":"skeleton_guardian");}
