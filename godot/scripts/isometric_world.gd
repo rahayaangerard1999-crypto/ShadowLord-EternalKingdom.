@@ -303,7 +303,7 @@ func _draw_slime(p: Vector2, growth: float = 1.0) -> void:
 
 func _process_slime_reproduction(delta: float) -> void:
     slime_reproduction_timer = maxf(0.0, slime_reproduction_timer - delta)
-    if slime_reproduction_timer > 0.0 or slimes.size() >= 8:
+    if slime_reproduction_timer > 0.0:
         return
     for i in range(slimes.size()):
         if slime_growth[i] < 1.2 or slime_hunger[i] >= 30.0:
@@ -321,7 +321,7 @@ func _process_slime_reproduction(delta: float) -> void:
                 slime_growth.append(0.65)
                 slime_attack_timer.append(0.0)
                 slime_reproduction_timer = 45.0
-                _set_status("Dua Forest Slime berkembang biak. Populasi: %d/8" % slimes.size())
+                _set_status("Dua Forest Slime berkembang biak. Populasi: %d" % slimes.size())
                 return
 
 func _nearest_food_patch(from: Vector2) -> Vector2:
