@@ -11,6 +11,7 @@ signal state_changed(position_3d: Vector3, yaw: float)
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var _sync_timer: float = 0.0
+var _attack_time: float = 0.0
 
 @onready var camera_pivot: Node3D = $CameraPivot
 @onready var player_camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
@@ -19,11 +20,23 @@ func _ready() -> void:
     player_camera.current = is_local
     CharacterVisual.build(self, "Warrior", 1.0, not is_local)
 
+func _process(delta: float) -> void:
+	_attack_time = maxf(0.0, _attack_time - delta)
+	var is_moving := Vector2(velocity.x, velocity.z).length() > 0.15
+	CharacterVisual.animate(self, delta, is_moving, _attack_time > 0.0)
+
+func trigger_attack() -> void:
+	_attack_time = 0.42
+
 func _unhandled_input(event: InputEvent) -> void:
     if not is_local:
         return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+        trigger_attack()
+    elif event is InputEventScreenTouch and event.pressed:
+        trigger_attack()
     elif event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     elif event is InputEventScreenDrag:
