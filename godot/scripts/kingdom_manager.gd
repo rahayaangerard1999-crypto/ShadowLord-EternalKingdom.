@@ -46,6 +46,10 @@ var current_monster_name := ""
 var current_monster_hp := 0
 var current_monster_max_hp := 0
 var current_monster_attack := 0
+var battle_visual: Node3D
+var battle_visual_body: MeshInstance3D
+var battle_visual_hp_fill: MeshInstance3D
+var battle_visual_hp_label: Label3D
 
 func _ready() -> void:
 	randomize()
@@ -55,6 +59,7 @@ func _ready() -> void:
 		_add_hunter("Arden", "Warrior", "F")
 		_add_hunter("Lyra", "Archer", "E")
 	_build_hud()
+	_ensure_battle_visual()
 	timer = Timer.new()
 	timer.wait_time = HUNT_INTERVAL
 	timer.timeout.connect(_on_hunt_tick)
@@ -62,6 +67,128 @@ func _ready() -> void:
 	timer.start()
 	_refresh()
 	_log("The kingdom awakens. Your Hunters begin their first patrol.")
+
+func _ensure_battle_visual() -> void:
+	var world := get_tree().current_scene
+	if world == null:
+		return
+	battle_visual = Node3D.new()
+	battle_visual.name = "BattleMonsterVisual"
+	battle_visual.position = Vector3(0, 0, -4.5)
+	world.add_child(battle_visual)
+
+func _spawn_battle_visual(monster_name: String) -> void:
+	if not is_instance_valid(battle_visual):
+		_ensure_battle_visual()
+	if not is_instance_valid(battle_visual):
+		return
+	for child in battle_visual.get_children():
+		child.queue_free()
+	battle_visual_body = MeshInstance3D.new()
+	var body_material := StandardMaterial3D.new()
+	var body_mesh: Mesh
+	match monster_name:
+		"Forest Wolf":
+			var wolf_mesh := CapsuleMesh.new()
+			wolf_mesh.radius = 0.55
+			wolf_mesh.height = 1.8
+			body_mesh = wolf_mesh
+			body_material.albedo_color = Color(0.30, 0.36, 0.43)
+		"Ash Goblin":
+			var goblin_mesh := BoxMesh.new()
+			goblin_mesh.size = Vector3(1.15, 1.45, 0.85)
+			body_mesh = goblin_mesh
+			body_material.albedo_color = Color(0.35, 0.48, 0.22)
+		"Crypt Bat":
+			var bat_mesh := SphereMesh.new()
+			bat_mesh.radius = 0.8
+			bat_mesh.height = 1.0
+			body_mesh = bat_mesh
+			body_material.albedo_color = Color(0.26, 0.18, 0.36)
+		"Ironfang Boar":
+			var boar_mesh := SphereMesh.new()
+			boar_mesh.radius = 0.85
+			boar_mesh.height = 1.4
+			body_mesh = boar_mesh
+			body_material.albedo_color = Color(0.42, 0.27, 0.20)
+		_:
+			var slime_mesh := SphereMesh.new()
+			slime_mesh.radius = 0.9
+			slime_mesh.height = 1.5
+			body_mesh = slime_mesh
+			body_material.albedo_color = Color(0.12, 0.72, 0.50)
+	body_material.roughness = 0.42
+	body_material.metallic = 0.12
+	body_material.emission_enabled = true
+	body_material.emission = body_material.albedo_color * 0.16
+	battle_visual_body.mesh = body_mesh
+	battle_visual_body.material_override = body_material
+	battle_visual_body.position.y = 0.95
+	battle_visual.add_child(battle_visual_body)
+
+	var eye_material := StandardMaterial3D.new()
+	eye_material.albedo_color = Color(1.0, 0.78, 0.28)
+	eye_material.emission_enabled = true
+	eye_material.emission = Color(1.0, 0.28, 0.05)
+	for side in [-1.0, 1.0]:
+		var eye := MeshInstance3D.new()
+		var eye_mesh := SphereMesh.new()
+		eye_mesh.radius = 0.10
+		eye_mesh.height = 0.18
+		eye.mesh = eye_mesh
+		eye.material_override = eye_material
+		eye.position = Vector3(side * 0.28, 1.12, -0.68)
+		battle_visual.add_child(eye)
+
+	battle_visual_hp_label = Label3D.new()
+	battle_visual_hp_label.text = monster_name
+	battle_visual_hp_label.position = Vector3(0, 2.25, 0)
+	battle_visual_hp_label.font_size = 42
+	battle_visual_hp_label.outline_size = 8
+	battle_visual_hp_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	battle_visual.add_child(battle_visual_hp_label)
+
+	var hp_back := MeshInstance3D.new()
+	var hp_back_mesh := BoxMesh.new()
+	hp_back_mesh.size = Vector3(1.8, 0.13, 0.06)
+	hp_back.mesh = hp_back_mesh
+	var hp_back_material := StandardMaterial3D.new()
+	hp_back_material.albedo_color = Color(0.10, 0.035, 0.045)
+	hp_back.material_override = hp_back_material
+	hp_back.position = Vector3(0, 2.02, 0)
+	battle_visual.add_child(hp_back)
+
+	battle_visual_hp_fill = MeshInstance3D.new()
+	var hp_fill_mesh := BoxMesh.new()
+	hp_fill_mesh.size = Vector3(1.8, 0.13, 0.07)
+	battle_visual_hp_fill.mesh = hp_fill_mesh
+	var hp_fill_material := StandardMaterial3D.new()
+	hp_fill_material.albedo_color = Color(0.82, 0.12, 0.12)
+	hp_fill_material.emission_enabled = true
+	hp_fill_material.emission = Color(0.38, 0.025, 0.015)
+	battle_visual_hp_fill.material_override = hp_fill_material
+	battle_visual_hp_fill.position = Vector3(0, 2.02, 0.04)
+	battle_visual.add_child(battle_visual_hp_fill)
+	_update_battle_visual()
+	var hover := create_tween().set_loops()
+	hover.tween_property(battle_visual_body, "position:y", 1.12, 0.65).set_trans(Tween.TRANS_SINE)
+	hover.tween_property(battle_visual_body, "position:y", 0.95, 0.65).set_trans(Tween.TRANS_SINE)
+
+func _update_battle_visual() -> void:
+	if not is_instance_valid(battle_visual_hp_fill):
+		return
+	var ratio := clampf(float(current_monster_hp) / maxf(1.0, float(current_monster_max_hp)), 0.0, 1.0)
+	battle_visual_hp_fill.scale.x = maxf(0.001, ratio)
+	battle_visual_hp_fill.position.x = -0.9 + 0.9 * ratio
+	if is_instance_valid(battle_visual_hp_label):
+		battle_visual_hp_label.text = "%s  %d / %d" % [current_monster_name, current_monster_hp, current_monster_max_hp]
+
+func _remove_battle_visual() -> void:
+	if is_instance_valid(battle_visual):
+		battle_visual.queue_free()
+	battle_visual_body = null
+	battle_visual_hp_fill = null
+	battle_visual_hp_label = null
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
@@ -284,6 +411,7 @@ func _on_hunt_tick() -> void:
 		current_monster_max_hp = maxi(22, 20 + dungeon_floor * 5 + lord_level * 3 + int(defeats / 8))
 		current_monster_hp = current_monster_max_hp
 		current_monster_attack = 2 + int(dungeon_floor / 2) + int(lord_level / 10)
+		_spawn_battle_visual(current_monster_name)
 	var monster_name := current_monster_name
 	var monster_attack := current_monster_attack
 	var squad_damage := 0
@@ -335,6 +463,12 @@ func _on_hunt_tick() -> void:
 	var damage_taken := maxi(0, monster_attack * hunters.size() - squad_guard)
 	var remaining_hp := maxi(0, current_monster_hp - squad_damage)
 	current_monster_hp = remaining_hp
+	_update_battle_visual()
+	if is_instance_valid(battle_visual_body):
+		var hit_tween := create_tween()
+		hit_tween.tween_property(battle_visual_body, "rotation:y", battle_visual_body.rotation.y + 0.22, 0.08)
+		hit_tween.tween_property(battle_visual_body, "rotation:y", 0.0, 0.10)
+	AudioManager.play_combat()
 	battle_status.text = "%s  •  HP %d/%d  •  DMG %d  •  Incoming %d" % [monster_name, remaining_hp, monster_hp, squad_damage, damage_taken]
 	skill_status.text = "SKILLS: %s" % ("  |  ".join(skill_messages) if not skill_messages.is_empty() else "All class skills recharging")
 
@@ -347,6 +481,7 @@ func _on_hunt_tick() -> void:
 	current_monster_hp = 0
 	current_monster_max_hp = 0
 	current_monster_attack = 0
+	_remove_battle_visual()
 	defeats += 1
 	event_kills += 1
 	quest_progress = mini(25, quest_progress + 1)
