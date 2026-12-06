@@ -901,9 +901,10 @@ func _process_wild_monsters(delta: float) -> void:
         elif migration_active:
             # Ecology already moves the monster toward its destination.
             pass
-        elif str(monster["species"]) == "Dread Wolf":
+        elif str(monster["species"]) == "Goblin Raider":
+            # Goblin raiders also hunt small slimes when prey is nearby.
             var prey_index := -1
-            var prey_distance := 3.8
+            var prey_distance := 2.8
             for slime_index in range(slimes.size()):
                 var prey_range: float = position.distance_to(slimes[slime_index])
                 if prey_range < prey_distance:
@@ -912,15 +913,23 @@ func _process_wild_monsters(delta: float) -> void:
             if prey_index >= 0:
                 var prey_position: Vector2 = slimes[prey_index]
                 if prey_distance > 0.75:
-                    position += (prey_position - position).normalized() * float(monster["speed"]) * 1.15 * delta
+                    position += (prey_position - position).normalized() * float(monster["speed"]) * delta
                 elif float(monster["cooldown"]) <= 0.0:
-                    monster["cooldown"] = 2.1
-                    slime_hp[prey_index] = maxi(0, int(slime_hp[prey_index]) - 6)
+                    monster["cooldown"] = 2.4
+                    slime_hp[prey_index] = maxi(0, int(slime_hp[prey_index]) - 3)
                     if slime_hp[prey_index] <= 0:
                         _remove_slime(prey_index)
-                        monster["hp"] = mini(int(monster["max_hp"]), int(monster["hp"]) + 8)
-                        _set_status("Dread Wolf memangsa Forest Slime di Hutan Barat.")
+                        monster["hp"] = mini(int(monster["max_hp"]), int(monster["hp"]) + 4)
+                        _set_status("Goblin Raider memangsa Forest Slime untuk bertahan hidup.")
             else:
+                monster["wander"] = float(monster.get("wander", 0.0)) + delta
+                if float(monster["wander"]) >= 3.2:
+                    monster["wander"] = 0.0
+                    var drift := Vector2(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
+                    var candidate := position + drift
+                    if candidate.distance_to(home) <= 3.2:
+                        position = candidate
+        elif str(monster["species"]) == "Dread Wolf":
                 monster["wander"] = float(monster.get("wander", 0.0)) + delta
                 if float(monster["wander"]) >= 3.2:
                     monster["wander"] = 0.0
@@ -954,6 +963,54 @@ func _process_wild_monsters(delta: float) -> void:
         position.y = clampf(position.y, 0.7, MAP_SIZE - 0.7)
         monster["position"] = position
         wild_monsters[i] = monster
+    _process_wild_territory_conflicts(delta)
+
+func _process_wild_territory_conflicts(delta: float) -> void:
+    # Different species contest nearby hunting grounds; migrating monsters avoid starting fights.
+    var defeated: Array[int] = []
+    for i in range(wild_monsters.size()):
+        if defeated.has(i):
+            continue
+        var attacker: Dictionary = wild_monsters[i]
+        if float(attacker.get("hunger", 0.0)) >= 65.0:
+            continue
+        var attacker_position: Vector2 = attacker["position"]
+        var rival_index := -1
+        var rival_distance := 2.6
+        for j in range(wild_monsters.size()):
+            if i == j or defeated.has(j):
+                continue
+            var rival: Dictionary = wild_monsters[j]
+            if str(rival.get("species", "")) == str(attacker.get("species", "")):
+                continue
+            var distance: float = attacker_position.distance_to(rival["position"])
+            if distance < rival_distance:
+                rival_distance = distance
+                rival_index = j
+        if rival_index < 0:
+            continue
+        var rival: Dictionary = wild_monsters[rival_index]
+        var cooldown := maxf(0.0, float(attacker.get("territory_cooldown", 0.0)) - delta)
+        if rival_distance > 0.9:
+            attacker_position = attacker_position.move_toward(rival["position"], float(attacker["speed"]) * delta * 0.55)
+            attacker["position"] = attacker_position
+        elif cooldown <= 0.0:
+            attacker["territory_cooldown"] = 2.5
+            var damage := maxi(2, int(float(attacker["attack"]) * 0.45))
+            rival["hp"] = maxi(0, int(rival["hp"]) - damage)
+            if int(rival["hp"]) <= 0:
+                defeated.append(rival_index)
+                _set_status("%s mengusir %s dari wilayah perburuan." % [str(attacker["species"]), str(rival["species"])])
+            wild_monsters[rival_index] = rival
+        attacker["territory_cooldown"] = cooldown if cooldown > 0.0 else float(attacker.get("territory_cooldown", 0.0))
+        wild_monsters[i] = attacker
+    defeated.sort()
+    for k in range(defeated.size() - 1, -1, -1):
+        var index: int = defeated[k]
+        if index >= 0 and index < wild_monsters.size():
+            var defeated_species := str(wild_monsters[index]["species"])
+            wild_monsters.remove_at(index)
+            _queue_wild_respawn(defeated_species)
 
 func _process_wild_ecology(delta: float) -> void:
     # Growth, hunger and lifespan regulate population naturally; there is no artificial population cap.
