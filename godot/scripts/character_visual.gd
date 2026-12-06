@@ -25,6 +25,10 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 	var armor_color := Color(0.48, 0.53, 0.62, 1.0)
 	var accent_color := Color(0.88, 0.66, 0.22)
 	match role:
+		"Necromancer":
+			cloth_color = Color(0.075, 0.055, 0.13)
+			armor_color = Color(0.22, 0.19, 0.32)
+			accent_color = Color(0.52, 0.28, 0.88)
 		"Mage":
 			cloth_color = Color(0.20, 0.16, 0.48)
 			armor_color = Color(0.38, 0.34, 0.72)
@@ -111,6 +115,20 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 	var mantle := BoxMesh.new()
 	mantle.size = Vector3(0.52, 0.72, 0.12)
 	match role:
+		"Necromancer":
+			_part(root, mantle, Vector3(0, 1.25, 0.20), dark, Vector3(1.22, 1.55, 0.92) * size)
+			var hood := SphereMesh.new()
+			hood.radius = 0.28
+			hood.height = 0.48
+			_part(root, hood, Vector3(0, 2.08, 0.075), cloth, Vector3(1.0, 1.0, 0.92) * size)
+			var hood_shadow := SphereMesh.new()
+			hood_shadow.radius = 0.19
+			hood_shadow.height = 0.29
+			_part(root, hood_shadow, Vector3(0, 2.00, -0.105), dark, Vector3(1.0, 0.9, 0.55) * size)
+			var pendant := TorusMesh.new()
+			pendant.inner_radius = 0.055
+			pendant.outer_radius = 0.085
+			_part(root, pendant, Vector3(0, 1.48, -0.285), accent, Vector3.ONE * size)
 		"Mage":
 			_part(root, mantle, Vector3(0, 1.28, 0.18), dark, Vector3(1.0, 1.25, 0.8) * size)
 			var hat := CylinderMesh.new()
@@ -135,6 +153,25 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 	CharacterDetails.build(root, role, size, skin, cloth, armor, accent, dark)
 	# Class-specific weapon silhouettes
 	match role:
+		"Necromancer":
+			var staff := CylinderMesh.new()
+			staff.top_radius = 0.035
+			staff.bottom_radius = 0.065
+			staff.height = 1.55
+			_part(root, staff, Vector3(0.64, 1.22, -0.02), dark, Vector3.ONE * size)
+			var orb := SphereMesh.new()
+			orb.radius = 0.16
+			orb.height = 0.32
+			var soul := _mat(Color(0.48, 0.20, 0.90), 0.25)
+			soul.emission_enabled = true
+			soul.emission = Color(0.34, 0.08, 0.95)
+			soul.emission_energy_multiplier = 1.8
+			_part(root, orb, Vector3(0.64, 2.02, -0.02), soul, Vector3.ONE * size)
+			var rune_ring := TorusMesh.new()
+			rune_ring.inner_radius = 0.18
+			rune_ring.outer_radius = 0.22
+			var ring_node := _part(root, rune_ring, Vector3(0.64, 2.02, -0.02), accent, Vector3.ONE * size)
+			ring_node.rotation.x = 0.7
 		"Mage":
 			var staff := CylinderMesh.new()
 			staff.top_radius = 0.035
