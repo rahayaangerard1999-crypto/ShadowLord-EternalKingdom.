@@ -32,6 +32,7 @@ static func apply_world(root: Node3D) -> void:
 		sun.shadow_enabled = true
 		sun.directional_shadow_max_distance = 65.0
 
+	_apply_ground_surface(root)
 	_add_distant_ridge(root)
 	_add_forest_depth(root)
 	_add_village_lights(root)
@@ -209,3 +210,41 @@ static func _add_village_lights(root: Node3D) -> void:
 		light.omni_range = 10.0
 		light.shadow_enabled = false
 		root.add_child(light)
+
+
+static func _apply_ground_surface(root: Node3D) -> void:
+	var ground := root.get_node_or_null("StarterVillage_Ground") as StaticBody3D
+	if ground == null:
+		return
+	var ground_mesh := ground.get_node_or_null("MeshInstance3D") as MeshInstance3D
+	if ground_mesh == null:
+		return
+	var material := ground_mesh.material_override as StandardMaterial3D
+	if material == null:
+		material = StandardMaterial3D.new()
+		ground_mesh.material_override = material
+	# Procedural terrain color breakup avoids the single flat-green ground plane.
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.035
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 4
+	noise.fractal_lacunarity = 2.1
+	noise.fractal_gain = 0.48
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.105, 0.135, 0.105))
+	ramp.add_point(0.28, Color(0.17, 0.205, 0.145))
+	ramp.add_point(0.56, Color(0.235, 0.245, 0.17))
+	ramp.add_point(0.78, Color(0.30, 0.275, 0.19))
+	ramp.set_color(1, Color(0.37, 0.33, 0.235))
+	var texture := NoiseTexture2D.new()
+	texture.width = 512
+	texture.height = 512
+	texture.seamless = true
+	texture.noise = noise
+	texture.color_ramp = ramp
+	material.albedo_texture = texture
+	material.albedo_color = Color.WHITE
+	material.roughness = 0.96
+	material.uv1_scale = Vector3(18.0, 18.0, 1.0)
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
