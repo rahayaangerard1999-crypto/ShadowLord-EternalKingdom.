@@ -7,18 +7,41 @@ namespace ShadowLord {
   void Start(){hp=maxHp;homePosition=transform.position;ChooseWanderTarget();var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
   void ChooseWanderTarget(){Vector2 offset=Random.insideUnitCircle*9f;wanderTarget=homePosition+new Vector3(offset.x,0,offset.y);wanderTimer=Random.Range(3f,6f);}
   void FaceDirection(Vector3 direction){direction.y=0;if(direction.sqrMagnitude>.01f)transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*5f);}
+  float GetAggroRange(){if(boss)return 16f;if(monsterId.Contains("wolf"))return 16f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 14f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 11f;return 8f;}
+  float GetAttackRange(){if(boss)return 3.2f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 5.5f;return 2.2f;}
+  float GetMoveSpeed(){if(boss)return .75f;if(monsterId.Contains("wolf"))return 2.0f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 1.15f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return .78f;return .62f;}
+  float GetAttackCooldown(){if(boss)return 2.5f;if(monsterId.Contains("wolf"))return 1.8f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 2.8f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 3.2f;return 3.6f;}
+  int GetAttackDamage(){if(boss)return 18;if(monsterId.Contains("wolf"))return 5;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 8;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 10;return 6;}
   void Update(){
    if(poisonTicks>0){poisonTimer+=Time.deltaTime;if(poisonTimer>=1f){poisonTimer=0;poisonTicks--;hp-=poisonDamage;if(hp<=0){lastShadowAttacker=poisonAttacker;Die();return;}}}
    if(target==null){var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
-   if(target!=null){float d=Vector3.Distance(transform.position,target.position);
-    if(d<2.2f){attackTimer+=Time.deltaTime;FaceDirection(target.position-transform.position);if(attackTimer>2.5f){attackTimer=0;var army=FindObjectOfType<ShadowArmyManager>();bool hitShadow=army&&army.DamageNearestShadow(transform.position,boss?30:12);if(!hitShadow){var gm=ShadowLordGameManager.Instance;if(gm!=null){gm.data.hp=Mathf.Max(0,gm.data.hp-Mathf.Max(1,(boss?18:5)-gm.ArmorReduction));gm.Save();}}}return;}
-    if(d<12f){attackTimer=0;Vector3 destination=target.position;destination.y=transform.position.y;FaceDirection(destination-transform.position);transform.position=Vector3.MoveTowards(transform.position,destination,1.1f*Time.deltaTime);return;}
+   if(target!=null){
+    float d=Vector3.Distance(transform.position,target.position);
+    if(d<GetAggroRange()){
+     float attackRange=GetAttackRange();
+     Vector3 direction=target.position-transform.position;direction.y=0;FaceDirection(direction);
+     if(d<=attackRange){
+      attackTimer+=Time.deltaTime;
+      if(attackTimer>=GetAttackCooldown()){
+       attackTimer=0f;var army=FindObjectOfType<ShadowArmyManager>();
+       bool hitShadow=army&&army.DamageNearestShadow(transform.position,boss?30:GetAttackDamage());
+       if(!hitShadow){var gm=ShadowLordGameManager.Instance;if(gm!=null){gm.data.hp=Mathf.Max(0,gm.data.hp-Mathf.Max(1,GetAttackDamage()-gm.ArmorReduction));gm.Save();}}
+      }
+     }else{
+      attackTimer=0f;float speed=GetMoveSpeed();
+      if(monsterId.Contains("wolf")&&d>5f)speed*=1.45f;
+      if(monsterId.Contains("demon")||monsterId.Contains("abyss")){if(d<4f)speed*=.35f;}
+      transform.position=Vector3.MoveTowards(transform.position,target.position,speed*Time.deltaTime);
+     }
+     return;
+    }
    }
-   attackTimer=0;
+   attackTimer=0f;
    if(wanderPause>0f){wanderPause-=Time.deltaTime;return;}
    wanderTimer-=Time.deltaTime;
    if(Vector3.Distance(transform.position,wanderTarget)<.8f||wanderTimer<=0f){wanderPause=Random.Range(.5f,1.8f);ChooseWanderTarget();return;}
-   Vector3 roam=wanderTarget-transform.position;roam.y=0;FaceDirection(roam);transform.position=Vector3.MoveTowards(transform.position,wanderTarget,(boss?0.75f:0.9f)*Time.deltaTime);
+   Vector3 roam=wanderTarget-transform.position;roam.y=0;FaceDirection(roam);
+   transform.position=Vector3.MoveTowards(transform.position,wanderTarget,Mathf.Min(.8f,GetMoveSpeed()*.55f)*Time.deltaTime);
   }
   public void ApplyRareVariant(string variant){if(string.IsNullOrEmpty(variant)||variantId==variant)return;variantId=variant;float hpScale=1.5f,rewardScale=1.5f,visualScale=1.12f;Color aura=new Color(.25f,.75f,1f);if(variant=="ancient"){hpScale=2.5f;rewardScale=2.2f;visualScale=1.28f;aura=new Color(1f,.48f,.08f);}else if(variant=="prismatic"){hpScale=4f;rewardScale=4f;visualScale=1.48f;aura=new Color(.95f,.25f,.85f);}else variant="elite";level+=variant=="elite"?3:variant=="ancient"?8:15;maxHp=Mathf.RoundToInt(maxHp*hpScale);hp=maxHp;xpReward=Mathf.RoundToInt(xpReward*rewardScale);coinReward=Mathf.RoundToInt(coinReward*rewardScale);transform.localScale*=visualScale;displayName=(variant=="elite"?"Elite ":variant=="ancient"?"Ancient ":"Prismatic ")+displayName;foreach(var renderer in GetComponentsInChildren<Renderer>()){var material=new Material(renderer.sharedMaterial);material.color=Color.Lerp(material.color,aura,.38f);if(material.HasProperty("_EmissionColor")){material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",aura*1.4f);}renderer.material=material;}Debug.Log("RARE MONSTER SPAWNED: "+displayName+" | Lv."+level);}
   public void SetWorldBoss(int tier){worldBoss=true;worldBossTier=Mathf.Clamp(tier,1,5);boss=true;int multiplier=2+worldBossTier;level+=worldBossTier*5;maxHp*=multiplier;xpReward*=multiplier;coinReward*=multiplier;transform.localScale*=1.25f+worldBossTier*.08f;displayName="World "+displayName;
