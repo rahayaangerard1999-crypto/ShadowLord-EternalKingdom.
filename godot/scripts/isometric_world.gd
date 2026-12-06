@@ -1140,6 +1140,7 @@ func _construct_kingdom_building(building_id: String) -> void:
     _refresh_inventory()
     queue_redraw()
     _set_status("Pembangunan %s berhasil! Level %d." % [building_id.capitalize(), levels + 1])
+    AudioManager.play_success()
 
 func _claim_kingdom_region(region_name: String) -> void:
     if not kingdom_claims.has(region_name):
@@ -1723,7 +1724,7 @@ func _archery() -> void:
         _set_status("Mana tidak cukup untuk Soul Bolt.")
         return
     archery_cooldown = 1.0
-    AudioManager.play_combat()
+    AudioManager.play_magic()
     var damage := 18 + PlayerProgression.weapon_damage_bonus
     if has_wild_target:
         var wild: Dictionary = wild_monsters[wild_target]
