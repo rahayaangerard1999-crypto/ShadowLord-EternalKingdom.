@@ -12,8 +12,9 @@ namespace ShadowLord {
     else if(i==4){Cube("Forgotten Kingdom Pillar",p+Vector3.up*3,new Vector3(2,6,2),stone);}
     else {var rock=GameObject.CreatePrimitive(PrimitiveType.Sphere);rock.name="Demon Realm Obsidian";rock.transform.position=p+Vector3.up*1.5f;rock.transform.localScale=new Vector3(3,3,3);rock.GetComponent<Renderer>().sharedMaterial=glow;}
    }
-   var portal=GameObject.CreatePrimitive(PrimitiveType.Cylinder);portal.name=wm.zones[i].name+" Gate";portal.transform.position=c+new Vector3(0,1, -42);portal.transform.localScale=new Vector3(5,.5f,5);portal.GetComponent<Renderer>().sharedMaterial=glow;
+   BuildGate(wm.zones[i].name+" Return Gate",c+new Vector3(0,1,-42),Mathf.Max(0,i-1));if(i<wm.zones.Length-1)BuildGate(wm.zones[i].name+" Advance Gate",c+new Vector3(0,1,42),i+1);
    var spawner=new GameObject(wm.zones[i].name+" Monster Spawner");spawner.transform.position=c;var spawn=spawner.AddComponent<ShadowLordMonsterSpawner>();spawn.maxMonsters=6;spawn.zoneLevel=wm.zones[i].monsterLevel;spawn.bossId=i==1?"wolf_boss":i==2?"skeleton_guardian":i==3?"abyss_demon":i==4?"kingdom_guardian":"demon_king";
   }
+  void BuildGate(string name,Vector3 position,int destination){var gate=GameObject.CreatePrimitive(PrimitiveType.Cylinder);gate.name=name;gate.transform.position=position;gate.transform.localScale=new Vector3(5,.5f,5);gate.GetComponent<Renderer>().sharedMaterial=glow;var collider=gate.GetComponent<Collider>();collider.isTrigger=true;var portal=gate.AddComponent<ShadowLordPortal>();portal.destinationIndex=destination;}
  }
 }
