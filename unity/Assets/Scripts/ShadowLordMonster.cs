@@ -5,7 +5,7 @@ namespace ShadowLord {
   static readonly List<ShadowLordMonster> activeMonsters=new List<ShadowLordMonster>();
   void OnEnable(){if(!activeMonsters.Contains(this))activeMonsters.Add(this);}
   void OnDisable(){activeMonsters.Remove(this);}
-  public string monsterId="slime"; public string displayName="Forest Slime"; public int level=1,maxHp=50,xpReward=25,coinReward=8; public string dropId="slime_gel"; public int dropAmount=1; public bool boss=false; public bool secretBoss=false; public bool worldBoss=false; public int worldBossTier=0; public string variantId=""; public string ecologyRole=""; public int CurrentHp=>hp; public bool CanBeExtracted=>!boss||hp<=Mathf.CeilToInt(maxHp*.25f);
+  public string monsterId="slime"; public string displayName="Forest Slime"; public int level=1,maxHp=50,xpReward=25,coinReward=8; public string dropId="slime_gel"; public int dropAmount=1; public bool boss=false; public bool secretBoss=false; public bool worldBoss=false; public int worldBossTier=0; public string variantId=""; public string ecologyRole=""; public int CurrentHp=>hp; public string EcologyRole=>ecologyRole; public bool CanBeExtracted=>!boss||hp<=Mathf.CeilToInt(maxHp*.25f);
   int hp; bool dying; bool monsterKill; bool playerContributed;bool environmentalDeath; float attackTimer; Transform target; ShadowLordMonster targetMonster; float monsterScanTimer; ShadowArmyManager.Shadow lastShadowAttacker; float poisonTimer; float habitatLeash=24f; int poisonTicks; int poisonDamage; ShadowArmyManager.Shadow poisonAttacker; int huntXp; int monsterKills; float hunger=100f;float hungerTick;float starvationTick;float breedingTimer; float breedingCooldown; bool isJuvenile; float juvenileAge; ShadowLordMonster parentA; ShadowLordMonster parentB; Vector3 homePosition; bool hasNest; float nestHealTimer; Vector3 wanderTarget; float wanderTimer; float wanderPause; ShadowLordMonsterSpawner ownerSpawner; Vector3 raidTargetPosition; bool isRaiding; bool raidReached; int raidKills; bool bossEnraged; bool bossSummoned; float bossSpecialTimer=8f; float bossWarningTimer; Vector3 bossWarningPosition; GameObject bossWarning; string bossAttackKind="slam"; float bossAttackRadius=5.5f; int bossAttackDamage=36;
   public void Configure(string id,string title,int lv,int health,int xp,int coins,string drop,bool isBoss=false){monsterId=id;displayName=title;level=lv;maxHp=health;hp=health;xpReward=xp;coinReward=coins;dropId=drop;boss=isBoss;}
   void Start(){hp=maxHp;breedingTimer=Random.Range(35f,75f);if(!hasNest)homePosition=transform.position;if(boss)habitatLeash=48f;ChooseWanderTarget();var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
@@ -35,7 +35,7 @@ void RegisterRaidKill(ShadowLordMonster victim){if(!isRaiding||victim==null||vic
    damage+=Mathf.Max(0,(level-1)/5);
 if(IsPackLeader())damage=Mathf.RoundToInt(damage*1.12f);
    if(ecologyRole=="alpha")damage=Mathf.RoundToInt(damage*1.25f);
-   if(ecologyRole=="territory_guardian")damage=Mathf.RoundToInt(damage*1.55f);if(ecologyRole=="boss_guard")damage=Mathf.RoundToInt(damage*1.2f);
+   if(ecologyRole=="territory_guardian")damage=Mathf.RoundToInt(damage*1.55f);if(ecologyRole=="king")damage=Mathf.RoundToInt(damage*1.8f);if(ownerSpawner!=null&&ownerSpawner.HasKingAura(this))damage=Mathf.RoundToInt(damage*1.15f);if(ecologyRole=="boss_guard")damage=Mathf.RoundToInt(damage*1.2f);
    return damage;
   }
   string GetFaction(){
@@ -222,26 +222,26 @@ if(IsPackLeader())damage=Mathf.RoundToInt(damage*1.12f);
    }
   }
   public void ApplyEcologyRole(string role){
-   if(string.IsNullOrEmpty(role)||ecologyRole==role||ecologyRole=="territory_guardian"||ecologyRole=="boss_guard"||(ecologyRole=="alpha"&&role!="territory_guardian"))return;
+   if(string.IsNullOrEmpty(role)||ecologyRole==role||ecologyRole=="king"||ecologyRole=="boss_guard"||(ecologyRole=="territory_guardian"&&role!="king")||(ecologyRole=="alpha"&&role!="territory_guardian"&&role!="king"))return;
    ecologyRole=role;
-   float hpScale=role=="territory_guardian"?2.4f:role=="boss_guard"?1.35f:1.65f;
+   float hpScale=role=="king"?3.8f:role=="territory_guardian"?2.4f:role=="boss_guard"?1.35f:1.65f;
    float damageScale=role=="territory_guardian"?1.55f:role=="boss_guard"?1.2f:1.25f;
    maxHp=Mathf.RoundToInt(maxHp*hpScale);hp=maxHp;
-   xpReward=Mathf.RoundToInt(xpReward*(role=="territory_guardian"?2.8f:role=="boss_guard"?1.25f:1.8f));
-   coinReward=Mathf.RoundToInt(coinReward*(role=="territory_guardian"?2.5f:role=="boss_guard"?1.2f:1.7f));
-   level+=role=="territory_guardian"?8:role=="boss_guard"?2:4;
-   displayName=(role=="territory_guardian"?"Territory Guardian ":role=="boss_guard"?"Boss Guard ":"Alpha ")+displayName;
-   transform.localScale*=role=="territory_guardian"?1.38f:role=="boss_guard"?1.12f:1.2f;
+   xpReward=Mathf.RoundToInt(xpReward*(role=="king"?4.5f:role=="territory_guardian"?2.8f:role=="boss_guard"?1.25f:1.8f));
+   coinReward=Mathf.RoundToInt(coinReward*(role=="king"?4f:role=="territory_guardian"?2.5f:role=="boss_guard"?1.2f:1.7f));
+   level+=role=="king"?15:role=="territory_guardian"?8:role=="boss_guard"?2:4;
+   displayName=(role=="king"?"Monster King ":role=="territory_guardian"?"Territory Guardian ":role=="boss_guard"?"Boss Guard ":"Alpha ")+displayName;
+   transform.localScale*=role=="king"?1.65f:role=="territory_guardian"?1.38f:role=="boss_guard"?1.12f:1.2f;
    foreach(var renderer in GetComponentsInChildren<Renderer>()){
     var material=new Material(renderer.sharedMaterial);
-    Color aura=role=="territory_guardian"?new Color(.72f,.12f,.9f):role=="boss_guard"?new Color(.8f,.12f,.18f):new Color(1f,.62f,.12f);
+    Color aura=role=="king"?new Color(.95f,.72f,.12f):role=="territory_guardian"?new Color(.72f,.12f,.9f):role=="boss_guard"?new Color(.8f,.12f,.18f):new Color(1f,.62f,.12f);
     material.color=Color.Lerp(material.color,aura,.32f);
     if(material.HasProperty("_EmissionColor")){material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",aura*1.8f);}
     renderer.material=material;
    }
-   var crown=GameObject.CreatePrimitive(PrimitiveType.Cylinder);crown.name="Ecology "+role+" Crown";crown.transform.SetParent(transform,false);crown.transform.localPosition=Vector3.up*(role=="territory_guardian"?2.3f:role=="boss_guard"?1.9f:1.8f);crown.transform.localScale=new Vector3(.75f,.12f,.75f);
-   var crownRenderer=crown.GetComponent<Renderer>();var crownMat=new Material(Shader.Find("Standard"));crownMat.color=role=="territory_guardian"?new Color(.62f,.08f,.9f):role=="boss_guard"?new Color(.8f,.08f,.12f):new Color(1f,.58f,.08f);crownMat.EnableKeyword("_EMISSION");crownMat.SetColor("_EmissionColor",crownMat.color*2f);crownRenderer.sharedMaterial=crownMat;Destroy(crown.GetComponent<Collider>());
-   Debug.Log("ECOLOGY ELITE: "+displayName+" | "+ecologyRole);
+   var crown=GameObject.CreatePrimitive(PrimitiveType.Cylinder);crown.name="Ecology "+role+" Crown";crown.transform.SetParent(transform,false);crown.transform.localPosition=Vector3.up*(role=="king"?3.05f:role=="territory_guardian"?2.3f:role=="boss_guard"?1.9f:1.8f);crown.transform.localScale=role=="king"?new Vector3(1.05f,.22f,1.05f):new Vector3(.75f,.12f,.75f);
+   var crownRenderer=crown.GetComponent<Renderer>();var crownMat=new Material(Shader.Find("Standard"));crownMat.color=role=="king"?new Color(1f,.72f,.08f):role=="territory_guardian"?new Color(.62f,.08f,.9f):role=="boss_guard"?new Color(.8f,.08f,.12f):new Color(1f,.58f,.08f);crownMat.EnableKeyword("_EMISSION");crownMat.SetColor("_EmissionColor",crownMat.color*2f);crownRenderer.sharedMaterial=crownMat;Destroy(crown.GetComponent<Collider>());
+   Debug.Log("ECOLOGY RANK EVOLVED: "+displayName+" | "+ecologyRole);
   }
   public void ApplyRareVariant(string variant){if(string.IsNullOrEmpty(variant)||variantId==variant)return;variantId=variant;float hpScale=1.5f,rewardScale=1.5f,visualScale=1.12f;Color aura=new Color(.25f,.75f,1f);if(variant=="ancient"){hpScale=2.5f;rewardScale=2.2f;visualScale=1.28f;aura=new Color(1f,.48f,.08f);}else if(variant=="prismatic"){hpScale=4f;rewardScale=4f;visualScale=1.48f;aura=new Color(.95f,.25f,.85f);}else variant="elite";level+=variant=="elite"?3:variant=="ancient"?8:15;maxHp=Mathf.RoundToInt(maxHp*hpScale);hp=maxHp;xpReward=Mathf.RoundToInt(xpReward*rewardScale);coinReward=Mathf.RoundToInt(coinReward*rewardScale);transform.localScale*=visualScale;displayName=(variant=="elite"?"Elite ":variant=="ancient"?"Ancient ":"Prismatic ")+displayName;foreach(var renderer in GetComponentsInChildren<Renderer>()){var material=new Material(renderer.sharedMaterial);material.color=Color.Lerp(material.color,aura,.38f);if(material.HasProperty("_EmissionColor")){material.EnableKeyword("_EMISSION");material.SetColor("_EmissionColor",aura*1.4f);}renderer.material=material;}Debug.Log("RARE MONSTER SPAWNED: "+displayName+" | Lv."+level);}
   public void SetWorldBoss(int tier){worldBoss=true;worldBossTier=Mathf.Clamp(tier,1,5);boss=true;int multiplier=2+worldBossTier;level+=worldBossTier*5;maxHp*=multiplier;xpReward*=multiplier;coinReward*=multiplier;transform.localScale*=1.25f+worldBossTier*.08f;displayName="World "+displayName;
