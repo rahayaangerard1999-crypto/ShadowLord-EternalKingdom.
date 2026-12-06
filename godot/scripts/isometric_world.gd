@@ -21,6 +21,12 @@ var slime_hunger := [18.0, 42.0, 58.0]
 var slime_growth := [1.0, 1.0, 1.0]
 var slime_attack_timer := [0.0, 0.0, 0.0]
 var slime_reproduction_timer := 0.0
+var wild_monsters: Array[Dictionary] = [
+    {"species": "Dread Wolf", "position": Vector2(2.0, 13.0), "hp": 34, "max_hp": 34, "attack": 7, "speed": 0.78, "cooldown": 0.0, "wander": 0.0},
+    {"species": "Skeleton", "position": Vector2(17.0, 5.0), "hp": 42, "max_hp": 42, "attack": 6, "speed": 0.48, "cooldown": 0.0, "wander": 1.0},
+    {"species": "Goblin Raider", "position": Vector2(17.0, 16.0), "hp": 30, "max_hp": 30, "attack": 8, "speed": 0.62, "cooldown": 0.0, "wander": 2.0},
+    {"species": "Orc Brute", "position": Vector2(2.0, 17.0), "hp": 68, "max_hp": 68, "attack": 11, "speed": 0.38, "cooldown": 0.0, "wander": 3.0}
+]
 var player_hp := 100
 var player_max_hp := 100
 var player_attack_cooldown := 0.0
@@ -123,6 +129,7 @@ func _process(delta: float) -> void:
                     slimes[i] += drift
                     slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
                     slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
+    _process_wild_monsters(delta)
     _process_slime_reproduction(delta)
     if xp_label:
         xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Core %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, int(PlayerProgression.inventory.get("slime_core", 0)), shadows.size()]
@@ -176,6 +183,8 @@ func _draw() -> void:
     # Simple roaming monsters are deliberately separate from the training props.
     for i in range(slimes.size()):
         _draw_slime(_iso(slimes[i]), float(slime_growth[i]))
+    for monster in wild_monsters:
+        _draw_wild_monster(_iso(monster["position"]), str(monster["species"]))
     for shadow in shadows:
         _draw_shadow(_iso(shadow["position"]))
     _draw_player(_iso(player_cell))
