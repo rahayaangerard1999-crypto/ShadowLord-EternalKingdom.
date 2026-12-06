@@ -50,6 +50,9 @@ var army_button: Button
 var army_panel: PanelContainer
 var army_label: Label
 var craft_button: Button
+var territory_button: Button
+var territory_panel: PanelContainer
+var territory_label: Label
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -140,6 +143,8 @@ func _process(delta: float) -> void:
     _process_slime_reproduction(delta)
     if xp_label:
         xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Core %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, int(PlayerProgression.inventory.get("slime_core", 0)), shadows.size()]
+    if territory_panel and territory_panel.visible:
+        _refresh_territory_panel()
     queue_redraw()
 
 func _iso(cell: Vector2) -> Vector2:
@@ -504,6 +509,24 @@ func _build_mobile_ui() -> void:
     army_button.size = Vector2(82, 36)
     ui_layer.add_child(army_button)
     army_button.pressed.connect(_toggle_army_panel)
+    territory_button = Button.new()
+    territory_button.text = "WILAYAH"
+    territory_button.position = Vector2(view.x - 286, 12)
+    territory_button.size = Vector2(88, 36)
+    ui_layer.add_child(territory_button)
+    territory_button.pressed.connect(_toggle_territory_panel)
+    territory_panel = PanelContainer.new()
+    territory_panel.position = Vector2(view.x - 300, 56)
+    territory_panel.custom_minimum_size = Vector2(286, 224)
+    territory_panel.size = Vector2(286, 224)
+    territory_panel.visible = false
+    ui_layer.add_child(territory_panel)
+    var territory_scroll := ScrollContainer.new()
+    territory_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    territory_panel.add_child(territory_scroll)
+    territory_label = Label.new()
+    territory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    territory_scroll.add_child(territory_label)
     army_panel = PanelContainer.new()
     army_panel.position = Vector2(view.x - 238, 56)
     army_panel.custom_minimum_size = Vector2(226, 230)
@@ -559,6 +582,8 @@ func _toggle_army_panel() -> void:
     if army_panel.visible:
         inventory_panel.visible = false
         inventory_button.text = "BAG"
+        territory_panel.visible = false
+        territory_button.text = "WILAYAH"
         _refresh_army_panel()
 
 func _refresh_army_panel() -> void:
@@ -585,10 +610,66 @@ func _refresh_army_panel() -> void:
             lines.append("Armor: %s" % ("Aktif" if PlayerProgression.crafted_shadow_armor else "Belum ada"))
     army_label.text = "\n".join(lines)
 
+func _toggle_territory_panel() -> void:
+    territory_panel.visible = not territory_panel.visible
+    territory_button.text = "TUTUP" if territory_panel.visible else "WILAYAH"
+    if territory_panel.visible:
+        army_panel.visible = false
+        army_button.text = "ARMY"
+        inventory_panel.visible = false
+        inventory_button.text = "BAG"
+        _refresh_territory_panel()
+
+func _refresh_territory_panel() -> void:
+    if territory_label == null:
+        return
+    var habitats: Array[Dictionary] = [
+        {"name": "Hutan Barat", "home": Vector2(2.0, 13.0)},
+        {"name": "Reruntuhan Utara", "home": Vector2(17.0, 5.0)},
+        {"name": "Perkemahan Timur", "home": Vector2(17.0, 16.0)},
+        {"name": "Lembah Orc", "home": Vector2(2.0, 17.0)}
+    ]
+    var lines: Array[String] = ["PETA DOMINASI HABITAT", "Pembaruan kontrol setiap 8 detik."]
+    for habitat in habitats:
+        var habitat_name := str(habitat["name"])
+        var center: Vector2 = habitat["home"]
+        var populations: Dictionary = {}
+        var alpha_name := "Belum ada"
+        var alpha_level := 0
+        for resident in wild_monsters:
+            var resident_home: Vector2 = resident.get("home", resident["position"])
+            if resident_home.distance_to(center) > 1.0 or resident["position"].distance_to(center) > 4.5:
+                continue
+            var species := str(resident["species"])
+            populations[species] = int(populations.get(species, 0)) + 1
+            if bool(resident.get("territory_leader", false)):
+                alpha_name = species
+                alpha_level = int(resident.get("generation", 0))
+        var controller := str(territory_control.get(habitat_name, ""))
+        var control_text := controller if controller != "" else "Netral"
+        lines.append("\n%s — %s" % [habitat_name, control_text])
+        if populations.is_empty():
+            lines.append("  Populasi: kosong")
+        else:
+            var species_names: Array = populations.keys()
+            species_names.sort()
+            var population_total := 0
+            for species_name in species_names:
+                population_total += int(populations[species_name])
+                lines.append("  %s: %d" % [str(species_name), int(populations[species_name])])
+            lines.append("  Total penghuni: %d" % population_total)
+        if controller != "":
+            lines.append("  Alpha: %s (Gen %d)" % [alpha_name, alpha_level])
+    territory_label.text = "\n".join(lines)
+
 func _toggle_inventory() -> void:
     inventory_panel.visible = not inventory_panel.visible
     inventory_button.text = "CLOSE" if inventory_panel.visible else "BAG"
     if inventory_panel.visible:
+        army_panel.visible = false
+        army_button.text = "ARMY"
+        territory_panel.visible = false
+        territory_button.text = "WILAYAH"
         _refresh_inventory()
 
 func _refresh_inventory() -> void:
