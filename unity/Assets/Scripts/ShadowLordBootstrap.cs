@@ -114,7 +114,8 @@ namespace ShadowLord {
             TextLabel(canvas.transform,"NECROMANCER  Lv. 1     HP 100%     SHADOWS 0",new Vector2(.02f,.87f),new Vector2(.98f,.93f),22);
             TextLabel(canvas.transform,"HIDDEN QUEST: Explore secret locations",new Vector2(.02f,.78f),new Vector2(.98f,.84f),18);
             TextLabel(canvas.transform,"DAILY 0/3 | WEEKLY 0/3 | SECRET BOSS",new Vector2(.02f,.71f),new Vector2(.98f,.77f),16);
-            TextLabel(canvas.transform,"WORLD EVENT: Preparing invasion",new Vector2(.02f,.65f),new Vector2(.98f,.70f),16);\n            TextLabel(canvas.transform,"GUILD: Visit the Guild Hall",new Vector2(.02f,.59f),new Vector2(.98f,.64f),16);
+            TextLabel(canvas.transform,"WORLD EVENT: Preparing invasion",new Vector2(.02f,.65f),new Vector2(.98f,.70f),16);
+            TextLabel(canvas.transform,"GUILD: Visit the Guild Hall",new Vector2(.02f,.59f),new Vector2(.98f,.64f),16);
             TextLabel(canvas.transform,"SHADOW VILLAGE  |  Whispering Forest [LOCKED]",new Vector2(.1f,.04f),new Vector2(.9f,.10f),20);
             TextLabel(canvas.transform,"AUTO HUNT     SHADOW ARMY     INVENTORY     QUESTS",new Vector2(.03f,.12f),new Vector2(.97f,.18f),18);
         }
