@@ -91,7 +91,7 @@ static func apply_ui(layer: CanvasLayer, game_root: Node3D) -> void:
 	var input_focus := input_style.duplicate() as StyleBoxFlat
 	input_focus.border_color = Color(0.78, 0.57, 0.27)
 	theme.set_stylebox("focus", "LineEdit", input_focus)
-	layer.theme = theme
+	_apply_theme_recursive(layer, theme)
 
 	var menu_toggle := _find_button(layer, "MENU")
 	if menu_toggle != null:
@@ -125,6 +125,13 @@ static func apply_ui(layer: CanvasLayer, game_root: Node3D) -> void:
 			b.focus_mode = Control.FOCUS_NONE
 			if b.custom_minimum_size.y > 0:
 				b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 46.0)
+
+
+static func _apply_theme_recursive(node: Node, theme: Theme) -> void:
+	if node is Control:
+		(node as Control).theme = theme
+	for child in node.get_children():
+		_apply_theme_recursive(child, theme)
 
 static func _find_button(root: Node, caption: String) -> Button:
 	for child in root.get_children():
