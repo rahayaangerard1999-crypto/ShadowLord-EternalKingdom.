@@ -27,6 +27,7 @@ var level := 1
 var xp := 0
 var gold := 500
 var kills := 0
+var quest_claimed := false
 var particles: Array[Dictionary] = []
 var damage_texts: Array[Dictionary] = []
 var hud_layer: CanvasLayer
@@ -45,11 +46,11 @@ func _ready() -> void:
 
 func _make_enemies() -> void:
     enemies = [
-        {"name":"Forest Slime", "kind":"slime", "pos":Vector2(14,8), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0},
-        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(17,12), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0},
-        {"name":"Dusk Wolf", "kind":"wolf", "pos":Vector2(7,16), "hp":110.0, "max_hp":110.0, "speed":0.38, "damage":7.0, "attack":0.0},
-        {"name":"Forest Slime", "kind":"slime", "pos":Vector2(5,7), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0},
-        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(19,18), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0}
+        {"name":"Forest Slime", "kind":"slime", "pos":Vector2(14,8), "spawn_pos":Vector2(14,8), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0, "respawn":0.0},
+        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(17,12), "spawn_pos":Vector2(17,12), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0},
+        {"name":"Dusk Wolf", "kind":"wolf", "pos":Vector2(7,16), "spawn_pos":Vector2(7,16), "hp":110.0, "max_hp":110.0, "speed":0.38, "damage":7.0, "attack":0.0, "respawn":0.0},
+        {"name":"Forest Slime", "kind":"slime", "pos":Vector2(5,7), "spawn_pos":Vector2(5,7), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0, "respawn":0.0},
+        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(19,18), "spawn_pos":Vector2(19,18), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0}
     ]
 
 func _build_mobile_controls() -> void:
@@ -148,6 +149,12 @@ func _update_enemies(delta: float) -> void:
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) <= 0.0:
+            e.respawn = maxf(0.0, float(e.respawn) - delta)
+            if float(e.respawn) <= 0.0:
+                e.hp = e.max_hp
+                e.pos = e.spawn_pos
+                e.attack = 0.0
+            enemies[i] = e
             continue
         var p: Vector2 = e.pos
         var distance := p.distance_to(hero)
@@ -185,11 +192,9 @@ func _update_summon_combat() -> void:
         summon_attack_cooldown = 1.1
         _spawn_burst(_screen(Vector2(target.pos)) + Vector2(0,-24), Color("#65dfff"), 5)
         if float(target.hp) <= 0.0:
-            kills += 1
-            xp += 35
-            gold += 18
-            _spawn_text(_screen(Vector2(target.pos)) + Vector2(0,-72), "+35 XP  +18G", Color("#8dffbd"))
-            _check_level_up()
+            target.respawn = 7.0
+            enemies[target_index] = target
+            _register_kill(_screen(Vector2(target.pos)) + Vector2(0,-72))
 
 func _update_particles(delta: float) -> void:
     for i in range(particles.size() - 1, -1, -1):
@@ -226,11 +231,9 @@ func _attack() -> void:
             _spawn_burst(_screen(Vector2(e.pos)), Color("#ffe29a"), 12)
             hit = true
             if float(e.hp) <= 0.0:
-                kills += 1
-                xp += 35
-                gold += 18
-                _spawn_text(hit_pos + Vector2(0, -22), "+35 XP  +18G", Color("#8dffbd"))
-                _check_level_up()
+                e.respawn = 7.0
+                enemies[i] = e
+                _register_kill(hit_pos + Vector2(0, -22))
     if not hit:
         _spawn_burst(_screen(hero) + Vector2(34, -30), Color("#dceaff"), 5)
     _save_progress()
@@ -250,10 +253,24 @@ func _cast_skill() -> void:
             enemies[i] = e
             _spawn_text(_screen(Vector2(e.pos)) + Vector2(0, -60), "65", Color("#9ceeff"))
             if float(e.hp) <= 0.0:
-                kills += 1
-                xp += 35
-                gold += 18
-                _check_level_up()
+                e.respawn = 7.0
+                enemies[i] = e
+                _register_kill(_screen(Vector2(e.pos)) + Vector2(0, -72))
+    _save_progress()
+
+func _register_kill(at: Vector2) -> void:
+    kills += 1
+    xp += 35
+    gold += 18
+    _spawn_text(at, "+35 XP  +18G", Color("#8dffbd"))
+    _check_level_up()
+    if not quest_claimed and kills >= 10:
+        quest_claimed = true
+        xp += 100
+        gold += 250
+        _spawn_text(_screen(hero) + Vector2(0, -112), "QUEST COMPLETE! +250G", Color("#ffe28b"))
+        _spawn_burst(_screen(hero), Color("#ffd66e"), 42)
+        _check_level_up()
     _save_progress()
 
 func _check_level_up() -> void:
@@ -330,6 +347,8 @@ func _draw_actors() -> void:
         var p := _screen(Vector2(actor.pos))
         if actor.kind=="hero":
             _draw_sprite_shadow(p, HERO_TEX, Vector2(116,145), 1.0)
+            if attack_time > 0.0:
+                draw_arc(p + Vector2(25,-52), 48.0, -1.05, 1.05, 18, Color("#fff0b2", clampf(attack_time / 0.28, 0.0, 1.0)), 5.0)
         elif actor.kind=="summon":
             _draw_summon(p)
         else:
@@ -417,7 +436,8 @@ func _draw_hud(view: Vector2) -> void:
     draw_rect(Rect2(qx,14,quest_w,66),Color("#7b8b9e",0.8),false,1.0)
     draw_string(ThemeDB.fallback_font,Vector2(qx+12,36),"CURRENT HUNT",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#e9cf91"))
     draw_string(ThemeDB.fallback_font,Vector2(qx+12,57),"Defeat forest creatures",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#d5dfeb"))
-    draw_string(ThemeDB.fallback_font,Vector2(qx+12,71),"Progress: %d / 10" % [mini(kills, 10)],HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#9ee3b6"))
+    var quest_line := "Reward claimed!" if quest_claimed else "Progress: %d / 10" % [mini(kills, 10)]
+    draw_string(ThemeDB.fallback_font,Vector2(qx+12,71),quest_line,HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#9ee3b6"))
     var xp_w := minf(250.0,view.x*0.38)
     draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w,7),Color("#263244"),true,4.0)
     draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w*float(xp)/float(maxi(1,level*120)),7),Color("#e4bd68"),true,4.0)
@@ -434,6 +454,7 @@ func _save_progress() -> void:
     cfg.set_value("player","gold",gold)
     cfg.set_value("player","kills",kills)
     cfg.set_value("player","hp",hp)
+    cfg.set_value("player","quest_claimed",quest_claimed)
     cfg.save("user://shadow_lord_save.cfg")
 
 func _load_progress() -> void:
@@ -444,6 +465,7 @@ func _load_progress() -> void:
         gold = int(cfg.get_value("player","gold",500))
         kills = int(cfg.get_value("player","kills",0))
         hp = float(cfg.get_value("player","hp",100.0))
+        quest_claimed = bool(cfg.get_value("player","quest_claimed",false))
         max_hp = 100.0+float(maxi(0,level-1))*12.0
         hp = clampf(hp,1.0,max_hp)
 
