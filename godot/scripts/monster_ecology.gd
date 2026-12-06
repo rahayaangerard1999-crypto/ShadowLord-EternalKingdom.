@@ -38,12 +38,15 @@ func _process(delta: float) -> void:
 	think_clock -= delta
 	hunger = maxf(0.0, hunger - delta * 0.12)
 	if poison_damage > 0:
-		poison_remaining -= delta
-		poison_clock -= delta
-		if poison_clock <= 0.0:
+		var active_poison_delta := minf(delta, poison_remaining)
+		poison_clock -= active_poison_delta
+		poison_remaining = maxf(0.0, poison_remaining - delta)
+		while poison_clock <= 0.0 and active_poison_delta > 0.0:
 			take_damage(poison_damage, poison_source)
-			poison_clock = 1.0
-		if poison_remaining <= 0.0:
+			poison_clock += 1.0
+			if hp <= 0:
+				break
+		if poison_remaining <= 0.0 or hp <= 0:
 			poison_damage = 0
 			poison_source = null
 	if think_clock <= 0.0:
