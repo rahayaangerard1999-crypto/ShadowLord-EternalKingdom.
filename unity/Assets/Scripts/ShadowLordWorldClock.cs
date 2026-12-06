@@ -20,7 +20,7 @@ namespace ShadowLord {
   }
   void ApplyLighting(){
    float daylight=Mathf.Clamp01((Mathf.Sin((hour-6f)/12f*Mathf.PI)+.12f)/1.12f);
-   float weatherLight=weather==Weather.Mist?.78f:weather==Weather.Rain?.68f:1f;
+   float weatherLight=weather==Weather.Mist ? 0.78f : weather==Weather.Rain ? 0.68f : 1f;
    float night=IsNight?1f:0f;
    sun.transform.rotation=Quaternion.Euler((hour/24f)*360f-90f, -32f,0f);
    sun.intensity=Mathf.Lerp(.12f,1.2f,daylight)*weatherLight;
