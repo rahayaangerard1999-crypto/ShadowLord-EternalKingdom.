@@ -868,7 +868,6 @@ func _build_dark_fantasy_theme() -> Theme:
 
 func _build_mobile_ui() -> void:
     ui_layer = CanvasLayer.new()
-    ui_layer.theme = _build_dark_fantasy_theme()
     add_child(ui_layer)
     var panel := PanelContainer.new()
     hud_panel = panel
@@ -1030,6 +1029,7 @@ func _build_mobile_ui() -> void:
     _add_action_button("HUNT", Vector2(view.x - 96, bottom + 50), Vector2(82, 34), _hunt)
     _add_action_button("AWAKEN", Vector2(view.x - 190, bottom + 50), Vector2(88, 34), _awaken)
     _add_action_button("TRAIN", Vector2(view.x - 190, bottom + 90), Vector2(88, 34), _train)
+    _apply_theme_recursive(ui_layer, _build_dark_fantasy_theme())
     get_viewport().size_changed.connect(_apply_responsive_ui_layout)
     _apply_responsive_ui_layout()
 
