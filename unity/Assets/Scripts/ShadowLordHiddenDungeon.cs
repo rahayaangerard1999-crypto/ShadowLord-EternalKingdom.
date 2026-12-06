@@ -21,9 +21,12 @@ namespace ShadowLord {
    if(isExit){if(insideDungeon){other.transform.position=returnPoint+Vector3.up;runActive=false;insideDungeon=false;activeWave=0;}return;}
    var gm=ShadowLordGameManager.Instance;if(gm==null)return;
    if(gm.data.level<requiredLevel||!gm.data.completedQuests.Contains(requiredQuest)){Debug.Log("Hidden Dungeon sealed: level or quest requirement not met.");return;}
+   int keyCost=gm.data.level>=50?3:gm.data.level>=40?1:0;
+   if(gm.data.abyssSigils<keyCost){Debug.Log("You need "+keyCost+" Abyss Sigils to enter "+(keyCost==3?"Nightmare":"Hard")+" difficulty.");return;}
    long next=0;long.TryParse(PlayerPrefs.GetString(CooldownKey,"0"),out next);
    if(DateTime.UtcNow.Ticks<next){Debug.Log("Hidden Dungeon is recovering. Try again later.");return;}
    if(runActive)return;
+   if(keyCost>0){gm.data.abyssSigils-=keyCost;gm.Save();Debug.Log("Used "+keyCost+" Abyss Sigil(s).");}
    PlayerPrefs.SetString(CooldownKey,DateTime.UtcNow.AddMinutes(cooldownMinutes).Ticks.ToString());PlayerPrefs.Save();
    other.transform.position=roomPoint+Vector3.up;
    activeTier=gm.data.level>=50?3:gm.data.level>=40?2:1;
@@ -48,7 +51,7 @@ namespace ShadowLord {
    if(dungeonSpawner==null)return;
    if(wave==1){int count=activeTier==3?6:activeTier==2?5:4;for(int i=0;i<count;i++)dungeonSpawner.Spawn(i%2==0?"skeleton":"abyss_demon");}
    else if(wave==2){int count=activeTier==3?7:activeTier==2?6:5;for(int i=0;i<count;i++)dungeonSpawner.Spawn(i%2==0?"abyss_demon":"skeleton_guardian");}
-   else {dungeonSpawner.Spawn("demon_king");int adds=activeTier==3?4:activeTier==2?3:2;for(int i=0;i<adds;i++)dungeonSpawner.Spawn("abyss_demon");}
+   else {var finalBoss=dungeonSpawner.Spawn("demon_king");if(activeTier==3&&Random.value<0.20f){finalBoss.MakeSecretBoss();Debug.Log("SECRET BOSS: Abyssal Sovereign has appeared!");}int adds=activeTier==3?4:activeTier==2?3:2;for(int i=0;i<adds;i++)dungeonSpawner.Spawn("abyss_demon");}
    Debug.Log("Hidden Dungeon "+activeTierName+" wave "+wave+"/3");
   }
  }
