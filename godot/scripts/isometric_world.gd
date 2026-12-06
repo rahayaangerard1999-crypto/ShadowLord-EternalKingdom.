@@ -56,6 +56,21 @@ func _process(delta: float) -> void:
     for i in range(slimes.size()):
         slime_attack_timer[i] = maxf(0.0, slime_attack_timer[i] - delta)
         var distance_to_player: float = slimes[i].distance_to(player_cell)
+        var guarding_shadow := _nearest_shadow_index(slimes[i]) if shadow_formation == "guard" else -1
+        if guarding_shadow >= 0 and slimes[i].distance_to(shadows[guarding_shadow]["position"]) < 0.9 and slime_attack_timer[i] <= 0.0:
+            slime_attack_timer[i] = 1.6
+            var guarded: Dictionary = shadows[guarding_shadow]
+            guarded["hp"] = maxi(0, int(guarded["hp"]) - 4)
+            if int(guarded["hp"]) <= 0:
+                var fallen_species := str(guarded["species"])
+                shadows.remove_at(guarding_shadow)
+                _save_shadows()
+                _set_status("%s gugur selamanya saat menjaga wilayah!" % fallen_species)
+            else:
+                shadows[guarding_shadow] = guarded
+                _save_shadows()
+                _set_status("Shadow diserang! HP %d/%d" % [int(guarded["hp"]), int(guarded["max_hp"])])
+            continue
         if distance_to_player < 4.2:
             if distance_to_player > 0.85:
                 slimes[i] += (player_cell - slimes[i]).normalized() * 1.05 * delta
@@ -409,6 +424,15 @@ func _nearest_slime_index(from: Vector2) -> int:
     var best_index := -1
     for i in range(slimes.size()):
         var distance := from.distance_to(slimes[i])
+        if distance < best_distance:
+            best_distance = distance
+            best_index = i
+    return best_index
+func _nearest_shadow_index(from: Vector2) -> int:
+    var best_distance := 2.0
+    var best_index := -1
+    for i in range(shadows.size()):
+        var distance: float = from.distance_to(shadows[i]["position"])
         if distance < best_distance:
             best_distance = distance
             best_index = i
