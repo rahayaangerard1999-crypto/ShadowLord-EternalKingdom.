@@ -2,7 +2,8 @@ using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordMonsterSpawner:MonoBehaviour {
   public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;float timer;Material slimeMat,wolfMat,bossMat;
-  void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}\n  void Start(){if(manualWaves)return;if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId))Spawn(bossId);}}
+  void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
+  void Start(){if(manualWaves)return;if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId))Spawn(bossId);}}
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
   void Update(){if(manualWaves)return;timer+=Time.deltaTime;if(timer>8f){timer=0;if(CountLocalMonsters()<maxMonsters)Spawn(zoneLevel<10?"wolf":zoneLevel<30?"skeleton":"abyss_demon");}}
   int CountLocalMonsters(){int count=0;foreach(var m in FindObjectsOfType<ShadowLordMonster>())if(Vector3.Distance(transform.position,m.transform.position)<48f)count++;return count;}
