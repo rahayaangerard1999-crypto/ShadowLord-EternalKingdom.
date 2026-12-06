@@ -10,13 +10,13 @@ namespace ShadowLord {
   bool active;bool rewardGranted;
   void Start(){nextEvent=firstEventDelay;spawner=new GameObject("Village Invasion Spawner").AddComponent<ShadowLordMonsterSpawner>();spawner.manualWaves=true;spawner.zoneLevel=12;spawner.transform.position=new Vector3(0,0,0);}
   void Update(){elapsed+=Time.deltaTime;if(!active){nextEvent-=Time.deltaTime;if(nextEvent<=0)BeginInvasion();return;}remaining-=Time.deltaTime;if(remaining<=0){EndEvent(false);return;}spawned.RemoveAll(m=>m==null);if(spawned.Count>0)return;AdvanceWave();}
-  void BeginInvasion(){active=true;rewardGranted=false;wave=0;remaining=eventDuration;State=EventState.WaveOne;StatusLine="INVASION! Defend Shadow Village";Debug.Log("WORLD EVENT START: SHADOW VILLAGE INVASION");SpawnWave(new[]{"wolf","wolf","wolf","wolf"});}
+  void BeginInvasion(){active=true;rewardGranted=false;wave=0;remaining=eventDuration;State=EventState.WaveOne;StatusLine="WORLD EVENT: INVASION! Defend Shadow Village";Debug.Log("WORLD EVENT START: SHADOW VILLAGE INVASION");SpawnWave(new[]{"wolf","wolf","wolf","wolf"});}
   void SpawnWave(string[] ids){spawned.Clear();foreach(string id in ids){var m=spawner.Spawn(id);if(m==null)continue;Vector2 dir=Random.insideUnitCircle.normalized;if(dir.sqrMagnitude<.1f)dir=Vector2.up;float radius=Random.Range(19f,27f);m.transform.position=new Vector3(dir.x*radius,0,dir.y*radius);spawned.Add(m);}}
-  void AdvanceWave(){wave++;if(wave==1){State=EventState.WaveTwo;StatusLine="INVASION WAVE 2: The Gravebound";SpawnWave(new[]{"skeleton","skeleton","skeleton","skeleton","skeleton"});}
-   else if(wave==2){State=EventState.Boss;StatusLine="INVASION BOSS: Demon King";SpawnWave(new[]{"demon_king"});var boss=spawned.Count>0?spawned[0]:null;if(boss!=null){boss.transform.position=new Vector3(0,0,20);boss.maxHp=Mathf.Max(boss.maxHp,5000);}}
+  void AdvanceWave(){wave++;if(wave==1){State=EventState.WaveTwo;StatusLine="WORLD EVENT: WAVE 2 - The Gravebound";SpawnWave(new[]{"skeleton","skeleton","skeleton","skeleton","skeleton"});}
+   else if(wave==2){State=EventState.Boss;StatusLine="WORLD EVENT: BOSS - Demon King";SpawnWave(new[]{"demon_king"});var boss=spawned.Count>0?spawned[0]:null;if(boss!=null){boss.transform.position=new Vector3(0,0,20);boss.SetCurrentHealth(Mathf.Max(boss.maxHp,5000));}}
    else EndEvent(false);
   }
   public void OnMonsterKilled(string id){if(!active||State!=EventState.Boss||id!="demon_king"||rewardGranted)return;rewardGranted=true;var gm=ShadowLordGameManager.Instance;if(gm!=null){gm.AddXp(2500);gm.AddCoins(1500);gm.AddItem("abyss_sigil",2);gm.AddItem("healing_herb",5);}EndEvent(true);}
-  void EndEvent(bool victory){active=false;State=victory?EventState.Victory:EventState.Failed;StatusLine=victory?"VILLAGE DEFENDED! Rewards claimed":"INVASION ENDED: Village under threat";Debug.Log(StatusLine);foreach(var m in spawned)if(m!=null)Destroy(m.gameObject);spawned.Clear();nextEvent=repeatInterval;}
+  void EndEvent(bool victory){active=false;State=victory?EventState.Victory:EventState.Failed;StatusLine=victory?"WORLD EVENT: VILLAGE DEFENDED! Rewards claimed":"WORLD EVENT: INVASION ENDED - Village under threat";Debug.Log(StatusLine);foreach(var m in spawned)if(m!=null)Destroy(m.gameObject);spawned.Clear();nextEvent=repeatInterval;}
  }
 }
