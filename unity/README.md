@@ -9,7 +9,7 @@ Primary engine: Unity 6 (6000.0.32f1), Android landscape target. This folder is 
 - Level/quest-gated region travel through portal triggers.
 - Third-person Necromancer controller, touch movement, camera drag, and mobile action buttons.
 - Basic attack, Soul Bolt, Dark Nova, healing consumable, and shadow auto-hunt toggle.
-- Monster chase/attack/health/reward loop, regional spawns, and boss prototypes. Slimes now have a visible core/eyes, wolves have quadruped silhouettes with ears/muzzle/tail/legs, and skeletons have skull/rib/limb details; these remain procedural placeholder meshes, not final rigged 3D assets.
+- Monster chase/attack/health/reward loop, regional spawns, and boss prototypes. Slimes now pulse and bob, wolves animate their legs/tails, skeletons sway their arms, and bosses hover subtly; these are lightweight procedural idle motions on placeholder meshes, not final rigged animations.
 - EXP, level progression, HP/MP, coins, material inventory, death penalty and town respawn.
 - Local quest chain, quest progress and map unlock requirements.
 - Shadow extraction that clones the defeated monster's visible form, purple tint, bounded auto-hunting, and permanent removal when killed.
