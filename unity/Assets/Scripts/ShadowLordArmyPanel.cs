@@ -37,7 +37,7 @@ namespace ShadowLord {
    modeLabel.text="FORMATION: "+army.formation.ToString().ToUpperInvariant();
    if(army.army.Count==0){roster.text="No shadows recruited yet.\nDefeat monsters to automatically raise their shadows.";return;}
    var lines="";
-   for(int i=0;i<army.army.Count;i++){var s=army.army[i];lines+=(i+1)+". "+(s.bossShadow?"[BOSS] ":"")+"["+army.GetRarityLabel(s)+"] "+s.monsterName+"  Lv."+s.level+"  HP "+Mathf.Max(0,s.hp)+"\n   "+army.GetEvolutionLabel(s)+" | SKILL: "+army.GetShadowSkill(s)+"\n   XP "+s.xp+"/"+(s.level*60)+"\n";}
+   for(int i=0;i<army.army.Count;i++){var s=army.army[i];lines+=(i+1)+". "+(s.bossShadow?"[BOSS] ":"")+"["+army.GetRarityLabel(s)+"] "+s.monsterName+"  Lv."+s.level+"  HP "+Mathf.Max(0,s.hp)+"\n   "+army.GetEvolutionLabel(s)+" | SKILL: "+army.GetShadowSkill(s)+"\n   "+(s.evolutionStage>=2?"MAX EVOLUTION":s.evolutionStage==1?"NEXT: Lv.15 ABYSSAL":"NEXT: Lv.5 AWAKENED")+" | XP "+s.xp+"/"+(s.level*60)+"\n";}
    roster.text=lines;
   }
   Text MakeText(Transform parent,string value,Vector2 min,Vector2 max,int size){
