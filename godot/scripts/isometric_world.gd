@@ -74,8 +74,9 @@ func _process(delta: float) -> void:
 func _iso(cell: Vector2) -> Vector2:
     var viewport_size := get_viewport_rect().size
     var map_center := Vector2(0.0, (MAP_SIZE - 1) * TILE_H * 0.5)
-    var origin := viewport_size * 0.5 - map_center
-    return origin + Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
+    var map_scale := minf(viewport_size.x / 720.0, viewport_size.y / 660.0)
+    var iso_position := Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
+    return viewport_size * 0.5 + (iso_position - map_center) * map_scale
 
 func _inside_training_wall(cell: Vector2) -> bool:
     # Keep the player inside the stone yard, but leave the central southern gate open.
@@ -190,7 +191,7 @@ func _draw_player(p: Vector2) -> void:
     draw_rect(Rect2(p + Vector2(-5, -25), Vector2(10, 8)), Color("#c7a17d"))
     draw_rect(Rect2(p + Vector2(-6, -28), Vector2(12, 5)), Color("#252331"))
     draw_rect(Rect2(p + Vector2(-7, -15), Vector2(3, 11)), player_tint)
-    draw_rect(Rect2(p + Vector2(4, -15), Vector2(3, 11)), Color("#69519a"))
+    draw_rect(Rect2(p + Vector2(4, -15), Vector2(3, 11)), player_tint)
     draw_rect(Rect2(p + Vector2(-2, -22), Vector2(2, 2)), Color("#e2c66f"))
 
 func _draw_title_marks() -> void:
