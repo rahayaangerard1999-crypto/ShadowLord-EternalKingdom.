@@ -480,6 +480,7 @@ func _build_mobile_ui() -> void:
     _add_action_button("GUARD", Vector2(view.x - 96, bottom + 10), Vector2(82, 34), _guard)
     _add_action_button("HUNT", Vector2(view.x - 96, bottom + 50), Vector2(82, 34), _hunt)
     _add_action_button("AWAKEN", Vector2(view.x - 190, bottom + 50), Vector2(88, 34), _awaken)
+    _add_action_button("TRAIN", Vector2(view.x - 190, bottom + 90), Vector2(88, 34), _train)
 
 func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
     var button := Button.new()
@@ -515,13 +516,9 @@ func _attack() -> void:
                     _raise_shadow("Forest Slime")
             return
     if player_cell.distance_to(Vector2(6, 7)) < 2.2 or player_cell.distance_to(Vector2(9, 7)) < 2.2 or player_cell.distance_to(Vector2(7, 9)) < 2.2:
-        if training_cooldown <= 0.0:
-            training_cooldown = 1.5
-            _award_xp(5, "Latihan berhasil! +5 XP")
-        else:
-            _set_status("Tunggu sebentar sebelum latihan lagi.")
+        _set_status("Area latihan ini khusus Shadow. Perintahkan pasukan dengan TRAIN.")
     else:
-        _set_status("Dekati boneka latihan untuk menyerang.")
+        _set_status("Tidak ada monster dalam jangkauan serangan.")
 
 func _archery() -> void:
     if archery_cooldown > 0.0:
@@ -530,8 +527,11 @@ func _archery() -> void:
     var target := _nearest_slime_index(player_cell)
     var has_monster_target := target >= 0 and player_cell.distance_to(slimes[target]) <= 5.5
     var has_training_target := player_cell.distance_to(Vector2(10, 8)) < 4.0
-    if not has_monster_target and not has_training_target:
-        _set_status("Tidak ada target dalam jangkauan Soul Bolt.")
+    if not has_monster_target and has_training_target:
+        _set_status("Soul Target digunakan Shadow untuk latihan. Necromancer memberi perintah TRAIN.")
+        return
+    if not has_monster_target:
+        _set_status("Tidak ada monster dalam jangkauan Soul Bolt.")
         return
     if not PlayerProgression.spend_mana(12):
         _set_status("Mana tidak cukup untuk Soul Bolt.")
@@ -557,6 +557,14 @@ func _award_xp(amount: int, message: String) -> void:
     player_max_hp = PlayerProgression.max_hp
     player_hp = PlayerProgression.hp
     _set_status(message)
+
+func _train() -> void:
+    if shadows.is_empty():
+        _set_status("Belum ada Shadow. Bangkitkan monster terlebih dahulu.")
+        return
+    shadow_formation = "train"
+    _save_shadows()
+    _set_status("Perintah TRAIN: Shadow menuju effigy dan Soul Target.")
 
 func _follow() -> void:
     shadow_formation = "follow"
@@ -601,12 +609,26 @@ func _raise_shadow(species: String) -> void:
     _set_status("%s berhasil dibangkitkan sebagai Shadow! (%d)" % [species, shadows.size()])
 
 func _process_shadow_squad(delta: float) -> void:
+    var training_spots: Array[Vector2] = [Vector2(6, 7), Vector2(9, 7), Vector2(7, 9), Vector2(10, 8)]
     for i in range(shadows.size()):
         var shadow: Dictionary = shadows[i]
-        shadow["cooldown"] = maxf(0.0, float(shadow["cooldown"]) - delta)
+        shadow["cooldown"] = maxf(0.0, float(shadow.get("cooldown", 0.0)) - delta)
+        shadow["training_timer"] = maxf(0.0, float(shadow.get("training_timer", 0.0)) - delta)
         var destination: Vector2 = player_cell + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 1.25
         if shadow_formation == "guard":
             destination = Vector2(8.0, 8.0) + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 2.0
+        elif shadow_formation == "train":
+            destination = training_spots[i % training_spots.size()]
+            if shadow["position"].distance_to(destination) < 0.8 and float(shadow["training_timer"]) <= 0.0:
+                shadow["training_timer"] = 4.0
+                shadow["xp"] = int(shadow.get("xp", 0)) + 6
+                shadows[i] = shadow
+                _level_shadow(i)
+                shadow = shadows[i]
+                if int(shadow["level"]) > 1:
+                    _set_status("%s berlatih: Lv.%d, XP %d" % [str(shadow["species"]), int(shadow["level"]), int(shadow["xp"])])
+                else:
+                    _set_status("%s mendapat +6 XP latihan." % str(shadow["species"]))
         elif shadow_formation == "hunt":
             var prey_index := _nearest_slime_index(shadow["position"])
             if prey_index >= 0:
@@ -617,6 +639,7 @@ func _process_shadow_squad(delta: float) -> void:
                     if slime_hp[prey_index] <= 0:
                         _remove_slime(prey_index)
                         shadow["xp"] = int(shadow["xp"]) + 8
+                        shadows[i] = shadow
                         _level_shadow(i)
                         shadow = shadows[i]
                         _save_shadows()
