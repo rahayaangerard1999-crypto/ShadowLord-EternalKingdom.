@@ -1,6 +1,8 @@
 extends RefCounted
 class_name ShadowLordCharacterVisual
 
+const CharacterDetails = preload("res://scripts/character_details.gd")
+
 static func _mat(color: Color, metallic: float = 0.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
@@ -130,7 +132,7 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 		_:
 			_part(root, mantle, Vector3(0, 1.30, 0.19), cloth, Vector3(1.0, 1.0, 0.65) * size)
 	# Layered armor, cloth, face details and class identity
-	ShadowLordCharacterDetails.build(root, role, size, skin, cloth, armor, accent, dark)
+	CharacterDetails.build(root, role, size, skin, cloth, armor, accent, dark)
 	# Class-specific weapon silhouettes
 	match role:
 		"Mage":
