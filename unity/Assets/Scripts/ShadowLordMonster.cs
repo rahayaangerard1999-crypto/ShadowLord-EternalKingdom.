@@ -23,7 +23,12 @@ namespace ShadowLord {
    return speed;
   }
   float GetAttackCooldown(){if(boss)return 2.5f;if(monsterId.Contains("wolf"))return 1.8f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 2.8f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 3.2f;return 3.6f;}
-  int GetAttackDamage(){if(boss)return 18;if(monsterId.Contains("wolf"))return 5;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 8;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 10;return 6;}
+  int GetAttackDamage(){
+   int damage=boss?18:monsterId.Contains("wolf")?5:monsterId.Contains("demon")||monsterId.Contains("abyss")?8:monsterId.Contains("skeleton")||monsterId.Contains("guardian")?10:6;
+   if(ecologyRole=="alpha")damage=Mathf.RoundToInt(damage*1.25f);
+   if(ecologyRole=="territory_guardian")damage=Mathf.RoundToInt(damage*1.55f);
+   return damage;
+  }
   string GetFaction(){
    if(monsterId.Contains("wolf"))return "beast";
    if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return "undead";
