@@ -16,7 +16,18 @@ namespace ShadowLord {
    var spawner=new GameObject(wm.zones[i].name+" Monster Spawner");spawner.transform.position=c;var spawn=spawner.AddComponent<ShadowLordMonsterSpawner>();spawn.maxMonsters=6;spawn.zoneLevel=wm.zones[i].monsterLevel;spawn.bossId=i==1?"wolf_boss":i==2?"skeleton_guardian":i==3?"abyss_demon":i==4?"kingdom_guardian":"demon_king";
   }
 
-void BuildTownNPCs(){
+  void BuildWorldRoads(){
+   var wm=FindObjectOfType<ShadowLordWorldManager>();if(!wm||wm.zones==null||wm.zones.Length<2)return;
+   for(int i=0;i<wm.zones.Length-1;i++){
+    Vector3 from=wm.zones[i].portal+Vector3.up*.08f;
+    Vector3 to=wm.zones[i+1].portal+Vector3.up*.08f;
+    Vector3 delta=to-from;float length=delta.magnitude;
+    if(length<1f)continue;
+    var road=Cube("Open World Road "+wm.zones[i].name+" to "+wm.zones[i+1].name,(from+to)*.5f,new Vector3(8f,.18f,length),stone);
+    road.transform.rotation=Quaternion.LookRotation(delta.normalized,Vector3.up);
+  }
+ }
+  void BuildTownNPCs(){
    BuildTownNPC("Village Merchant",new Vector3(13,0,14.5f),new Color(.16f,.38f,.42f),ShadowLordTownNPC.Service.Merchant);
    BuildTownNPC("Village Blacksmith",new Vector3(-13,0,-1.5f),new Color(.48f,.22f,.12f),ShadowLordTownNPC.Service.Blacksmith);
   }
