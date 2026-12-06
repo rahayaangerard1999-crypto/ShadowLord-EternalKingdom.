@@ -57,5 +57,5 @@ func _spawn_monster(index: int) -> void:
 	monster.level = randi_range(1, 3)
 	monster.max_hp += monster.level * 8
 	monster.attack_damage += monster.level
-	add_child(monster)
 	monster.global_position = spawn_points[index] + Vector3(randf_range(-2.0, 2.0), 0.0, randf_range(-2.0, 2.0))
+	add_child(monster)
