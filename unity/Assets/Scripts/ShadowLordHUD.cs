@@ -5,8 +5,8 @@ namespace ShadowLord {
   float refresh;
   public void ShowHiddenQuestNotice(string message){foreach(var t in GetComponentsInChildren<Text>(true))if(t.text.StartsWith("HIDDEN QUEST")){t.text=message;break;}}
   void Update(){refresh+=Time.deltaTime;if(refresh<.25f)return;refresh=0;var gm=ShadowLordGameManager.Instance;if(gm==null)return;var army=FindObjectOfType<ShadowArmyManager>();var quest=FindObjectOfType<ShadowLordQuestManager>();foreach(var t in GetComponentsInChildren<Text>(true)){
-   if(t.text.StartsWith("NECROMANCER"))t.text="NECROMANCER  Lv. "+gm.data.level+"     HP "+gm.data.hp+"/"+gm.data.maxHp+"     MP "+gm.data.mana+"/"+gm.data.maxMana+"     SHADOWS "+(army?army.army.Count:0)+"     COINS "+gm.data.coins;
-   else if(t.text.StartsWith("SHADOW VILLAGE")){var q=quest?quest.Active:null;t.text="SHADOW VILLAGE  |  "+(q!=null?"QUEST: "+q.title+"  ["+quest.ActiveKills+"/"+q.requiredKills+"]":"ALL MAIN QUESTS COMPLETE");}
+   if(t.text.StartsWith("NECROMANCER")||t.text.StartsWith("ADVENTURER")){string title=gm.data.necromancerAwakened?"NECROMANCER":"ADVENTURER";t.text=title+"  Lv. "+gm.data.level+"     HP "+gm.data.hp+"/"+gm.data.maxHp+"     MP "+gm.data.mana+"/"+gm.data.maxMana+(gm.data.necromancerAwakened?"     SHADOWS "+(army?army.army.Count:0):"     CLASS NOT AWAKENED")+"     COINS "+gm.data.coins;}
+   else if(t.text.StartsWith("SHADOW VILLAGE")){var q=quest?quest.Active:null;t.text="DESA PEMUTIH  |  "+(q!=null?"QUEST: "+q.title+"  ["+quest.ActiveKills+"/"+q.requiredKills+"]":"ALL MAIN QUESTS COMPLETE");}
    else if(t.text.StartsWith("DAILY ")) {var cycles=FindObjectOfType<ShadowLordCycleQuestManager>();if(cycles)t.text=cycles.StatusLine;}
    else if(t.text.StartsWith("WORLD EVENT:")) {var invasion=FindObjectOfType<ShadowLordInvasionManager>();if(invasion)t.text=invasion.StatusLine;}
    else if(t.text.StartsWith("GUILD:")) {var guild=FindObjectOfType<ShadowLordGuildManager>();if(guild)t.text="GUILD: "+guild.StatusLine;}
