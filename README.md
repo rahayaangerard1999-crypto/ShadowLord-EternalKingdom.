@@ -11,3 +11,8 @@ Each successful Shadow extraction rolls a rarity: Common 60%, Rare 25%, Epic 10%
 ## Shadow evolution
 
 Shadows evolve automatically at level 5 (Awakened) and level 15 (Abyssal). Evolution stage is retained in the Shadow data, adds visual scale and a 10% basic-damage bonus from Awakened onward, and upgrades the signature skill at Abyssal: Wolf Pounce deals triple damage, Skeleton Bone Cleave reaches 4.5m with stronger splash damage, and Slime Venom lasts five poison ticks instead of three. The roster displays evolution stage and upgraded skill name. These are prototype mechanics pending Unity play-testing.
+
+
+## Boss encounters and boss Shadow recruitment
+
+Whispering Forest through Demon Realm each have a zone boss (Wolf Boss, Skeleton Guardian, Abyss Demon, Kingdom Guardian, and Demon King). Bosses are stronger than regular monsters and are intended as major progression encounters. A boss cannot be extracted while above 25% of its maximum HP; weaken it first, then use EXTRACT while close. A recruited boss Shadow receives Legendary rarity (80%) or Mythic rarity (20%), a further 1.5x rarity power factor, and double starting HP. Boss Shadows use **Cataclysm**, an area attack hitting enemies within 5.5m every 8 seconds; Abyssal evolution increases its damage. Boss recruitment still respects the 12-Shadow roster limit and boss Shadows can die permanently like other Shadows. These values are prototype balance settings pending Unity play-testing.
