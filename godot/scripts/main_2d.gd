@@ -723,13 +723,13 @@ func _spawn_dungeon_wave() -> void:
     for i in range(count):
         var elite := dungeon_wave == 3 and i == 0
         var kinds := ["slime", "goblin", "wolf"]
-        var kind := "dungeon_elite" if elite else kinds[(i + dungeon_wave) % kinds.size()]
+        var kind: String = "dungeon_elite" if elite else str(kinds[(i + dungeon_wave) % kinds.size()])
         var spawn_pos := hero + Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0))
         spawn_pos.x = clampf(spawn_pos.x, 2.0, MAP_SIZE - 3.0)
         spawn_pos.y = clampf(spawn_pos.y, 2.0, MAP_SIZE - 3.0)
         var base_hp := 420.0 if elite else 105.0 + float(dungeon_wave) * 25.0
         var hp_scale := 1.0 + float(dungeon_floor - 1) * 0.22
-        var enemy_name := "ABYSSAL KNIGHT" if elite else "Dungeon " + kind.capitalize()
+        var enemy_name: String = "ABYSSAL KNIGHT" if elite else "Dungeon " + kind.capitalize()
         enemies.append({"name":enemy_name,"kind":kind,"pos":spawn_pos,"spawn_pos":spawn_pos,"hp":base_hp*hp_scale,"max_hp":base_hp*hp_scale,"speed":0.27 if elite else 0.24+float(dungeon_wave)*0.035,"damage":12.0+float(dungeon_floor)*1.8,"attack":0.5,"respawn":-1.0,"dungeon":true})
     _spawn_text(_screen(hero) + Vector2(0,-110), "DUNGEON WAVE %d" % dungeon_wave, Color("#d9a5ff"))
     _spawn_burst(_screen(hero), Color("#a65bdb"), 30)
