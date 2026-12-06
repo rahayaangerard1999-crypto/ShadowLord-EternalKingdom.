@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 namespace ShadowLord {
- [Serializable] public class PlayerSaveData { public string playerName="Adventurer"; public bool necromancerAwakened=false; public string necromancerSpecialization=""; public int level=1,xp=0,coins=250; public int hp=100,maxHp=100,mana=100,maxMana=100; public int slimeGel=0,wolfFang=0,ironOre=0,herbs=0,abyssSigils=0; public string equippedWeapon=""; public string equippedArmor=""; public string equippedAccessory=""; public int skillPoints=0,darkMagicRank=0,soulMagicRank=0,shadowSummoningRank=0; public int weaponUpgrade=0,armorUpgrade=0; public List<string> completedQuests=new List<string>(); public string activeQuestId=""; public int activeQuestKills=0; public List<string> completedHiddenQuests=new List<string>(); public string activeHiddenQuestId=""; public int activeHiddenQuestKills=0; }
+ [Serializable] public class PlayerSaveData { public string playerName="Adventurer"; public bool necromancerAwakened=false; public string necromancerSpecialization=""; public int level=1,xp=0,coins=250; public int hp=100,maxHp=100,mana=100,maxMana=100; public int slimeGel=0,wolfFang=0,ironOre=0,herbs=0,abyssSigils=0,shadowStaffLoot=0,boneArmorLoot=0,soulRingLoot=0,abyssStaffLoot=0,abyssArmorLoot=0,abyssAmuletLoot=0; public string equippedWeapon=""; public string equippedArmor=""; public string equippedAccessory=""; public int skillPoints=0,darkMagicRank=0,soulMagicRank=0,shadowSummoningRank=0; public int weaponUpgrade=0,armorUpgrade=0; public List<string> completedQuests=new List<string>(); public string activeQuestId=""; public int activeQuestKills=0; public List<string> completedHiddenQuests=new List<string>(); public string activeHiddenQuestId=""; public int activeHiddenQuestKills=0; }
  public sealed class ShadowLordGameManager:MonoBehaviour {
   public static ShadowLordGameManager Instance {get;private set;} public PlayerSaveData data=new PlayerSaveData();
   public int XpToNext=>100+data.level*60;
@@ -17,7 +17,7 @@ namespace ShadowLord {
   public bool IsNecromancerAwakened=>data!=null&&data.necromancerAwakened;
   public void AddXp(int amount){data.xp+=Mathf.Max(0,amount);while(data.xp>=XpToNext){data.xp-=XpToNext;data.level++;data.skillPoints++;data.maxHp+=15;data.hp=data.maxHp;Debug.Log("Level up! "+data.level+" | Skill point +1");}Save();}
   public void AddCoins(int amount){data.coins=Mathf.Max(0,data.coins+amount);Save();}
-  public void AddItem(string id,int amount){switch(id){case "slime_gel":data.slimeGel+=amount;break;case "wolf_fang":data.wolfFang+=amount;break;case "iron_ore":data.ironOre+=amount;break;case "healing_herb":data.herbs+=amount;break;case "abyss_sigil":data.abyssSigils+=amount;break;}Save();}
+  public void AddItem(string id,int amount){switch(id){case "slime_gel":data.slimeGel+=amount;break;case "wolf_fang":data.wolfFang+=amount;break;case "iron_ore":data.ironOre+=amount;break;case "healing_herb":data.herbs+=amount;break;case "abyss_sigil":data.abyssSigils+=amount;break;case "shadow_staff":data.shadowStaffLoot+=amount;break;case "bone_armor":data.boneArmorLoot+=amount;break;case "soul_ring":data.soulRingLoot+=amount;break;case "abyss_staff":data.abyssStaffLoot+=amount;break;case "abyss_armor":data.abyssArmorLoot+=amount;break;case "abyss_amulet":data.abyssAmuletLoot+=amount;break;}Save();}
   public bool IsSkillBranchUnlocked(string branch){if(!data.necromancerAwakened)return false;if(branch=="dark")return true;if(branch=="soul")return data.level>=20;if(branch=="shadow")return data.level>=30;return false;}
   public void AddSkillPoints(int amount){data.skillPoints=Mathf.Max(0,data.skillPoints+amount);Save();}
   public bool SpendSkillPoint(string branch){if(data.skillPoints<=0||!IsSkillBranchUnlocked(branch))return false;if(branch=="dark"&&data.darkMagicRank<5)data.darkMagicRank++;else if(branch=="soul"&&data.soulMagicRank<5){data.soulMagicRank++;data.mana=Mathf.Min(EffectiveMaxMana,data.mana+10);}else if(branch=="shadow"&&data.shadowSummoningRank<5)data.shadowSummoningRank++;else return false;data.skillPoints--;Save();return true;}
@@ -28,6 +28,10 @@ namespace ShadowLord {
    if(owned<amount)return false;
    switch(id){case "slime_gel":data.slimeGel-=amount;break;case "wolf_fang":data.wolfFang-=amount;break;case "iron_ore":data.ironOre-=amount;break;case "healing_herb":data.herbs-=amount;break;case "abyss_sigil":data.abyssSigils-=amount;break;}
    data.coins+=price*amount;Save();return true;
+  }
+  public bool SellAllLoot(string id){
+   int amount=0;switch(id){case "slime_gel":amount=data.slimeGel;break;case "wolf_fang":amount=data.wolfFang;break;case "iron_ore":amount=data.ironOre;break;case "healing_herb":amount=data.herbs;break;case "abyss_sigil":amount=data.abyssSigils;break;}
+   return amount>0&&SellLoot(id,amount);
   }
   public bool BuyItem(string id,int price){if(price<0||data.coins<price)return false;switch(id){case "healing_herb":case "slime_gel":case "wolf_fang":case "iron_ore":case "abyss_sigil":break;default:return false;}data.coins-=price;AddItem(id,1);Save();return true;}
   public bool UpgradeEquipped(string slot){int rank=slot=="weapon"?data.weaponUpgrade:slot=="armor"?data.armorUpgrade:-1;if(rank<0||rank>=5)return false;if(slot=="weapon"&&string.IsNullOrEmpty(data.equippedWeapon))return false;if(slot=="armor"&&string.IsNullOrEmpty(data.equippedArmor))return false;int oreCost=2+rank,coinCost=100*(rank+1);if(data.ironOre<oreCost||data.coins<coinCost)return false;data.ironOre-=oreCost;data.coins-=coinCost;if(slot=="weapon")data.weaponUpgrade++;else data.armorUpgrade++;Save();return true;}
