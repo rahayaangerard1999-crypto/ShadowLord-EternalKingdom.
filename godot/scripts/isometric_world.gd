@@ -325,14 +325,17 @@ func _award_xp(amount: int, message: String) -> void:
 
 func _follow() -> void:
     shadow_formation = "follow"
+    _save_shadows()
     _set_status("Perintah Shadow: Follow")
 
 func _guard() -> void:
     shadow_formation = "guard"
+    _save_shadows()
     _set_status("Perintah Shadow: Guard")
 
 func _hunt() -> void:
     shadow_formation = "hunt"
+    _save_shadows()
     _set_status("Perintah Shadow: Hunt")
 
 func _awaken() -> void:
