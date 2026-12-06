@@ -23,6 +23,15 @@ namespace ShadowLord {
    }
    Debug.Log("BOSS TERRITORY ACTIVE: "+bossId+" | guards="+bossGuards.Count);
   }
+  public void SummonBossReinforcements(Vector3 center,int count){
+   string guardId=bossId.Contains("wolf")?"wolf":bossId.Contains("skeleton")||bossId.Contains("guardian")?"skeleton":"demon_guard";
+   Vector3[] offsets={new Vector3(9,0,0),new Vector3(-9,0,0),new Vector3(0,0,9),new Vector3(0,0,-9)};
+   for(int i=0;i<Mathf.Clamp(count,1,offsets.Length);i++){
+    var guard=Spawn(guardId,false);if(guard==null)continue;
+    guard.transform.position=center+offsets[i];guard.ApplyEcologyRole("boss_guard");bossGuards.Add(guard);
+   }
+   Debug.Log("BOSS REINFORCEMENTS SUMMONED: "+bossGuards.Count);
+  }
   void CreateBossTerritory(Vector3 center){
    if(bossTerritoryMarker!=null)Destroy(bossTerritoryMarker);
    bossTerritoryMarker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);
