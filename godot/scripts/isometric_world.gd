@@ -1,5 +1,5 @@
 extends Node2D
-## 2D isometric prototype: adaptive framing, training yard boundaries, and basic monster combat.
+## 2D isometric runtime: Shadow-only training grounds, monster ecology, and basic combat.
 ## The original 3D implementation remains on the godot-migration branch.
 
 const TILE_W := 64.0
@@ -241,10 +241,11 @@ func _draw_training_hall() -> void:
     draw_rect(Rect2(p + Vector2(-2, -18), Vector2(4, 4)), Color("#d9b56b"))
 
 func _draw_training_props() -> void:
-    _draw_dummy(_iso(Vector2(6, 7)))
-    _draw_dummy(_iso(Vector2(9, 7)))
-    _draw_dummy(_iso(Vector2(7, 9)))
-    _draw_archery_target(_iso(Vector2(10, 8)))
+    # The yard belongs to summoned Shadows: targets are soul-bound effigies, not human dummies.
+    _draw_shadow_effigy(_iso(Vector2(6, 7)), 0.0)
+    _draw_shadow_effigy(_iso(Vector2(9, 7)), 1.7)
+    _draw_shadow_effigy(_iso(Vector2(7, 9)), 3.1)
+    _draw_soul_target(_iso(Vector2(10, 8)))
     _draw_weapon_rack(_iso(Vector2(10, 6)))
     _draw_training_torch(_iso(Vector2(5.8, 8.8)), 0.4)
     _draw_training_torch(_iso(Vector2(10.2, 8.8)), 2.1)
@@ -270,33 +271,56 @@ func _draw_weapon_rack(p: Vector2) -> void:
 
 func _draw_training_torch(p: Vector2, phase: float) -> void:
     var flicker := sin(world_time * 13.0 + phase) * 1.5
-    # Small ground glow and a timber sconce with a layered animated flame.
-    _draw_ground_ellipse(p + Vector2(0, 3), Vector2(10, 4), Color("#493522"))
+    # Violet soul-fire marks a training ground reserved for summoned Shadows.
+    _draw_ground_ellipse(p + Vector2(0, 3), Vector2(10, 4), Color("#302044"))
     draw_line(p + Vector2(0, 2), p + Vector2(0, -13), Color("#493126"), 3.0)
     draw_rect(Rect2(p + Vector2(-4, -15), Vector2(8, 4)), Color("#765239"))
     draw_colored_polygon(PackedVector2Array([
         p + Vector2(0, -16 - flicker), p + Vector2(-4, -20),
         p + Vector2(-2, -26 - flicker), p + Vector2(2, -24),
         p + Vector2(4, -19)
-    ]), Color("#d77a3f"))
+    ]), Color("#8752d6"))
     draw_colored_polygon(PackedVector2Array([
         p + Vector2(0, -17 - flicker), p + Vector2(-2, -21),
         p + Vector2(0, -24 - flicker), p + Vector2(2, -20)
-    ]), Color("#f2ce79"))
+    ]), Color("#d9b8ff"))
 
-func _draw_dummy(p: Vector2) -> void:
-    draw_line(p + Vector2(0, -2), p + Vector2(0, 16), Color("#76502f"), 4.0)
-    draw_rect(Rect2(p + Vector2(-9, -22), Vector2(18, 22)), Color("#a47a49"))
-    draw_rect(Rect2(p + Vector2(-6, -18), Vector2(12, 14)), Color("#c19a60"))
-    draw_rect(Rect2(p + Vector2(-3, -15), Vector2(6, 7)), Color("#704b36"))
-    draw_line(p + Vector2(-13, -15), p + Vector2(13, -15), Color("#69462f"), 3.0)
+func _draw_shadow_effigy(p: Vector2, phase: float) -> void:
+    var pulse := sin(world_time * 2.2 + phase) * 1.5
+    _draw_ground_ellipse(p + Vector2(0, 3), Vector2(13, 4), Color("#171020"))
+    # Dark stone plinth with a suspended shadow-form instead of a human-shaped dummy.
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(-11, -3), p + Vector2(0, -8),
+        p + Vector2(11, -3), p + Vector2(0, 2)
+    ]), Color("#51445e"))
+    draw_rect(Rect2(p + Vector2(-8, -24 + pulse), Vector2(16, 19)), Color("#171321"))
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(-8, -22 + pulse), p + Vector2(-4, -31 + pulse),
+        p + Vector2(0, -35 + pulse), p + Vector2(5, -30 + pulse),
+        p + Vector2(8, -22 + pulse), p + Vector2(4, -8 + pulse),
+        p + Vector2(-5, -8 + pulse)
+    ]), Color("#30213f"))
+    draw_line(p + Vector2(-5, -19 + pulse), p + Vector2(5, -19 + pulse), Color("#8752d6"), 2.0)
+    draw_rect(Rect2(p + Vector2(-4, -25 + pulse), Vector2(2, 2)), Color("#d9b8ff"))
+    draw_rect(Rect2(p + Vector2(3, -25 + pulse), Vector2(2, 2)), Color("#d9b8ff"))
+    draw_line(p + Vector2(-6, -9 + pulse), p + Vector2(-10, -2), Color("#69419c"), 2.0)
+    draw_line(p + Vector2(6, -9 + pulse), p + Vector2(10, -2), Color("#69419c"), 2.0)
 
-func _draw_archery_target(p: Vector2) -> void:
-    draw_line(p + Vector2(0, -4), p + Vector2(0, 19), Color("#76502f"), 3.0)
-    draw_rect(Rect2(p + Vector2(-13, -30), Vector2(26, 27)), Color("#7b5639"))
-    draw_rect(Rect2(p + Vector2(-10, -27), Vector2(20, 21)), Color("#e1d5b3"))
-    draw_rect(Rect2(p + Vector2(-6, -23), Vector2(12, 13)), Color("#a7433d"))
-    draw_rect(Rect2(p + Vector2(-2, -19), Vector2(4, 5)), Color("#e6c66d"))
+func _draw_soul_target(p: Vector2) -> void:
+    # A floating rune-disc gives Shadows a magical ranged-combat target.
+    var pulse := sin(world_time * 3.0) * 1.2
+    _draw_ground_ellipse(p + Vector2(0, 3), Vector2(14, 4), Color("#171020"))
+    draw_line(p + Vector2(0, -3), p + Vector2(0, 16), Color("#55436d"), 3.0)
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(0, -34 - pulse), p + Vector2(12, -22),
+        p + Vector2(0, -10 + pulse), p + Vector2(-12, -22)
+    ]), Color("#38244f"))
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(0, -30 - pulse), p + Vector2(8, -22),
+        p + Vector2(0, -14 + pulse), p + Vector2(-8, -22)
+    ]), Color("#8955d1"))
+    draw_rect(Rect2(p + Vector2(-2, -24 - pulse), Vector2(4, 4)), Color("#ead7ff"))
+    draw_line(p + Vector2(-14, -22), p + Vector2(14, -22), Color("#68458f"), 1.0)
 
 func _draw_forest_edges() -> void:
     for cell in [Vector2(2, 3), Vector2(3, 14), Vector2(16, 3), Vector2(17, 15), Vector2(2, 17), Vector2(15, 18), Vector2(18, 7)]:
@@ -421,7 +445,7 @@ func _draw_title_marks() -> void:
     var gate := _iso(Vector2(8, 10))
     draw_rect(Rect2(gate + Vector2(-18, -24), Vector2(36, 7)), Color("#60432e"))
     draw_rect(Rect2(gate + Vector2(-14, -22), Vector2(28, 3)), Color("#a77a45"))
-    draw_string(ThemeDB.fallback_font, _iso(Vector2(8, 3)) + Vector2(-46, -35), "ELARION TRAINING", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e6d6a8"))
+    draw_string(ThemeDB.fallback_font, _iso(Vector2(8, 3)) + Vector2(-46, -35), "SHADOW TRAINING GROUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e6d6a8"))
 
 func _build_mobile_ui() -> void:
     ui_layer = CanvasLayer.new()
