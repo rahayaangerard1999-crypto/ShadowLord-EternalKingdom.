@@ -111,7 +111,8 @@ namespace ShadowLord {
             var canvasGo=new GameObject("Mobile MMORPG HUD"); var canvas=canvasGo.AddComponent<Canvas>(); canvas.renderMode=RenderMode.ScreenSpaceOverlay; canvasGo.AddComponent<ShadowLordHUD>(); canvasGo.AddComponent<ShadowLordMainMenu>(); canvasGo.AddComponent<ShadowLordArmyPanel>(); canvasGo.AddComponent<ShadowLordInventoryPanel>(); canvasGo.AddComponent<ShadowLordSkillTreePanel>(); canvasGo.AddComponent<ShadowLordTownServiceUI>(); canvasGo.AddComponent<CanvasScaler>().uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize; canvasGo.GetComponent<CanvasScaler>().referenceResolution=new Vector2(1920,1080); canvasGo.AddComponent<GraphicRaycaster>();
             if(!FindObjectOfType<EventSystem>()) new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
             TextLabel(canvas.transform,"SHADOWLORD  •  ETERNAL KINGDOM",new Vector2(0,.94f),new Vector2(1,.99f),30);
-            TextLabel(canvas.transform,"NECROMANCER  Lv. 1     HP 100%     SHADOWS 0",new Vector2(.02f,.87f),new Vector2(.98f,.93f),22);\n            TextLabel(canvas.transform,"HIDDEN QUEST: Explore secret locations",new Vector2(.02f,.78f),new Vector2(.98f,.84f),18);
+            TextLabel(canvas.transform,"NECROMANCER  Lv. 1     HP 100%     SHADOWS 0",new Vector2(.02f,.87f),new Vector2(.98f,.93f),22);
+            TextLabel(canvas.transform,"HIDDEN QUEST: Explore secret locations",new Vector2(.02f,.78f),new Vector2(.98f,.84f),18);
             TextLabel(canvas.transform,"SHADOW VILLAGE  |  Whispering Forest [LOCKED]",new Vector2(.1f,.04f),new Vector2(.9f,.10f),20);
             TextLabel(canvas.transform,"AUTO HUNT     SHADOW ARMY     INVENTORY     QUESTS",new Vector2(.03f,.12f),new Vector2(.97f,.18f),18);
         }
