@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 432 432">
+<defs><linearGradient id="night" x2="0" y2="1"><stop stop-color="#100827"/><stop offset=".55" stop-color="#24104b"/><stop offset="1" stop-color="#070b1c"/></linearGradient><radialGradient id="moon"><stop stop-color="#a74bff" stop-opacity=".75"/><stop offset=".7" stop-color="#6925a9" stop-opacity=".25"/><stop offset="1" stop-color="#4c1789" stop-opacity="0"/></radialGradient></defs>
+<rect width="432" height="432" fill="url(#night)"/><circle cx="216" cy="175" r="178" fill="url(#moon)"/><circle cx="216" cy="156" r="115" fill="none" stroke="#b84cff" stroke-opacity=".55" stroke-width="7"/>
+<g fill="#090d22" stroke="#8e55bd" stroke-width="3"><path d="M0 280h38v-86h22v-39h22v39h20v86h28v-112h22v-42h18v42h20v112h22v-85h20v-40h24v40h18v85h28v-119h20v-50h20v50h18v119h24v152H0Z"/></g>
+<path d="M0 385Q110 340 216 382T432 385V432H0Z" fill="#050817"/>
+<path d="M16 20 28 44 16 68 4 44Z M416 20 428 44 416 68 404 44Z" fill="#f2c66c" opacity=".8"/>
+</svg>
