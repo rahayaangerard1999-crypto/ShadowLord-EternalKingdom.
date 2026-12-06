@@ -196,7 +196,7 @@ func _die(source: Node) -> void:
 		if PlayerProgression.awakened and can_be_shadow:
 			var army := get_tree().get_first_node_in_group("shadow_army")
 			if army != null and army.has_method("raise_shadow"):
-				army.raise_shadow(species, faction, level, max_hp)
+				army.raise_shadow(species, faction, level, max_hp, attack_damage, evolution_stage)
 	defeated.emit(self, source)
 	queue_free()
 
