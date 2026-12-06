@@ -41,6 +41,8 @@ var world_time := 0.0
 var visual_refresh_accumulator := 0.0
 var hud_refresh_accumulator := 0.0
 var panel_refresh_accumulator := 0.0
+var autosave_accumulator := 0.0
+const AUTOSAVE_INTERVAL := 10.0
 var movement_phase := 0.0
 var shadow_formation := "follow"
 var shadows: Array[Dictionary] = []
@@ -80,6 +82,7 @@ func _ready() -> void:
     player_hp = PlayerProgression.hp
     _load_shadows()
     _load_kingdom()
+    _load_world_state()
     _build_mobile_ui()
     queue_redraw()
     await _finish_loading_screen(loading_screen)
@@ -146,6 +149,10 @@ func _finish_loading_screen(layer: CanvasLayer) -> void:
         layer.queue_free()
 
 func _process(delta: float) -> void:
+    autosave_accumulator += delta
+    if autosave_accumulator >= AUTOSAVE_INTERVAL:
+        autosave_accumulator = 0.0
+        _save_game()
     world_time += delta
     if move_axis.length_squared() > 0.0:
         movement_phase += delta * 11.0
@@ -242,6 +249,47 @@ func _process(delta: float) -> void:
     if visual_refresh_accumulator >= 0.033:
         visual_refresh_accumulator = 0.0
         queue_redraw()
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+        _save_game()
+
+func _save_game() -> void:
+    PlayerProgression.save_data()
+    _save_shadows()
+    _save_kingdom()
+    var cfg := ConfigFile.new()
+    cfg.set_value("world", "version", 1)
+    cfg.set_value("world", "player_cell", player_cell)
+    cfg.set_value("world", "slimes", slimes)
+    cfg.set_value("world", "slime_hp", slime_hp)
+    cfg.set_value("world", "slime_hunger", slime_hunger)
+    cfg.set_value("world", "slime_growth", slime_growth)
+    cfg.set_value("world", "slime_wander", slime_wander)
+    cfg.set_value("world", "wild_monsters", wild_monsters)
+    cfg.set_value("world", "wild_respawn_queue", wild_respawn_queue)
+    cfg.set_value("world", "territory_control", territory_control)
+    cfg.set_value("world", "territory_claim_progress", territory_claim_progress)
+    cfg.set_value("world", "wild_monster_reproduction_cooldowns", wild_monster_reproduction_cooldowns)
+    cfg.set_value("world", "slime_reproduction_timer", slime_reproduction_timer)
+    cfg.save("user://shadowlord_world.cfg")
+
+func _load_world_state() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load("user://shadowlord_world.cfg") != OK:
+        return
+    player_cell = cfg.get_value("world", "player_cell", player_cell)
+    slimes = cfg.get_value("world", "slimes", slimes)
+    slime_hp = cfg.get_value("world", "slime_hp", slime_hp)
+    slime_hunger = cfg.get_value("world", "slime_hunger", slime_hunger)
+    slime_growth = cfg.get_value("world", "slime_growth", slime_growth)
+    slime_wander = cfg.get_value("world", "slime_wander", slime_wander)
+    wild_monsters = cfg.get_value("world", "wild_monsters", wild_monsters)
+    wild_respawn_queue = cfg.get_value("world", "wild_respawn_queue", wild_respawn_queue)
+    territory_control = cfg.get_value("world", "territory_control", territory_control)
+    territory_claim_progress = cfg.get_value("world", "territory_claim_progress", territory_claim_progress)
+    wild_monster_reproduction_cooldowns = cfg.get_value("world", "wild_monster_reproduction_cooldowns", wild_monster_reproduction_cooldowns)
+    slime_reproduction_timer = float(cfg.get_value("world", "slime_reproduction_timer", slime_reproduction_timer))
 
 func _iso(cell: Vector2) -> Vector2:
     var viewport_size := get_viewport_rect().size
