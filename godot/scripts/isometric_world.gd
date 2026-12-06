@@ -624,6 +624,7 @@ func _process_shadow_squad(delta: float) -> void:
                 shadow["xp"] = int(shadow.get("xp", 0)) + 6
                 shadows[i] = shadow
                 _level_shadow(i)
+                _save_shadows()
                 shadow = shadows[i]
                 if int(shadow["level"]) > 1:
                     _set_status("%s berlatih: Lv.%d, XP %d" % [str(shadow["species"]), int(shadow["level"]), int(shadow["xp"])])
