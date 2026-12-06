@@ -34,3 +34,13 @@ The world also contains three hidden quest shrines: Echoes Beneath the Roots (le
 - Guild Warden challenge unlocks at Guild Level 2. Defeating the Guild Guardian awards 1,200 player XP, 800 coins, 1 Abyss Sigil, and 500 Guild EXP.
 - Guild name, level, EXP, contribution, quest progress, and boss wins are saved locally with PlayerPrefs.
 - This is a solo/offline guild simulation: membership, chat, invitations, guild wars, and shared online boss instances require a server-authoritative multiplayer backend and are not implemented yet.
+
+
+## Guild roster, ranks, wars and territory (offline simulation)
+
+- Guild roster recruits up to 3 + guild level NPC companions (maximum 10) for 100 coins each. Members have names, roles, levels, and ranks.
+- Guild donations increase contribution; the first recruited member advances from Member to Veteran and Officer at contribution milestones.
+- Guild War is an offline AI-rival simulation, unlocked at Guild Level 2 with at least two recruited members. Outcomes are power-based with a randomized rival power; defeat is possible.
+- Victory claims Ashen Frontier, awards 750 Guild EXP, 600 coins, and 8 Iron Ore, and increments war wins and medals. Defeats are recorded.
+- The Ashen Frontier outpost banner changes appearance when the local guild owns the territory.
+- This is not online PvP: there are no real player guilds, invites, shared roster, territory persistence across accounts, or live siege battles. Those require an authoritative multiplayer backend.
