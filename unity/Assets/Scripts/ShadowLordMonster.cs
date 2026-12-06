@@ -48,7 +48,7 @@ if(IsPackLeader())damage=Mathf.RoundToInt(damage*1.12f);
    foreach(var other in activeMonsters){if(other==null||other==this||other.dying||other.monsterId!=monsterId)continue;float d=Vector3.Distance(transform.position,other.transform.position);if(d<=radius&&(other.level>leader.level||(other.level==leader.level&&other.GetInstanceID()<leader.GetInstanceID())))leader=other;}
    return leader;
   }
-  bool IsPackLeader(){return GetPackLeader()==this;}
+  bool IsPackLeader(){int members=0;foreach(var other in activeMonsters)if(other!=null&&!other.dying&&other.monsterId==monsterId&&Vector3.Distance(transform.position,other.transform.position)<=12f)members++;return members>1&&GetPackLeader()==this;}
   void FindMonsterRival(){
    if(!IsPackLeader()){var leader=GetPackLeader();if(leader!=this&&leader.targetMonster!=null&&!leader.targetMonster.dying){targetMonster=leader.targetMonster;return;}}
    targetMonster=null;float best=10f;
