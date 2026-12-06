@@ -17,7 +17,7 @@ namespace ShadowLord {
    MakeText(panel.transform,"SHADOW ARMY",new Vector2(.04f,.84f),new Vector2(.96f,.98f),23);
    summary=MakeText(panel.transform,"0 / 12 shadows",new Vector2(.05f,.72f),new Vector2(.95f,.82f),17);
    roster=MakeText(panel.transform,"No shadows recruited",new Vector2(.06f,.43f),new Vector2(.94f,.71f),14);roster.alignment=TextAnchor.UpperLeft;
-   modeLabel=MakeText(panel.transform,"FORMATION: HUNT",new Vector2(.05f,.36f),new Vector2(.95f,.42f),14);
+   modeLabel=MakeText(panel.transform,"FORMATION: HUNT",new Vector2(.05f,.36f),new Vector2(.95f,.42f),10);
    MakeButton(panel.transform,"FOLLOW",new Vector2(.04f,.27f),new Vector2(.34f,.35f),()=>SetFormation(ShadowArmyManager.Formation.Follow));
    MakeButton(panel.transform,"GUARD",new Vector2(.36f,.27f),new Vector2(.64f,.35f),()=>SetFormation(ShadowArmyManager.Formation.Guard));
    MakeButton(panel.transform,"HUNT",new Vector2(.66f,.27f),new Vector2(.96f,.35f),()=>SetFormation(ShadowArmyManager.Formation.Hunt));
@@ -42,7 +42,7 @@ namespace ShadowLord {
    string aName=army.army.Count>fusionA?army.army[fusionA].monsterName:"EMPTY";string bName=army.army.Count>fusionB?army.army[fusionB].monsterName:"EMPTY";modeLabel.text="FORMATION: "+army.formation.ToString().ToUpperInvariant()+" | A: "+aName+" | B: "+bName;
    if(army.army.Count==0){roster.text="No shadows recruited yet.\nDefeat monsters to automatically raise their shadows.";return;}
    var lines="";
-   for(int i=0;i<army.army.Count;i++){var s=army.army[i];lines+=(i+1)+". "+(s.bossShadow?"[BOSS] ":"")+"["+army.GetRarityLabel(s)+"] "+s.monsterName+"  Lv."+s.level+"  HP "+Mathf.Max(0,s.hp)+"\n   "+army.GetEvolutionLabel(s)+" | SKILL: "+army.GetShadowSkill(s)+"\n   "+(s.evolutionStage>=2?"MAX EVOLUTION":s.evolutionStage==1?"NEXT: Lv.15 ABYSSAL":"NEXT: Lv.5 AWAKENED")+" | XP "+s.xp+"/"+(s.level*60)+"\n";}
+   for(int i=0;i<army.army.Count;i++){var s=army.army[i];lines+=(i+1)+". "+(s.bossShadow?"[BOSS] ":"")+"["+army.GetRarityLabel(s)+"] "+s.monsterName+"  Lv."+s.level+"  HP "+Mathf.Max(0,s.hp)+"\n   "+army.GetEvolutionLabel(s)+" | SKILL: "+army.GetShadowSkill(s)+"\n   FUSION: "+army.GetFusionLabel(s)+" | "+(s.evolutionStage>=2?"MAX EVOLUTION":s.evolutionStage==1?"NEXT: Lv.15 ABYSSAL":"NEXT: Lv.5 AWAKENED")+" | XP "+s.xp+"/"+(s.level*60)+"\n";}
    roster.text=lines;
   }
   Text MakeText(Transform parent,string value,Vector2 min,Vector2 max,int size){
