@@ -119,18 +119,18 @@ func _refresh_progression_hud() -> void:
 func _combat_action(action: String) -> void:
     if not is_instance_valid(local_player):
         return
-    var combat := local_player.get_node_or_null("NecromancerCombat")
-    if combat == null:
+    var combat_controller := local_player.get_node_or_null("NecromancerCombat")
+    if combat_controller == null:
         return
     match action:
         "attack":
-            combat.basic_attack(local_player)
+            combat_controller.basic_attack(local_player)
             local_player.trigger_attack()
         "bolt":
-            combat.cast_soul_bolt(local_player)
+            combat_controller.cast_soul_bolt(local_player)
             local_player.trigger_attack()
         "nova":
-            combat.cast_dark_nova(local_player)
+            combat_controller.cast_dark_nova(local_player)
             local_player.trigger_attack()
         "follow": shadow_army.set_formation("follow")
         "guard": shadow_army.set_formation("guard")
@@ -956,10 +956,10 @@ func _spawn_local_player() -> void:
     local_player.position = Vector3(0, 0.1, 2)
     add_child(local_player)
     local_player.add_to_group("players")
-    var combat := Node.new()
-    combat.name = "NecromancerCombat"
-    combat.set_script(preload("res://scripts/necromancer_combat.gd"))
-    local_player.add_child(combat)
+    var combat_component := Node.new()
+    combat_component.name = "NecromancerCombat"
+    combat_component.set_script(preload("res://scripts/necromancer_combat.gd"))
+    local_player.add_child(combat_component)
     local_player.state_changed.connect(_on_local_state_changed)
     _refresh_online_player_list()
 
