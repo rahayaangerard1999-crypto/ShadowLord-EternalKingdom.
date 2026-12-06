@@ -21,7 +21,8 @@ var player_hp := 100
 var player_max_hp := 100
 var player_attack_cooldown := 0.0
 var hit_flash := 0.0
-var shadow_follow := true
+var shadow_formation := "follow"
+var shadows: Array[Dictionary] = []
 var ui_layer: CanvasLayer
 var xp_label: Label
 var status_label: Label
@@ -50,6 +51,7 @@ func _process(delta: float) -> void:
         next_cell.y = clampf(next_cell.y, 0.5, MAP_SIZE - 0.5)
         if not _inside_training_wall(next_cell):
             player_cell = next_cell
+    _process_shadow_squad(delta)
     for i in range(slimes.size()):
         slime_attack_timer[i] = maxf(0.0, slime_attack_timer[i] - delta)
         var distance_to_player: float = slimes[i].distance_to(player_cell)
@@ -120,6 +122,8 @@ func _draw() -> void:
     # Simple roaming monsters are deliberately separate from the training props.
     for slime in slimes:
         _draw_slime(_iso(slime))
+    for shadow in shadows:
+        _draw_shadow(_iso(shadow["position"]))
     _draw_player(_iso(player_cell))
     _draw_title_marks()
 
@@ -256,7 +260,9 @@ func _build_mobile_ui() -> void:
     _add_action_button("ATTACK", Vector2(view.x - 190, bottom - 38), Vector2(88, 42), _attack)
     _add_action_button("SOUL", Vector2(view.x - 96, bottom - 38), Vector2(82, 42), _archery)
     _add_action_button("FOLLOW", Vector2(view.x - 190, bottom + 10), Vector2(88, 34), _follow)
-    _add_action_button("HUNT", Vector2(view.x - 96, bottom + 10), Vector2(82, 34), _hunt)
+    _add_action_button("GUARD", Vector2(view.x - 96, bottom + 10), Vector2(82, 34), _guard)
+    _add_action_button("HUNT", Vector2(view.x - 96, bottom + 50), Vector2(82, 34), _hunt)
+    _add_action_button("AWAKEN", Vector2(view.x - 190, bottom + 50), Vector2(88, 34), _awaken)
 
 func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
     var button := Button.new()
@@ -285,11 +291,10 @@ func _attack() -> void:
             slime_hp[i] = maxi(0, slime_hp[i] - 10)
             _set_status("Serangan mengenai slime! Sisa HP %d" % slime_hp[i])
             if slime_hp[i] <= 0:
-                slimes.remove_at(i)
-                slime_hp.remove_at(i)
-                slime_wander.remove_at(i)
-                slime_attack_timer.remove_at(i)
+                _remove_slime(i)
                 _award_xp(12, "Slime dikalahkan! +12 XP")
+                if PlayerProgression.awakened:
+                    _raise_shadow("Forest Slime")
             return
     if player_cell.distance_to(Vector2(6, 7)) < 2.2 or player_cell.distance_to(Vector2(9, 7)) < 2.2 or player_cell.distance_to(Vector2(7, 9)) < 2.2:
         if training_cooldown <= 0.0:
@@ -318,12 +323,93 @@ func _award_xp(amount: int, message: String) -> void:
     _set_status(message)
 
 func _follow() -> void:
-    shadow_follow = true
+    shadow_formation = "follow"
     _set_status("Perintah Shadow: Follow")
 
+func _guard() -> void:
+    shadow_formation = "guard"
+    _set_status("Perintah Shadow: Guard")
+
 func _hunt() -> void:
-    shadow_follow = false
-    _set_status("Perintah Shadow: Hunt — sistem pasukan akan diintegrasikan.")
+    shadow_formation = "hunt"
+    _set_status("Perintah Shadow: Hunt")
+
+func _awaken() -> void:
+    if PlayerProgression.awaken_necromancer():
+        _set_status("KEBANGKITAN! Kekuatan Necromancer terbuka.")
+    elif PlayerProgression.awakened:
+        _set_status("Kekuatan Necromancer sudah terbangkitkan.")
+    else:
+        _set_status("Kebangkitan terbuka pada Level 10. Level saat ini: %d" % PlayerProgression.level)
+
+func _remove_slime(index: int) -> void:
+    if index < 0 or index >= slimes.size():
+        return
+    slimes.remove_at(index)
+    slime_hp.remove_at(index)
+    slime_wander.remove_at(index)
+    slime_attack_timer.remove_at(index)
+
+func _raise_shadow(species: String) -> void:
+    var max_slots := 3 + int(PlayerProgression.level / 10)
+    if shadows.size() >= max_slots:
+        _set_status("Kapasitas Shadow penuh (%d/%d)." % [shadows.size(), max_slots])
+        return
+    shadows.append({"species": species, "level": 1, "hp": 20, "max_hp": 20, "attack": 5, "xp": 0, "position": player_cell + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), "cooldown": 0.0})
+    _set_status("%s berhasil dibangkitkan sebagai Shadow! (%d)" % [species, shadows.size()])
+
+func _process_shadow_squad(delta: float) -> void:
+    for i in range(shadows.size()):
+        var shadow: Dictionary = shadows[i]
+        shadow["cooldown"] = maxf(0.0, float(shadow["cooldown"]) - delta)
+        var destination: Vector2 = player_cell + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 1.25
+        if shadow_formation == "guard":
+            destination = Vector2(8.0, 8.0) + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 2.0
+        elif shadow_formation == "hunt":
+            var prey_index := _nearest_slime_index(shadow["position"])
+            if prey_index >= 0:
+                destination = slimes[prey_index]
+                if shadow["position"].distance_to(destination) < 1.1 and float(shadow["cooldown"]) <= 0.0:
+                    shadow["cooldown"] = 1.2
+                    slime_hp[prey_index] = maxi(0, slime_hp[prey_index] - int(shadow["attack"]))
+                    if slime_hp[prey_index] <= 0:
+                        _remove_slime(prey_index)
+                        shadow["xp"] = int(shadow["xp"]) + 8
+                        _level_shadow(i)
+                        _set_status("Shadow mengalahkan monster saat Hunt.")
+        shadow["position"] = (shadow["position"] as Vector2).lerp(destination, clampf(delta * 3.0, 0.0, 1.0))
+        shadows[i] = shadow
+
+func _nearest_slime_index(from: Vector2) -> int:
+    var best_distance := 7.0
+    var best_index := -1
+    for i in range(slimes.size()):
+        var distance := from.distance_to(slimes[i])
+        if distance < best_distance:
+            best_distance = distance
+            best_index = i
+    return best_index
+
+func _level_shadow(index: int) -> void:
+    if index < 0 or index >= shadows.size():
+        return
+    var shadow: Dictionary = shadows[index]
+    var needed := int(40.0 * pow(float(shadow["level"]), 1.2))
+    if int(shadow["xp"]) >= needed:
+        shadow["xp"] = int(shadow["xp"]) - needed
+        shadow["level"] = int(shadow["level"]) + 1
+        shadow["max_hp"] = int(shadow["max_hp"]) + 8
+        shadow["hp"] = shadow["max_hp"]
+        shadow["attack"] = int(shadow["attack"]) + 2
+        shadows[index] = shadow
+
+func _draw_shadow(p: Vector2) -> void:
+    draw_rect(Rect2(p + Vector2(-9, -2), Vector2(18, 8)), Color("#090b13"))
+    draw_rect(Rect2(p + Vector2(-7, -19), Vector2(14, 18)), Color("#20152f"))
+    draw_rect(Rect2(p + Vector2(-6, -25), Vector2(12, 8)), Color("#302044"))
+    draw_rect(Rect2(p + Vector2(-4, -21), Vector2(3, 2)), Color("#a77aff"))
+    draw_rect(Rect2(p + Vector2(2, -21), Vector2(3, 2)), Color("#a77aff"))
+    draw_line(p + Vector2(8, -15), p + Vector2(13, -3), Color("#8757c5"), 2.0)
 
 func _set_status(message: String) -> void:
     status_text = message
