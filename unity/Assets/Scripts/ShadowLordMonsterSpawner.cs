@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordMonsterSpawner:MonoBehaviour {
-  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;public int bossGuardCount=3;public float bossTerritoryRadius=22f;public string dominantFaction="";public int territoryPressure;public string territoryStatus="Stable";string territoryAttackerFaction="";GameObject territoryMarker;Renderer territoryMarkerRenderer;static readonly List<ShadowLordMonsterSpawner> activeSpawners=new List<ShadowLordMonsterSpawner>();float raidTimer;readonly List<ShadowLordMonster> bossGuards=new List<ShadowLordMonster>();GameObject bossTerritoryMarker;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;float ecologyCycleTimer;float extinctionTimer;float habitatHealth=100f;bool habitatExtinct;string habitatStatus="Thriving";string habitatSaveKey;GameObject habitatNest;Material slimeMat,wolfMat,bossMat;
+  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;public int bossGuardCount=3;public float bossTerritoryRadius=22f;public string dominantFaction="";public int territoryPressure;public string territoryStatus="Stable";string territoryAttackerFaction="";GameObject territoryMarker;Renderer territoryMarkerRenderer;static readonly List<ShadowLordMonsterSpawner> activeSpawners=new List<ShadowLordMonsterSpawner>();float raidTimer;float defenseSpawnCooldown;readonly List<ShadowLordMonster> territoryDefenders=new List<ShadowLordMonster>();readonly List<ShadowLordMonster> bossGuards=new List<ShadowLordMonster>();GameObject bossTerritoryMarker;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;float ecologyCycleTimer;float extinctionTimer;float habitatHealth=100f;bool habitatExtinct;string habitatStatus="Thriving";string habitatSaveKey;GameObject habitatNest;Material slimeMat,wolfMat,bossMat;
   void OnEnable(){if(!activeSpawners.Contains(this))activeSpawners.Add(this);}
 void OnDisable(){activeSpawners.Remove(this);}
 void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
@@ -31,7 +31,7 @@ void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,
    }
    Debug.Log("MONSTER NEST CREATED: "+name+" | faction="+faction);
   }
-  void Update(){if(manualWaves)return;UpdateTerritoryRaids();if(!habitatExtinct&&worldBoss&&string.IsNullOrEmpty(bossId)==false){if(activeWorldBoss==null){ClearBossTerritory();bossRespawnTimer+=Time.deltaTime;if(bossRespawnTimer>=bossRespawnSeconds){bossRespawnTimer=0f;SpawnWorldBoss();Debug.Log("WORLD BOSS RESPAWNED: "+bossId);}}}UpdateHabitatEcology();timer+=Time.deltaTime;float spawnInterval=8f+(100f-habitatHealth)*.18f;if(habitatExtinct||habitatHealth<=0f)spawnInterval=999999f;if(timer>spawnInterval){timer=0;if(!habitatExtinct&&CountLocalMonsters()<maxMonsters)Spawn(GetTerritoryMonsterId());}}
+  void Update(){if(manualWaves)return;if(defenseSpawnCooldown>0f)defenseSpawnCooldown-=Time.deltaTime;UpdateTerritoryRaids();if(!habitatExtinct&&worldBoss&&string.IsNullOrEmpty(bossId)==false){if(activeWorldBoss==null){ClearBossTerritory();bossRespawnTimer+=Time.deltaTime;if(bossRespawnTimer>=bossRespawnSeconds){bossRespawnTimer=0f;SpawnWorldBoss();Debug.Log("WORLD BOSS RESPAWNED: "+bossId);}}}UpdateHabitatEcology();timer+=Time.deltaTime;float spawnInterval=8f+(100f-habitatHealth)*.18f;if(habitatExtinct||habitatHealth<=0f)spawnInterval=999999f;if(timer>spawnInterval){timer=0;if(!habitatExtinct&&CountLocalMonsters()<maxMonsters)Spawn(GetTerritoryMonsterId());}}
   void UpdateHabitatEcology(){ecologyCycleTimer+=Time.deltaTime;if(ecologyCycleTimer<30f)return;ecologyCycleTimer=0f;int population=CountLocalMonsters();if(population==0)habitatHealth-=12f;else if(population<=2)habitatHealth-=7f;else if(population<=4)habitatHealth-=2f;else if(population>=Mathf.CeilToInt(maxMonsters*.75f))habitatHealth+=3f;else habitatHealth+=1f;habitatHealth=Mathf.Clamp(habitatHealth,0f,100f);
   if(habitatHealth<=0f&&population==0&&!habitatExtinct){habitatExtinct=true;extinctionTimer=0f;habitatStatus="Extinct";Debug.Log("HABITAT EXTINCTION: "+name+" | faction="+dominantFaction);}
   if(habitatExtinct){extinctionTimer+=30f;if(extinctionTimer>=90f){habitatExtinct=false;habitatHealth=25f;dominantFaction="slime";territoryPressure=0;territoryStatus="Recolonizing";habitatStatus="Recolonizing";RefreshTerritoryMarker();Debug.Log("HABITAT RECOLONIZATION: "+name+" | pioneer faction=slime");}}else habitatStatus=habitatHealth<20f?"Near extinction":habitatHealth<45f?"Depleted":habitatHealth>80f?"Thriving":"Unstable";
@@ -60,11 +60,25 @@ string GetTerritoryMonsterId(){
   }
   public void RegisterTerritoryRaidSuccess(ShadowLordMonsterSpawner target,int kills,string faction){if(target==null)return;target.ApplyTerritoryPressure(faction,kills);}
   void ApplyTerritoryPressure(string faction,int amount){
-   if(dominantFaction==faction){territoryPressure=0;return;}
+   if(dominantFaction==faction){territoryPressure=0;territoryAttackerFaction="";territoryStatus="Defended";return;}
    if(territoryAttackerFaction!=faction){territoryAttackerFaction=faction;territoryPressure=0;}
    territoryPressure+=amount;territoryStatus="Under attack: "+faction+" ("+territoryPressure+"/6)";
    Debug.Log(name+" territory pressure "+territoryPressure+"/6 from "+faction);
-   if(territoryPressure>=6){dominantFaction=faction;territoryPressure=0;territoryAttackerFaction="";territoryStatus="Conquered by "+faction;zoneLevel+=2;maxMonsters=Mathf.Min(24,maxMonsters+3);habitatHealth=Mathf.Min(100f,habitatHealth+15f);habitatStatus="Rebalancing after conquest";RefreshTerritoryMarker();SaveHabitatState();Debug.Log("TERRITORY CONQUERED: "+name+" is now controlled by "+faction+"!");}
+   if(defenseSpawnCooldown<=0f){SpawnTerritoryDefenders(faction);defenseSpawnCooldown=55f;}
+   if(territoryPressure>=6){
+    dominantFaction=faction;territoryPressure=0;territoryAttackerFaction="";territoryStatus="Conquered by "+faction;zoneLevel+=2;maxMonsters=Mathf.Min(24,maxMonsters+3);habitatHealth=Mathf.Min(100f,habitatHealth+15f);habitatStatus="Rebalancing after conquest";
+    if(habitatNest!=null)Destroy(habitatNest);habitatNest=null;CreateHabitatNest();RefreshTerritoryMarker();SaveHabitatState();
+    Debug.Log("TERRITORY CONQUERED: "+name+" is now controlled by "+faction+"! Nest and future spawns changed faction.");
+   }
+   SaveHabitatState();
+  }
+  void SpawnTerritoryDefenders(string attackerFaction){
+   if(CountLocalMonsters()>=maxMonsters)return;
+   string defenderFaction=string.IsNullOrEmpty(dominantFaction)?GetFactionForId(GetTerritoryMonsterId()):dominantFaction;
+   if(defenderFaction==attackerFaction)return;
+   string defenderId=GetTerritoryMonsterId();int count=Mathf.Min(2,maxMonsters-CountLocalMonsters());
+   for(int i=0;i<count;i++){var guard=Spawn(defenderId,false);if(guard==null)continue;Vector2 offset=Random.insideUnitCircle*5f;guard.transform.position=transform.position+new Vector3(offset.x,0,offset.y);guard.ApplyEcologyRole("territory_guardian");territoryDefenders.Add(guard);}
+   Debug.Log("TERRITORY DEFENSE: "+name+" spawned "+count+" defenders against "+attackerFaction);
   }
   void SpawnWorldBoss(){
    activeWorldBoss=Spawn(bossId);
