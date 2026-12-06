@@ -50,6 +50,7 @@ var inventory_button: Button
 var army_button: Button
 var army_panel: PanelContainer
 var army_label: Label
+var army_stack: VBoxContainer
 var craft_button: Button
 var territory_button: Button
 var territory_panel: PanelContainer
@@ -737,9 +738,12 @@ func _build_mobile_ui() -> void:
     var army_scroll := ScrollContainer.new()
     army_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
     army_panel.add_child(army_scroll)
+    army_stack = VBoxContainer.new()
+    army_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    army_scroll.add_child(army_stack)
     army_label = Label.new()
     army_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    army_scroll.add_child(army_label)
+    army_stack.add_child(army_label)
     inventory_panel = PanelContainer.new()
     inventory_panel.position = Vector2(view.x - 238, 56)
     inventory_panel.custom_minimum_size = Vector2(226, 190)
@@ -811,7 +815,32 @@ func _refresh_army_panel() -> void:
             lines.append("Skill: %s (+%d damage / 6s)" % [str(shadow.get("skill_name", "Shadow Skill")), int(shadow.get("skill_damage", 4))])
             lines.append("Kill: %d" % int(shadow.get("farm_kills", 0)))
             lines.append("Armor: %s" % ("Aktif" if PlayerProgression.crafted_shadow_armor else "Belum ada"))
+            lines.append("Tugas: %s" % _shadow_garrison_name(str(shadow.get("garrison_region", ""))))
     army_label.text = "\n".join(lines)
+    if army_stack:
+        for child in army_stack.get_children():
+            if child != army_label:
+                child.queue_free()
+        for shadow_index in range(shadows.size()):
+            var assignment_button := Button.new()
+            var assigned_region := str(shadows[shadow_index].get("garrison_region", ""))
+            assignment_button.text = "TUGAS #%d: %s (UBAH)" % [shadow_index + 1, _shadow_garrison_name(assigned_region)]
+            assignment_button.pressed.connect(_cycle_shadow_garrison.bind(shadow_index))
+            army_stack.add_child(assignment_button)
+
+func _shadow_garrison_name(region_name: String) -> String:
+    return "Lapangan / Farming" if region_name == "" else "Garnisun: " + region_name
+
+func _cycle_shadow_garrison(index: int) -> void:
+    if index < 0 or index >= shadows.size():
+        return
+    var regions: Array[String] = ["", "Hutan Barat", "Reruntuhan Utara", "Perkemahan Timur", "Lembah Orc"]
+    var current := str(shadows[index].get("garrison_region", ""))
+    var next_index := (regions.find(current) + 1) % regions.size()
+    shadows[index]["garrison_region"] = regions[next_index]
+    _save_shadows()
+    _refresh_army_panel()
+    _set_status("Shadow #%d ditugaskan ke %s." % [index + 1, _shadow_garrison_name(regions[next_index])])
 
 func _toggle_territory_panel() -> void:
     territory_panel.visible = not territory_panel.visible
@@ -1602,7 +1631,12 @@ func _process_shadow_squad(delta: float) -> void:
         shadow["skill_cooldown"] = maxf(0.0, float(shadow.get("skill_cooldown", 0.0)) - delta)
         shadow["training_timer"] = maxf(0.0, float(shadow.get("training_timer", 0.0)) - delta)
         var destination: Vector2 = player_cell + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 1.25
-        if shadow_formation == "guard":
+        var assigned_region := str(shadow.get("garrison_region", ""))
+        if assigned_region != "":
+            var garrison_centers: Dictionary = {"Hutan Barat": Vector2(2.0, 13.0), "Reruntuhan Utara": Vector2(17.0, 5.0), "Perkemahan Timur": Vector2(17.0, 16.0), "Lembah Orc": Vector2(2.0, 17.0)}
+            var garrison_center: Vector2 = garrison_centers.get(assigned_region, player_cell)
+            destination = garrison_center + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 1.1
+        elif shadow_formation == "guard":
             destination = Vector2(8.0, 8.0) + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 2.0
         elif shadow_formation == "train":
             destination = training_spots[i % training_spots.size()]
