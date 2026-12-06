@@ -28,6 +28,11 @@ var xp := 0
 var gold := 500
 var kills := 0
 var quest_claimed := false
+var potions := 3
+var crystals := 0
+var boss_spawned := false
+var boss_defeated := false
+var loot: Array[Dictionary] = []
 var particles: Array[Dictionary] = []
 var damage_texts: Array[Dictionary] = []
 var hud_layer: CanvasLayer
@@ -67,6 +72,7 @@ func _build_mobile_controls() -> void:
     _make_hold_button(root, "▼", Vector2(78, -51), "move_back")
     _make_action_button(root, "✦", Vector2(-194, -100), _cast_skill, Color("#4a9ee8"))
     _make_action_button(root, "⚔", Vector2(-104, -116), _attack, Color("#a83f55"))
+    _make_action_button(root, "✚", Vector2(-194, -188), _use_potion, Color("#3d9b70"))
 
 func _make_hold_button(parent: Control, caption: String, offset: Vector2, action: String) -> void:
     var b := Button.new()
@@ -138,6 +144,7 @@ func _process(delta: float) -> void:
     camera_offset = _iso(hero)
     _update_enemies(delta)
     _update_summon_combat()
+    _update_loot(delta)
     _update_particles(delta)
     save_timer += delta
     if save_timer >= 12.0:
@@ -149,6 +156,8 @@ func _update_enemies(delta: float) -> void:
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) <= 0.0:
+            if str(e.kind) == "boss":
+                continue
             e.respawn = maxf(0.0, float(e.respawn) - delta)
             if float(e.respawn) <= 0.0:
                 e.hp = e.max_hp
@@ -194,7 +203,7 @@ func _update_summon_combat() -> void:
         if float(target.hp) <= 0.0:
             target.respawn = 7.0
             enemies[target_index] = target
-            _register_kill(_screen(Vector2(target.pos)) + Vector2(0,-72))
+            _register_kill(Vector2(target.pos), str(target.kind) == "boss")
 
 func _update_particles(delta: float) -> void:
     for i in range(particles.size() - 1, -1, -1):
@@ -233,7 +242,7 @@ func _attack() -> void:
             if float(e.hp) <= 0.0:
                 e.respawn = 7.0
                 enemies[i] = e
-                _register_kill(hit_pos + Vector2(0, -22))
+                _register_kill(Vector2(e.pos), str(e.kind) == "boss")
     if not hit:
         _spawn_burst(_screen(hero) + Vector2(34, -30), Color("#dceaff"), 5)
     _save_progress()
@@ -255,22 +264,76 @@ func _cast_skill() -> void:
             if float(e.hp) <= 0.0:
                 e.respawn = 7.0
                 enemies[i] = e
-                _register_kill(_screen(Vector2(e.pos)) + Vector2(0, -72))
+                _register_kill(Vector2(e.pos), str(e.kind) == "boss")
     _save_progress()
 
-func _register_kill(at: Vector2) -> void:
+func _register_kill(world_pos: Vector2, is_boss: bool = false) -> void:
     kills += 1
-    xp += 35
-    gold += 18
-    _spawn_text(at, "+35 XP  +18G", Color("#8dffbd"))
+    xp += 35 if not is_boss else 500
+    gold += 18 if not is_boss else 750
+    _spawn_text(_screen(world_pos) + Vector2(0, -72), "+XP  +GOLD", Color("#8dffbd"))
+    _spawn_loot(world_pos, "coin", 12 if not is_boss else 100)
+    if not is_boss and kills % 4 == 0:
+        _spawn_loot(world_pos + Vector2(0.25, 0.15), "potion", 1)
+    if is_boss:
+        boss_defeated = true
+        crystals += 3
+        _spawn_loot(world_pos + Vector2(0.35, 0.0), "crystal", 3)
+        _spawn_text(_screen(hero) + Vector2(0, -112), "DREAD KING DEFEATED!", Color("#ffe28b"))
+        _spawn_burst(_screen(hero), Color("#bd7cff"), 70)
     _check_level_up()
     if not quest_claimed and kills >= 10:
         quest_claimed = true
         xp += 100
         gold += 250
-        _spawn_text(_screen(hero) + Vector2(0, -112), "QUEST COMPLETE! +250G", Color("#ffe28b"))
+        _spawn_text(_screen(hero) + Vector2(0, -112), "HUNT COMPLETE! +250G", Color("#ffe28b"))
         _spawn_burst(_screen(hero), Color("#ffd66e"), 42)
         _check_level_up()
+        if not boss_spawned and not boss_defeated:
+            _spawn_boss()
+    _save_progress()
+
+func _spawn_boss() -> void:
+    if boss_spawned or boss_defeated:
+        return
+    boss_spawned = true
+    enemies.append({"name":"DREAD KING", "kind":"boss", "pos":Vector2(12,4), "spawn_pos":Vector2(12,4), "hp":1100.0, "max_hp":1100.0, "speed":0.25, "damage":16.0, "attack":1.0, "respawn":-1.0})
+    _spawn_text(_screen(Vector2(12,4)) + Vector2(0,-100), "THE DREAD KING AWAKENS", Color("#e1a2ff"))
+    _spawn_burst(_screen(Vector2(12,4)), Color("#a65bdb"), 50)
+
+func _spawn_loot(world_pos: Vector2, kind: String, amount: int) -> void:
+    loot.append({"pos":world_pos, "kind":kind, "amount":amount, "life":35.0, "phase":randf()*TAU})
+
+func _update_loot(delta: float) -> void:
+    for i in range(loot.size()-1,-1,-1):
+        var drop: Dictionary = loot[i]
+        drop.life = float(drop.life) - delta
+        drop.phase = float(drop.phase) + delta * 3.0
+        if Vector2(drop.pos).distance_to(hero) < 0.9:
+            match str(drop.kind):
+                "coin":
+                    gold += int(drop.amount)
+                    _spawn_text(_screen(hero) + Vector2(0,-55), "+%d GOLD" % int(drop.amount), Color("#ffdc7c"))
+                "potion":
+                    potions += int(drop.amount)
+                    _spawn_text(_screen(hero) + Vector2(0,-55), "+1 POTION", Color("#8df0b3"))
+                "crystal":
+                    crystals += int(drop.amount)
+                    _spawn_text(_screen(hero) + Vector2(0,-55), "+%d SHADOW CRYSTAL" % int(drop.amount), Color("#d9a0ff"))
+            loot.remove_at(i)
+            _save_progress()
+        elif float(drop.life) <= 0.0:
+            loot.remove_at(i)
+        else:
+            loot[i] = drop
+
+func _use_potion() -> void:
+    if potions <= 0 or hp >= max_hp:
+        return
+    potions -= 1
+    hp = minf(max_hp, hp + max_hp * 0.45)
+    _spawn_text(_screen(hero) + Vector2(0,-78), "POTION +HP", Color("#8df0b3"))
+    _spawn_burst(_screen(hero), Color("#72e6a3"), 18)
     _save_progress()
 
 func _check_level_up() -> void:
@@ -328,6 +391,8 @@ func _draw_world() -> void:
         _draw_tree(_screen(tree), int(tree.x+tree.y))
     _draw_lantern(_screen(Vector2(9,8)))
     _draw_lantern(_screen(Vector2(14,8)))
+    if kills >= 10 and not boss_spawned and not boss_defeated:
+        _spawn_boss()
 
 func _draw_river_edge() -> void:
     var p := _screen(Vector2(2,14))
@@ -342,6 +407,8 @@ func _draw_actors() -> void:
     for i in range(enemies.size()):
         if float(enemies[i].hp)>0.0:
             actors.append({"pos":enemies[i].pos,"kind":"enemy","index":i})
+    for i in range(loot.size()):
+        actors.append({"pos":loot[i].pos,"kind":"loot","index":i})
     actors.sort_custom(func(a: Dictionary,b: Dictionary): return float(a.pos.x+a.pos.y)<float(b.pos.x+b.pos.y))
     for actor in actors:
         var p := _screen(Vector2(actor.pos))
@@ -351,6 +418,8 @@ func _draw_actors() -> void:
                 draw_arc(p + Vector2(25,-52), 48.0, -1.05, 1.05, 18, Color("#fff0b2", clampf(attack_time / 0.28, 0.0, 1.0)), 5.0)
         elif actor.kind=="summon":
             _draw_summon(p)
+        elif actor.kind=="loot":
+            _draw_loot(p, loot[int(actor.index)])
         else:
             _draw_enemy(p,enemies[int(actor.index)])
 
@@ -379,11 +448,31 @@ func _draw_enemy(p: Vector2, e: Dictionary) -> void:
             size=Vector2(122,96)
     var bob := sin(elapsed*4.0+float(e.pos.x))*2.0
     draw_ellipse(p+Vector2(0,8),Vector2(size.x*0.31,8),Color(0,0,0,0.4))
-    draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false)
+    var boss_tint := Color("#d8a4ff") if str(e.kind) == "boss" else Color.WHITE
+    if str(e.kind) == "boss":
+        size = Vector2(166,174)
+        draw_circle(p+Vector2(0,-72),92.0+sin(elapsed*3.0)*5.0,Color("#9c4bd4",0.13))
+    draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false,boss_tint)
     var ratio := clampf(float(e.hp)/float(e.max_hp),0.0,1.0)
     draw_rect(Rect2(p+Vector2(-31,-size.y-10),Vector2(62,7)),Color("#251b28"),true,3.0)
     draw_rect(Rect2(p+Vector2(-31,-size.y-10),Vector2(62*ratio,7)),Color("#e65c69"),true,3.0)
-    draw_string(ThemeDB.fallback_font,p+Vector2(-42,-size.y-16),str(e.name),HORIZONTAL_ALIGNMENT_CENTER,84,10,Color("#f2e8d3"))
+    var bar_width := 92.0 if str(e.kind) == "boss" else 62.0
+    draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width,7)),Color("#251b28"),true,3.0)
+    draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width*ratio,7)),Color("#b85ce6") if str(e.kind) == "boss" else Color("#e65c69"),true,3.0)
+    draw_string(ThemeDB.fallback_font,p+Vector2(-54,-size.y-16),str(e.name),HORIZONTAL_ALIGNMENT_CENTER,108,10,Color("#f2e8d3"))
+
+func _draw_loot(p: Vector2, drop: Dictionary) -> void:
+    var bob := sin(float(drop.phase))*4.0
+    match str(drop.kind):
+        "coin":
+            draw_circle(p+Vector2(0,bob),9,Color("#f6c95f"))
+            draw_circle(p+Vector2(0,bob),5,Color("#fff0a4"))
+        "potion":
+            draw_rect(Rect2(p+Vector2(-5,-10+bob),Vector2(10,16)),Color("#e75c83"),true,3.0)
+            draw_rect(Rect2(p+Vector2(-3,-14+bob),Vector2(6,5)),Color("#e8d6b5"),true,1.0)
+        "crystal":
+            draw_colored_polygon(PackedVector2Array([p+Vector2(0,-16+bob),p+Vector2(10,-3+bob),p+Vector2(0,12+bob),p+Vector2(-10,-3+bob)]),Color("#bd80ff"))
+            draw_line(p+Vector2(0,-12+bob),p+Vector2(0,8+bob),Color("#f1dfff"),2.0)
 
 func _draw_tree(p: Vector2, seed: int) -> void:
     var scale := 0.82+float(seed%4)*0.10
@@ -429,7 +518,7 @@ func _draw_hud(view: Vector2) -> void:
     draw_string(ThemeDB.fallback_font,Vector2(28,58),"ETERNAL KINGDOM  •  LV.%d" % [level],HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c7d3e0"))
     _draw_bar(Vector2(28,68),panel_w-54,9,hp/max_hp,Color("#e45468"))
     _draw_bar(Vector2(28,82),panel_w-54,6,mana/max_mana,Color("#4aaee8"))
-    draw_string(ThemeDB.fallback_font,Vector2(28,105),"✦ %d     ☠ %d" % [gold, kills],HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#f2d47e"))
+    draw_string(ThemeDB.fallback_font,Vector2(28,105),"✦ %d   ☠ %d   ◆ %d   ✚ %d" % [gold, kills, crystals, potions],HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#f2d47e"))
     var quest_w := minf(220.0,view.x*0.34)
     var qx := view.x-quest_w-14
     draw_rect(Rect2(qx,14,quest_w,66),Color("#101b2b",0.90),true,11.0)
@@ -438,6 +527,14 @@ func _draw_hud(view: Vector2) -> void:
     draw_string(ThemeDB.fallback_font,Vector2(qx+12,57),"Defeat forest creatures",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#d5dfeb"))
     var quest_line := "Reward claimed!" if quest_claimed else "Progress: %d / 10" % [mini(kills, 10)]
     draw_string(ThemeDB.fallback_font,Vector2(qx+12,71),quest_line,HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#9ee3b6"))
+    if boss_spawned and not boss_defeated:
+        for e in enemies:
+            if str(e.kind) == "boss" and float(e.hp) > 0.0:
+                var boss_w := minf(360.0, view.x*0.62)
+                var bx := (view.x-boss_w)*0.5
+                draw_rect(Rect2(bx,view.y*0.12,boss_w,13),Color("#21182a",0.95),true,6.0)
+                draw_rect(Rect2(bx,view.y*0.12,boss_w*clampf(float(e.hp)/float(e.max_hp),0.0,1.0),13),Color("#a95ad8"),true,6.0)
+                draw_string(ThemeDB.fallback_font,Vector2(view.x*0.5-70,view.y*0.12-6),"DREAD KING  •  %d HP" % int(e.hp),HORIZONTAL_ALIGNMENT_CENTER,140,11,Color("#e6c7ff"))
     var xp_w := minf(250.0,view.x*0.38)
     draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w,7),Color("#263244"),true,4.0)
     draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w*float(xp)/float(maxi(1,level*120)),7),Color("#e4bd68"),true,4.0)
@@ -455,6 +552,10 @@ func _save_progress() -> void:
     cfg.set_value("player","kills",kills)
     cfg.set_value("player","hp",hp)
     cfg.set_value("player","quest_claimed",quest_claimed)
+    cfg.set_value("player","potions",potions)
+    cfg.set_value("player","crystals",crystals)
+    cfg.set_value("player","boss_spawned",boss_spawned)
+    cfg.set_value("player","boss_defeated",boss_defeated)
     cfg.save("user://shadow_lord_save.cfg")
 
 func _load_progress() -> void:
@@ -466,6 +567,10 @@ func _load_progress() -> void:
         kills = int(cfg.get_value("player","kills",0))
         hp = float(cfg.get_value("player","hp",100.0))
         quest_claimed = bool(cfg.get_value("player","quest_claimed",false))
+        potions = int(cfg.get_value("player","potions",3))
+        crystals = int(cfg.get_value("player","crystals",0))
+        boss_spawned = bool(cfg.get_value("player","boss_spawned",false))
+        boss_defeated = bool(cfg.get_value("player","boss_defeated",false))
         max_hp = 100.0+float(maxi(0,level-1))*12.0
         hp = clampf(hp,1.0,max_hp)
 
