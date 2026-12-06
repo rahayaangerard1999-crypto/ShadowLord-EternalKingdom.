@@ -51,6 +51,11 @@ var battle_visual: Node3D
 var battle_visual_body: MeshInstance3D
 var battle_visual_hp_fill: MeshInstance3D
 var battle_visual_hp_label: Label3D
+var companion_nodes: Array[Node3D] = []
+var companion_root: Node3D
+
+func _process(delta: float) -> void:
+	_update_hunter_companions(delta)
 
 func _ready() -> void:
 	randomize()
@@ -60,6 +65,7 @@ func _ready() -> void:
 		_add_hunter("Arden", "Warrior", "F")
 		_add_hunter("Lyra", "Archer", "E")
 	_build_hud()
+	_sync_hunter_companions()
 	_ensure_battle_visual()
 	timer = Timer.new()
 	timer.wait_time = HUNT_INTERVAL
@@ -68,6 +74,81 @@ func _ready() -> void:
 	timer.start()
 	_refresh()
 	_log("The kingdom awakens. Your Hunters begin their first patrol.")
+
+func _sync_hunter_companions() -> void:
+	var world := get_parent() as Node3D
+	if world == null:
+		return
+	if not is_instance_valid(companion_root):
+		companion_root = Node3D.new()
+		companion_root.name = "HunterCompanions"
+		world.add_child(companion_root)
+	var active_count := mini(hunters.size(), 4)
+	while companion_nodes.size() > active_count:
+		var old_companion: Node3D = companion_nodes.pop_back()
+		if is_instance_valid(old_companion):
+			old_companion.queue_free()
+	while companion_nodes.size() < active_count:
+		var index := companion_nodes.size()
+		var hunter: Dictionary = hunters[index]
+		var companion := Node3D.new()
+		companion.name = "Hunter_" + str(hunter.get("name", index))
+		var body := MeshInstance3D.new()
+		var body_mesh := CapsuleMesh.new()
+		body_mesh.radius = 0.28
+		body_mesh.height = 1.25
+		body.mesh = body_mesh
+		var material := StandardMaterial3D.new()
+		var hunter_class := str(hunter.get("class", "Warrior"))
+		match hunter_class:
+			"Mage": material.albedo_color = Color(0.35, 0.32, 0.78)
+			"Archer": material.albedo_color = Color(0.25, 0.58, 0.34)
+			"Assassin": material.albedo_color = Color(0.30, 0.30, 0.38)
+			_: material.albedo_color = Color(0.68, 0.36, 0.22)
+		material.metallic = 0.12
+		material.roughness = 0.55
+		body.material_override = material
+		body.position.y = 0.68
+		companion.add_child(body)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.22
+		head_mesh.height = 0.44
+		head.mesh = head_mesh
+		var skin := StandardMaterial3D.new()
+		skin.albedo_color = Color(0.82, 0.67, 0.52)
+		head.material_override = skin
+		head.position.y = 1.42
+		companion.add_child(head)
+		var name_tag := Label3D.new()
+		name_tag.text = str(hunter.get("name", "Hunter")) + "  Lv." + str(hunter.get("level", 1))
+		name_tag.font_size = 24
+		name_tag.outline_size = 5
+		name_tag.position.y = 1.85
+		name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		companion.add_child(name_tag)
+		companion_root.add_child(companion)
+		companion_nodes.append(companion)
+
+func _update_hunter_companions(delta: float) -> void:
+	if companion_nodes.is_empty():
+		return
+	var player := get_parent().get_node_or_null("LocalPlayer") as Node3D
+	if not is_instance_valid(player):
+		return
+	var offsets := [
+		Vector3(-1.15, 0.0, 1.35),
+		Vector3(1.15, 0.0, 1.35),
+		Vector3(-1.9, 0.0, 2.45),
+		Vector3(1.9, 0.0, 2.45)
+	]
+	for index in range(companion_nodes.size()):
+		var companion := companion_nodes[index]
+		if not is_instance_valid(companion):
+			continue
+		var target := player.global_position + player.global_transform.basis * offsets[index]
+		target.y = 0.0
+		companion.global_position = companion.global_position.lerp(target, clampf(delta * 4.0, 0.0, 1.0))
 
 func _ensure_battle_visual() -> void:
 	var world := get_tree().current_scene
@@ -631,6 +712,7 @@ func _on_recruit() -> void:
 	elif grade_roll < 55:
 		chosen_grade = "A"
 	_add_hunter(chosen_name, chosen_class, chosen_grade)
+	_sync_hunter_companions()
 	_log("%s the %s (%s Rank) joined your kingdom." % [chosen_name, chosen_class, chosen_grade])
 	_refresh()
 
