@@ -49,6 +49,11 @@ var shadows: Array[Dictionary] = []
 var ui_layer: CanvasLayer
 var xp_label: Label
 var status_label: Label
+var startup_loading_layer: CanvasLayer
+var startup_loading_progress: ProgressBar
+var startup_loading_subtitle: Label
+var startup_loading_elapsed := 0.0
+var startup_loading_finished := false
 var inventory_panel: PanelContainer
 var inventory_label: Label
 var inventory_button: Button
@@ -76,16 +81,34 @@ var last_siege_report := "Belum ada laporan pengepungan."
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-    var loading_screen := _show_loading_screen()
+    startup_loading_layer = _show_loading_screen()
     await get_tree().process_frame
+
+    _set_loading_stage("MENYIAPKAN KARAKTER...", 12.0)
     player_max_hp = PlayerProgression.max_hp
     player_hp = PlayerProgression.hp
+    await get_tree().process_frame
+
+    _set_loading_stage("MEMUAT PASUKAN SHADOW...", 28.0)
     _load_shadows()
+    await get_tree().process_frame
+
+    _set_loading_stage("MEMUAT KERAJAAN...", 45.0)
     _load_kingdom()
+    await get_tree().process_frame
+
+    _set_loading_stage("MEMUAT DUNIA DAN HABITAT...", 62.0)
     _load_world_state()
+    await get_tree().process_frame
+
+    _set_loading_stage("MENYIAPKAN ANTARMUKA...", 84.0)
     _build_mobile_ui()
     queue_redraw()
-    await _finish_loading_screen(loading_screen)
+    await get_tree().process_frame
+
+    _set_loading_stage("SIAP! MEMASUKI KERAJAAN...", 100.0)
+    await _finish_loading_screen(startup_loading_layer)
+    startup_loading_finished = true
 
 func _show_loading_screen() -> CanvasLayer:
     var layer := CanvasLayer.new()
@@ -109,6 +132,7 @@ func _show_loading_screen() -> CanvasLayer:
     title.add_theme_color_override("font_color", Color("#e7c987"))
     backdrop.add_child(title)
     var subtitle := Label.new()
+    subtitle.name = "LoadingSubtitle"
     subtitle.text = "ETERNAL KINGDOM  •  MEMUAT DUNIA..."
     subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     subtitle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -119,7 +143,9 @@ func _show_loading_screen() -> CanvasLayer:
     subtitle.add_theme_font_size_override("font_size", 12)
     subtitle.add_theme_color_override("font_color", Color("#9eabc2"))
     backdrop.add_child(subtitle)
+    startup_loading_subtitle = subtitle
     var progress := ProgressBar.new()
+    progress.name = "LoadingProgress"
     progress.min_value = 0
     progress.max_value = 100
     progress.value = 12
@@ -130,16 +156,21 @@ func _show_loading_screen() -> CanvasLayer:
     progress.offset_top = 48
     progress.offset_bottom = 62
     layer.add_child(progress)
-    var pulse := create_tween().set_loops()
-    pulse.tween_property(progress, "value", 88.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-    pulse.tween_property(progress, "value", 42.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    startup_loading_progress = progress
     return layer
+
+
+func _set_loading_stage(message: String, percent: float) -> void:
+    if is_instance_valid(startup_loading_subtitle):
+        startup_loading_subtitle.text = "ETERNAL KINGDOM  •  " + message
+    if is_instance_valid(startup_loading_progress):
+        startup_loading_progress.value = clampf(percent, 0.0, 100.0)
 
 
 func _finish_loading_screen(layer: CanvasLayer) -> void:
     if not is_instance_valid(layer):
         return
-    var progress := layer.get_node_or_null("ProgressBar") as ProgressBar
+    var progress := layer.get_node_or_null("LoadingProgress") as ProgressBar
     if progress != null:
         progress.value = 100
     var fade := create_tween()
@@ -149,6 +180,13 @@ func _finish_loading_screen(layer: CanvasLayer) -> void:
         layer.queue_free()
 
 func _process(delta: float) -> void:
+    if not startup_loading_finished and is_instance_valid(startup_loading_layer):
+        startup_loading_elapsed += delta
+        if startup_loading_elapsed >= 20.0:
+            startup_loading_finished = true
+            startup_loading_layer.queue_free()
+            startup_loading_layer = null
+            push_error("Startup loading exceeded 20 seconds; loading overlay was dismissed to avoid an endless loading screen.")
     autosave_accumulator += delta
     if autosave_accumulator >= AUTOSAVE_INTERVAL:
         autosave_accumulator = 0.0
