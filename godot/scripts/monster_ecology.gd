@@ -24,6 +24,8 @@ var poison_remaining := 0.0
 var hunt_xp := 0
 var evolution_stage := 0
 var starvation_clock := 0.0
+var is_alpha := false
+var alpha_check_clock := 0.0
 @export var territory_radius := 18.0
 var patrol_target := Vector3.ZERO
 var patrol_clock := 0.0
@@ -54,7 +56,10 @@ func _process(delta: float) -> void:
 			poison_source = null
 	if think_clock <= 0.0:
 		think_clock = 0.7
+		_update_alpha_status()
 		_choose_target()
+	if is_instance_valid(target) and home_position.distance_to(target.global_position) > territory_radius * 1.35:
+		target = null
 	_ecology(delta)
 	if not is_instance_valid(target):
 		_patrol_territory(delta)
@@ -126,6 +131,27 @@ func _choose_target() -> void:
 		var player := get_tree().get_first_node_in_group("players") as Node3D
 		if is_instance_valid(player) and home_position.distance_to(player.global_position) <= territory_radius and global_position.distance_to(player.global_position) < best + 4.0:
 			target = player
+
+func _update_alpha_status() -> void:
+	alpha_check_clock -= 0.7
+	if alpha_check_clock > 0.0:
+		return
+	alpha_check_clock = 4.0
+	var strongest := self
+	for candidate in get_tree().get_nodes_in_group("monsters"):
+		if candidate == self or not is_instance_valid(candidate) or str(candidate.get("faction")) != faction:
+			continue
+		var ally := candidate as Node3D
+		if ally == null or home_position.distance_to(ally.global_position) > territory_radius:
+			continue
+		var candidate_power := int(candidate.get("level")) * 100 + int(candidate.get("attack_damage"))
+		var strongest_power := int(strongest.get("level")) * 100 + int(strongest.get("attack_damage"))
+		if candidate_power > strongest_power:
+			strongest = candidate
+	is_alpha = strongest == self
+	var labels := get_children().filter(func(child): return child is Label3D)
+	if not labels.is_empty():
+		(labels[0] as Label3D).text = "%s%s Lv.%d" % ["Alpha " if is_alpha else "", species, level]
 
 func _nearby_pack_target() -> Node3D:
 	var shared_target: Node3D
