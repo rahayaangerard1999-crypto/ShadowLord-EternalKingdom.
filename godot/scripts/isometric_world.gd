@@ -22,6 +22,8 @@ var player_max_hp := 100
 var player_attack_cooldown := 0.0
 var mana_regen_accumulator := 0.0
 var hit_flash := 0.0
+var world_time := 0.0
+var movement_phase := 0.0
 var shadow_formation := "follow"
 var shadows: Array[Dictionary] = []
 var ui_layer: CanvasLayer
@@ -37,6 +39,11 @@ func _ready() -> void:
     queue_redraw()
 
 func _process(delta: float) -> void:
+    world_time += delta
+    if move_axis.length_squared() > 0.0:
+        movement_phase += delta * 11.0
+    else:
+        movement_phase = 0.0
     training_cooldown = maxf(0.0, training_cooldown - delta)
     archery_cooldown = maxf(0.0, archery_cooldown - delta)
     player_attack_cooldown = maxf(0.0, player_attack_cooldown - delta)
@@ -57,7 +64,7 @@ func _process(delta: float) -> void:
         var next_cell := player_cell + grid_direction * 2.8 * delta
         next_cell.x = clampf(next_cell.x, 0.5, MAP_SIZE - 0.5)
         next_cell.y = clampf(next_cell.y, 0.5, MAP_SIZE - 0.5)
-        if not _inside_training_wall(next_cell):
+        if _is_walkable_cell(next_cell):
             player_cell = next_cell
     _process_shadow_squad(delta)
     for i in range(slimes.size()):
@@ -106,8 +113,8 @@ func _iso(cell: Vector2) -> Vector2:
     var iso_position := Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
     return viewport_size * 0.5 + (iso_position - map_center) * map_scale
 
-func _inside_training_wall(cell: Vector2) -> bool:
-    # Collision is applied to the wall lines, not to the whole yard interior.
+func _is_walkable_cell(cell: Vector2) -> bool:
+    # True means the destination is clear; false means it overlaps a wall segment.
     # The south gate is the only opening in the enclosure.
     if cell.x <= 5.15 and cell.y >= 4.0 and cell.y <= 10.0:
         return false
@@ -137,6 +144,7 @@ func _draw() -> void:
             var variation := ((x * 13 + y * 7) % 5)
             var grass: Color = [Color("#344b3d"), Color("#38513f"), Color("#3b5542"), Color("#30483a"), Color("#405743")][variation]
             _diamond(_iso(Vector2(x, y)), grass, Color("#24372f"))
+    _draw_ground_details()
     _draw_stone_path()
     _draw_training_walls()
     _draw_training_hall()
@@ -149,6 +157,23 @@ func _draw() -> void:
         _draw_shadow(_iso(shadow["position"]))
     _draw_player(_iso(player_cell))
     _draw_title_marks()
+
+func _draw_ground_details() -> void:
+    # Deterministic tufts, pebbles and moss break up the flat ground without noisy randomness.
+    for y in range(MAP_SIZE):
+        for x in range(MAP_SIZE):
+            var seed_value := x * 31 + y * 17
+            var p := _iso(Vector2(x, y))
+            if seed_value % 4 == 0:
+                var sway := sin(world_time * 1.8 + float(seed_value)) * 1.2
+                draw_line(p + Vector2(-7 + sway, 2), p + Vector2(-9 + sway, -3), Color("#78905b"), 1.2)
+                draw_line(p + Vector2(-3 + sway, 3), p + Vector2(-1 + sway, -2), Color("#91a36a"), 1.2)
+                draw_line(p + Vector2(2 + sway, 3), p + Vector2(5 + sway, -1), Color("#627e50"), 1.2)
+            if seed_value % 9 == 0:
+                draw_rect(Rect2(p + Vector2(13, 3), Vector2(3, 2)), Color("#657068"))
+                draw_rect(Rect2(p + Vector2(16, 4), Vector2(2, 1)), Color("#a09b85"))
+            if seed_value % 13 == 0:
+                draw_rect(Rect2(p + Vector2(-18, 5), Vector2(5, 2)), Color("#263b31"))
 
 func _draw_stone_path() -> void:
     for i in range(5, 12):
@@ -231,21 +256,32 @@ func _draw_forest_edges() -> void:
         draw_rect(Rect2(p + Vector2(-2, -2), Vector2(4, 17)), Color("#36291f"))
 
 func _draw_slime(p: Vector2) -> void:
-    draw_rect(Rect2(p + Vector2(-9, -8), Vector2(18, 10)), Color("#263c35"))
-    draw_rect(Rect2(p + Vector2(-8, -14), Vector2(16, 12)), Color("#6d9c63"))
-    draw_rect(Rect2(p + Vector2(-5, -17), Vector2(10, 5)), Color("#8bbd70"))
-    draw_rect(Rect2(p + Vector2(-4, -10), Vector2(2, 3)), Color("#18251f"))
-    draw_rect(Rect2(p + Vector2(3, -10), Vector2(2, 3)), Color("#18251f"))
+    var bob := sin(world_time * 4.0 + p.x * 0.07) * 2.0
+    var body := p + Vector2(0, bob)
+    draw_ellipse(body + Vector2(0, 0), Vector2(12, 4), Color("#17251f"))
+    draw_rect(Rect2(body + Vector2(-10, -9), Vector2(20, 10)), Color("#263c35"))
+    draw_rect(Rect2(body + Vector2(-9, -15), Vector2(18, 12)), Color("#5f925c"))
+    draw_rect(Rect2(body + Vector2(-7, -17), Vector2(14, 5)), Color("#8bbd70"))
+    draw_rect(Rect2(body + Vector2(-6, -14), Vector2(4, 2)), Color("#a9d58a"))
+    draw_rect(Rect2(body + Vector2(-4, -11), Vector2(2, 3)), Color("#18251f"))
+    draw_rect(Rect2(body + Vector2(3, -11), Vector2(2, 3)), Color("#18251f"))
+    draw_rect(Rect2(body + Vector2(-1, -7), Vector2(3, 1)), Color("#34553c"))
 
 func _draw_player(p: Vector2) -> void:
-    var player_tint := Color("#8e6cc7") if hit_flash > 0.0 else Color("#69519a")
-    draw_rect(Rect2(p + Vector2(-8, -2), Vector2(16, 8)), Color("#171b22"))
-    draw_rect(Rect2(p + Vector2(-6, -19), Vector2(12, 18)), Color("#302b42"))
-    draw_rect(Rect2(p + Vector2(-5, -25), Vector2(10, 8)), Color("#c7a17d"))
-    draw_rect(Rect2(p + Vector2(-6, -28), Vector2(12, 5)), Color("#252331"))
-    draw_rect(Rect2(p + Vector2(-7, -15), Vector2(3, 11)), player_tint)
-    draw_rect(Rect2(p + Vector2(4, -15), Vector2(3, 11)), player_tint)
-    draw_rect(Rect2(p + Vector2(-2, -22), Vector2(2, 2)), Color("#e2c66f"))
+    var player_tint := Color("#a98be5") if hit_flash > 0.0 else Color("#69519a")
+    var bob := absf(sin(movement_phase)) * 2.0 if movement_phase > 0.0 else 0.0
+    var body := p + Vector2(0, -bob)
+    draw_ellipse(p + Vector2(0, 2), Vector2(11, 4), Color("#10151c"))
+    draw_rect(Rect2(body + Vector2(-7, -18), Vector2(14, 17)), Color("#302b42"))
+    draw_rect(Rect2(body + Vector2(-6, -24), Vector2(12, 8)), Color("#c7a17d"))
+    draw_rect(Rect2(body + Vector2(-7, -29), Vector2(14, 6)), Color("#252331"))
+    draw_rect(Rect2(body + Vector2(-9, -17), Vector2(4, 13)), player_tint)
+    draw_rect(Rect2(body + Vector2(5, -17), Vector2(4, 13)), player_tint)
+    draw_rect(Rect2(body + Vector2(-7, -5), Vector2(5, 7)), Color("#242638"))
+    draw_rect(Rect2(body + Vector2(2, -5), Vector2(5, 7)), Color("#242638"))
+    draw_rect(Rect2(body + Vector2(-3, -21), Vector2(2, 2)), Color("#e2c66f"))
+    # A small violet soul-glow makes the Necromancer readable against dark terrain.
+    draw_rect(Rect2(body + Vector2(7, -24), Vector2(2, 2)), Color("#a77aff"))
 
 func _draw_title_marks() -> void:
     var gate := _iso(Vector2(8, 10))
@@ -333,11 +369,16 @@ func _archery() -> void:
     if archery_cooldown > 0.0:
         _set_status("Energi jiwa sedang pulih.")
         return
+    var target := _nearest_slime_index(player_cell)
+    var has_monster_target := target >= 0 and player_cell.distance_to(slimes[target]) <= 5.5
+    var has_training_target := player_cell.distance_to(Vector2(10, 8)) < 4.0
+    if not has_monster_target and not has_training_target:
+        _set_status("Tidak ada target dalam jangkauan Soul Bolt.")
+        return
     if not PlayerProgression.spend_mana(12):
         _set_status("Mana tidak cukup untuk Soul Bolt.")
         return
-    var target := _nearest_slime_index(player_cell)
-    if target >= 0 and player_cell.distance_to(slimes[target]) <= 5.5:
+    if has_monster_target:
         archery_cooldown = 1.0
         slime_hp[target] = maxi(0, slime_hp[target] - 18)
         if slime_hp[target] <= 0:
@@ -348,11 +389,9 @@ func _archery() -> void:
                 _raise_shadow("Forest Slime")
         else:
             _set_status("Soul Bolt mengenai monster! HP tersisa %d" % slime_hp[target])
-    elif player_cell.distance_to(Vector2(10, 8)) < 4.0:
+    else:
         archery_cooldown = 1.0
         _set_status("Soul Bolt: latihan sihir berhasil.")
-    else:
-        _set_status("Tidak ada target dalam jangkauan Soul Bolt.")
 
 func _award_xp(amount: int, message: String) -> void:
     local_xp += amount
