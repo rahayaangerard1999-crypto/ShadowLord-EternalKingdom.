@@ -50,7 +50,7 @@ func _process(delta: float) -> void:
             player_cell = next_cell
     for i in range(slimes.size()):
         slime_attack_timer[i] = maxf(0.0, slime_attack_timer[i] - delta)
-        var distance_to_player := slimes[i].distance_to(player_cell)
+        var distance_to_player: float = slimes[i].distance_to(player_cell)
         if distance_to_player < 4.2:
             if distance_to_player > 0.85:
                 slimes[i] += (player_cell - slimes[i]).normalized() * 1.05 * delta
