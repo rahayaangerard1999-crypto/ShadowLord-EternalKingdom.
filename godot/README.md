@@ -1,38 +1,23 @@
 # ShadowLord: Eternal Kingdom
 
-A 3D online fantasy RPG prototype built with Godot 4.
+A mobile-first 3D open-world fantasy RPG being migrated from the existing Unity prototype to Godot 4.4.1. The original Unity branch remains preserved as the migration source.
 
-## Current prototype
-- Third-person 3D player controller.
-- Keyboard and on-screen touch movement controls.
-- Simple fantasy test arena.
-- ENet host/join multiplayer foundation.
-- Dedicated-server command-line mode.
+## Migration
+See [MIGRATION_FROM_UNITY.md](MIGRATION_FROM_UNITY.md) for the source-to-Godot feature map, preserved gameplay requirements and migration order.
 
-## Requirements
-- Godot 4.4.1 (standard build).
-- Android export templates for Android APK export.
-- Android SDK command-line tools and JDK 17.
+## Current Godot foundation
+- Godot 4.4.1, Android export pipeline, GL Compatibility renderer.
+- Third-person player controller and touch input foundation.
+- ENet host/join and dedicated-server foundation.
+- Existing startup/loading UI and audio manager.
+- Initial Godot-side Necromancer combat script scaffold: `scripts/necromancer_combat.gd`.
+- Player visual identity changed from Warrior to Necromancer.
 
-## Open the project
-Open this folder in Godot: `godot/`.
+## Gameplay target
+One playable class: Necromancer. Preserve the Unity prototype's combat, progression, monster-derived shadows, shadow commands, monster ecology, open-world regions, gathering/loot/economy, guilds and kingdom invasions. The game is not feature-complete until each system has been ported, connected to scenes and tested.
 
-## Run locally
-Press Play in the Godot editor. Choose **Host Game (LAN)** on one device, then enter the host's LAN IP on another device and choose **Join Server**. Both devices must be on a network that allows UDP traffic on port 7777.
+## Build
+Open `godot/` in Godot 4.4.1. Android APK builds run through `.github/workflows/godot-android.yml` on `godot-migration` as well as the existing branches.
 
-For a dedicated server, run the project with the user argument `--server` on a machine reachable by clients. Configure the firewall/router to allow UDP port 7777.
-
-## Android
-Use Project > Export > Android and export the preset named **Android**. The APK targets arm64 Android devices and requests Internet permission.
-
-## Important multiplayer note
-This is an early networking foundation, not a production MMO backend. ENet host/join currently uses direct IP connectivity. Public online play requires a reachable server, a stable hosting provider, server monitoring, account/authentication, persistence, anti-cheat, and security hardening. Never expose a development server with sensitive credentials.
-
-## Next milestones
-1. Add character selection, animations, and a real environment.
-2. Add server-authoritative combat, monsters, and loot.
-3. Add account/login and persistent player data.
-4. Deploy a dedicated server and test real internet multiplayer.
-
-
-Build pipeline is maintained in `.github/workflows/godot-android.yml` and runs on changes to this project.
+## Important
+The existing Godot APK is an earlier prototype, not the completed migrated Unity game. Multiplayer remains a development foundation rather than a production MMO backend.
