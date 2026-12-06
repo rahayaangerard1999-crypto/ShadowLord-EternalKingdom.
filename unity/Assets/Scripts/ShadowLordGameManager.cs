@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 namespace ShadowLord {
- [Serializable] public class PlayerSaveData { public string playerName="Necromancer"; public int level=1,xp=0,coins=250; public int hp=100,maxHp=100,mana=100,maxMana=100; public int slimeGel=0,wolfFang=0,ironOre=0,herbs=3,abyssSigils=0; public string equippedWeapon=""; public string equippedArmor=""; public string equippedAccessory=""; public List<string> completedQuests=new List<string>(); }
+ [Serializable] public class PlayerSaveData { public string playerName="Necromancer"; public int level=1,xp=0,coins=250; public int hp=100,maxHp=100,mana=100,maxMana=100; public int slimeGel=0,wolfFang=0,ironOre=0,herbs=3,abyssSigils=0; public string equippedWeapon=""; public string equippedArmor=""; public string equippedAccessory=""; public int skillPoints=0,darkMagicRank=0,soulMagicRank=0,shadowSummoningRank=0; public List<string> completedQuests=new List<string>(); }
  public sealed class ShadowLordGameManager:MonoBehaviour {
   public static ShadowLordGameManager Instance {get;private set;} public PlayerSaveData data=new PlayerSaveData();
   public int XpToNext=>100+data.level*60;
@@ -10,13 +10,13 @@ namespace ShadowLord {
   public int ArmorReduction=>data.equippedArmor=="bone_armor"?3:data.equippedArmor=="abyss_armor"?7:0;
   public int AccessoryHpBonus=>data.equippedAccessory=="soul_ring"?30:data.equippedAccessory=="abyss_amulet"?60:0;
   public int AccessoryManaBonus=>data.equippedAccessory=="soul_ring"?25:data.equippedAccessory=="abyss_amulet"?50:0;
-  public int EffectiveMaxHp=>data.maxHp+AccessoryHpBonus; public int EffectiveMaxMana=>data.maxMana+AccessoryManaBonus;
+  public int EffectiveMaxHp=>data.maxHp+AccessoryHpBonus; public int EffectiveMaxMana=>data.maxMana+AccessoryManaBonus+data.soulMagicRank*10;\n  public float DarkMagicMultiplier=>1f+data.darkMagicRank*.12f; public int SoulBoltCost=>Mathf.Max(5,15-data.soulMagicRank*2); public int DarkNovaCost=>Mathf.Max(12,35-data.soulMagicRank*3); public int MaxShadowSlots=>12+data.shadowSummoningRank; public float ShadowPowerMultiplier=>1f+data.shadowSummoningRank*.10f;
   void Awake(){if(Instance!=null&&Instance!=this){Destroy(gameObject);return;}Instance=this;Load();}
   void Update(){if(data.hp<=0){data.hp=data.maxHp/2;data.mana=data.maxMana/2;data.coins=Mathf.Max(0,data.coins-data.coins/10);var player=GameObject.FindGameObjectWithTag("Player");if(player)player.transform.position=new Vector3(0,0,5);Save();}}
-  public void AddXp(int amount){data.xp+=Mathf.Max(0,amount);while(data.xp>=XpToNext){data.xp-=XpToNext;data.level++;data.maxHp+=15;data.hp=data.maxHp;Debug.Log("Level up! "+data.level);}Save();}
+  public void AddXp(int amount){data.xp+=Mathf.Max(0,amount);while(data.xp>=XpToNext){data.xp-=XpToNext;data.level++;data.skillPoints++;data.maxHp+=15;data.hp=data.maxHp;Debug.Log("Level up! "+data.level+" | Skill point +1");}Save();}
   public void AddCoins(int amount){data.coins=Mathf.Max(0,data.coins+amount);Save();}
   public void AddItem(string id,int amount){switch(id){case "slime_gel":data.slimeGel+=amount;break;case "wolf_fang":data.wolfFang+=amount;break;case "iron_ore":data.ironOre+=amount;break;case "healing_herb":data.herbs+=amount;break;case "abyss_sigil":data.abyssSigils+=amount;break;}Save();}
-  public bool EquipItem(string slot,string id){if(slot=="weapon"&&(id=="shadow_staff"||id=="abyss_staff"))data.equippedWeapon=id;else if(slot=="armor"&&(id=="bone_armor"||id=="abyss_armor"))data.equippedArmor=id;else if(slot=="accessory"&&(id=="soul_ring"||id=="abyss_amulet"))data.equippedAccessory=id;else return false;Save();return true;}
+  public bool SpendSkillPoint(string branch){if(data.skillPoints<=0)return false;if(branch=="dark"&&data.darkMagicRank<5)data.darkMagicRank++;else if(branch=="soul"&&data.soulMagicRank<5)data.soulMagicRank++;else if(branch=="shadow"&&data.shadowSummoningRank<5)data.shadowSummoningRank++;else return false;data.skillPoints--;Save();return true;}\n  public bool EquipItem(string slot,string id){if(slot=="weapon"&&(id=="shadow_staff"||id=="abyss_staff"))data.equippedWeapon=id;else if(slot=="armor"&&(id=="bone_armor"||id=="abyss_armor"))data.equippedArmor=id;else if(slot=="accessory"&&(id=="soul_ring"||id=="abyss_amulet"))data.equippedAccessory=id;else return false;Save();return true;}
   public bool BuyAndEquip(string slot,string id,int price){if(price<0||data.coins<price)return false;if(!SpendCoins(price))return false;return EquipItem(slot,id);}
   public bool SpendCoins(int amount){if(amount<0||data.coins<amount)return false;data.coins-=amount;Save();return true;}
   public void Save(){PlayerPrefs.SetString("shadowlord_save",JsonUtility.ToJson(data));PlayerPrefs.Save();}
