@@ -10,6 +10,7 @@ namespace ShadowLord {
   public void Configure(string id,string title,int lv,int health,int xp,int coins,string drop,bool isBoss=false){monsterId=id;displayName=title;level=lv;maxHp=health;hp=health;xpReward=xp;coinReward=coins;dropId=drop;boss=isBoss;}
   void Start(){hp=maxHp;breedingTimer=Random.Range(35f,75f);homePosition=transform.position;if(boss)habitatLeash=48f;ChooseWanderTarget();var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
   public void SetSpawner(ShadowLordMonsterSpawner spawner){ownerSpawner=spawner;}
+  public bool IsOwnedBy(ShadowLordMonsterSpawner spawner){return ownerSpawner==spawner;}
 public void SetRaidTarget(Vector3 destination){raidTargetPosition=destination;isRaiding=true;raidReached=false;raidKills=0;habitatLeash=100f;}
 public bool IsRaiding=>isRaiding;
 void RegisterRaidKill(ShadowLordMonster victim){if(!isRaiding||victim==null||victim.ownerSpawner==ownerSpawner)return;raidKills++;if(raidKills>=3){isRaiding=false;if(ownerSpawner!=null)ownerSpawner.RegisterTerritoryRaidSuccess(victim.ownerSpawner,raidKills,GetFaction());}}
