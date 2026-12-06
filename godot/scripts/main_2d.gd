@@ -9,6 +9,7 @@ const SUMMON_TEX: Texture2D = preload("res://assets/2d/spirit_wolf.svg")
 const SLIME_TEX: Texture2D = preload("res://assets/2d/forest_slime.svg")
 const GOBLIN_TEX: Texture2D = preload("res://assets/2d/ash_goblin.svg")
 const WOLF_TEX: Texture2D = preload("res://assets/2d/dusk_wolf.svg")
+const BOSS_TEX: Texture2D = preload("res://assets/2d/dread_king.svg")
 
 var hero := Vector2(11.0, 11.0)
 var summon := Vector2(9.8, 12.0)
@@ -444,12 +445,14 @@ func _draw_enemy(p: Vector2, e: Dictionary) -> void:
         "wolf":
             tex=WOLF_TEX
             size=Vector2(122,96)
+        "boss":
+            tex=BOSS_TEX
+            size=Vector2(166,186)
     var bob := sin(elapsed*4.0+float(e.pos.x))*2.0
     draw_ellipse(p+Vector2(0,8),Vector2(size.x*0.31,8),Color(0,0,0,0.4))
     var boss_tint := Color("#d8a4ff") if str(e.kind) == "boss" else Color.WHITE
     if str(e.kind) == "boss":
-        size = Vector2(166,174)
-        draw_circle(p+Vector2(0,-72),92.0+sin(elapsed*3.0)*5.0,Color("#9c4bd4",0.13))
+        draw_circle(p+Vector2(0,-78),92.0+sin(elapsed*3.0)*5.0,Color("#9c4bd4",0.13))
     draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false,boss_tint)
     var ratio := clampf(float(e.hp)/float(e.max_hp),0.0,1.0)
     draw_rect(Rect2(p+Vector2(-31,-size.y-10),Vector2(62,7)),Color("#251b28"),true,3.0)
