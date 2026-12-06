@@ -821,6 +821,75 @@ func _process_shadow_squad(delta: float) -> void:
         shadow["position"] = current_position.lerp(destination, clampf(delta * 3.0, 0.0, 1.0))
         shadows[i] = shadow
 
+func _process_wild_monsters(delta: float) -> void:
+    for i in range(wild_monsters.size()):
+        var monster: Dictionary = wild_monsters[i]
+        monster["cooldown"] = maxf(0.0, float(monster.get("cooldown", 0.0)) - delta)
+        var position: Vector2 = monster["position"]
+        var distance := position.distance_to(player_cell)
+        if distance < 4.0:
+            if distance > 0.85:
+                position += (player_cell - position).normalized() * float(monster["speed"]) * delta
+            elif float(monster["cooldown"]) <= 0.0:
+                monster["cooldown"] = 1.8
+                PlayerProgression.take_damage(int(monster["attack"]))
+                player_hp = PlayerProgression.hp
+                hit_flash = 0.18
+                _set_status("%s menyerang! HP %d/%d" % [str(monster["species"]), player_hp, player_max_hp])
+        else:
+            monster["wander"] = float(monster.get("wander", 0.0)) + delta
+            if float(monster["wander"]) >= 3.2:
+                monster["wander"] = 0.0
+                position += Vector2(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
+        position.x = clampf(position.x, 0.7, MAP_SIZE - 0.7)
+        position.y = clampf(position.y, 0.7, MAP_SIZE - 0.7)
+        monster["position"] = position
+        wild_monsters[i] = monster
+
+func _nearest_wild_monster_index(from: Vector2) -> int:
+    var best_distance := 7.0
+    var best_index := -1
+    for i in range(wild_monsters.size()):
+        var distance: float = from.distance_to(wild_monsters[i]["position"])
+        if distance < best_distance:
+            best_distance = distance
+            best_index = i
+    return best_index
+
+func _grant_wild_loot(species: String) -> void:
+    var reward_item := "wolf_pelt" if species.to_lower().contains("wolf") else "bone_shard" if species.to_lower().contains("skeleton") else "raider_token" if species.to_lower().contains("goblin") else "orc_fang"
+    var gold_drop := randi_range(4, 9)
+    PlayerProgression.add_gold(gold_drop)
+    PlayerProgression.add_item(reward_item, 1)
+    _set_status("Loot %s: +%d Gold, +1 %s" % [species, gold_drop, reward_item.replace("_", " ").capitalize()])
+
+func _draw_wild_monster(p: Vector2, species: String) -> void:
+    var bob := sin(world_time * 3.4 + p.x * 0.05) * 1.5
+    var body := p + Vector2(0, bob)
+    _draw_ground_ellipse(p + Vector2(0, 2), Vector2(12, 4), Color("#10151a"))
+    if species.to_lower().contains("wolf"):
+        draw_colored_polygon(PackedVector2Array([body + Vector2(-13, -5), body + Vector2(-10, -14), body + Vector2(-5, -12), body + Vector2(0, -18), body + Vector2(7, -13), body + Vector2(13, -8), body + Vector2(10, -2), body + Vector2(-8, -2)]), Color("#59616a"))
+        draw_colored_polygon(PackedVector2Array([body + Vector2(-8, -13), body + Vector2(-12, -22), body + Vector2(-3, -16)]), Color("#737b82"))
+        draw_rect(Rect2(body + Vector2(5, -12), Vector2(3, 2)), Color("#e6a35b"))
+    elif species.to_lower().contains("skeleton"):
+        draw_rect(Rect2(body + Vector2(-6, -20), Vector2(12, 17)), Color("#b8b49e"))
+        draw_rect(Rect2(body + Vector2(-5, -29), Vector2(10, 9)), Color("#d2cdb4"))
+        draw_rect(Rect2(body + Vector2(-3, -26), Vector2(2, 2)), Color("#a34c55"))
+        draw_rect(Rect2(body + Vector2(2, -26), Vector2(2, 2)), Color("#a34c55"))
+        draw_line(body + Vector2(-5, -4), body + Vector2(-9, 3), Color("#c2bea9"), 3.0)
+        draw_line(body + Vector2(5, -4), body + Vector2(9, 3), Color("#c2bea9"), 3.0)
+    elif species.to_lower().contains("goblin"):
+        draw_rect(Rect2(body + Vector2(-7, -17), Vector2(14, 15)), Color("#557b48"))
+        draw_rect(Rect2(body + Vector2(-6, -25), Vector2(12, 9)), Color("#739b58"))
+        draw_colored_polygon(PackedVector2Array([body + Vector2(-5, -24), body + Vector2(-13, -28), body + Vector2(-5, -20)]), Color("#739b58"))
+        draw_rect(Rect2(body + Vector2(-4, -22), Vector2(2, 2)), Color("#f1d47a"))
+        draw_rect(Rect2(body + Vector2(3, -22), Vector2(2, 2)), Color("#f1d47a"))
+    else:
+        draw_rect(Rect2(body + Vector2(-10, -22), Vector2(20, 20)), Color("#665044"))
+        draw_rect(Rect2(body + Vector2(-8, -31), Vector2(16, 11)), Color("#80634c"))
+        draw_colored_polygon(PackedVector2Array([body + Vector2(-7, -29), body + Vector2(-13, -38), body + Vector2(-3, -31)]), Color("#9b7954"))
+        draw_rect(Rect2(body + Vector2(-5, -27), Vector2(3, 2)), Color("#f0a64c"))
+        draw_rect(Rect2(body + Vector2(3, -27), Vector2(3, 2)), Color("#f0a64c"))
 func _nearest_slime_index(from: Vector2) -> int:
     var best_distance := 7.0
     var best_index := -1
