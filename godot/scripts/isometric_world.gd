@@ -11,6 +11,10 @@ var player_cell := Vector2(8.0, 8.0)
 var camera_cell := Vector2(8.0, 8.0)
 var attack_effect_timer := 0.0
 var move_axis := Vector2.ZERO
+var move_velocity := Vector2.ZERO
+const PLAYER_MOVE_SPEED := 2.35
+const PLAYER_ACCELERATION := 10.0
+const PLAYER_DECELERATION := 15.0
 var joystick_active := false
 var joystick_touch_index := -1
 var joystick_vector := Vector2.ZERO
@@ -203,10 +207,10 @@ func _process(delta: float) -> void:
         autosave_accumulator = 0.0
         _save_game()
     world_time += delta
-    camera_cell = camera_cell.lerp(player_cell, 1.0 - exp(-delta * 9.0))
+    camera_cell = camera_cell.lerp(player_cell, 1.0 - exp(-delta * 12.0))
     attack_effect_timer = maxf(0.0, attack_effect_timer - delta)
     if move_axis.length_squared() > 0.0:
-        movement_phase += delta * 11.0
+        movement_phase += delta * 8.0 * move_velocity.length() / PLAYER_MOVE_SPEED
     else:
         movement_phase = 0.0
     training_cooldown = maxf(0.0, training_cooldown - delta)
@@ -224,10 +228,15 @@ func _process(delta: float) -> void:
         float(held["down"]) - float(held["up"])
     )
     move_axis = (keyboard_axis + joystick_vector).limit_length(1.0)
+    var target_velocity := Vector2.ZERO
     if move_axis.length_squared() > 0.0:
-        # Screen-space directions are converted into isometric grid movement.
+        # Convert screen-space input to isometric movement while preserving analog magnitude.
         var grid_direction := Vector2(move_axis.x + move_axis.y, move_axis.y - move_axis.x).normalized()
-        var movement := grid_direction * 4.6 * delta
+        target_velocity = grid_direction * PLAYER_MOVE_SPEED * move_axis.length()
+    var response := PLAYER_ACCELERATION if move_axis.length_squared() > 0.0 else PLAYER_DECELERATION
+    move_velocity = move_velocity.move_toward(target_velocity, response * delta)
+    if move_velocity.length_squared() > 0.0001:
+        var movement := move_velocity * delta
         var next_cell := player_cell + movement
         next_cell.x = clampf(next_cell.x, 0.5, MAP_SIZE - 0.5)
         next_cell.y = clampf(next_cell.y, 0.5, MAP_SIZE - 0.5)
@@ -307,9 +316,8 @@ func _process(delta: float) -> void:
         if kingdom_panel and kingdom_panel.visible:
             _refresh_kingdom_panel()
     visual_refresh_accumulator += delta
-    if visual_refresh_accumulator >= 0.033:
-        visual_refresh_accumulator = 0.0
-        queue_redraw()
+    # Let Godot redraw on every rendered frame; the old 30 FPS redraw gate caused visible judder.
+    queue_redraw()
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
