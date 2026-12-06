@@ -18,6 +18,7 @@ var elapsed := 0.0
 var attack_cooldown := 0.0
 var attack_time := 0.0
 var skill_cooldown := 0.0
+var summon_attack_cooldown := 0.0
 var hp := 100.0
 var max_hp := 100.0
 var mana := 80.0
@@ -121,6 +122,8 @@ func _process(delta: float) -> void:
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     attack_time = maxf(0.0, attack_time - delta)
     skill_cooldown = maxf(0.0, skill_cooldown - delta)
+    summon_attack_cooldown = maxf(0.0, summon_attack_cooldown - delta)
+    mana = minf(max_mana, mana + 2.5 * delta)
     var raw := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
     if joystick_vector.length() > raw.length():
         raw = joystick_vector
@@ -133,6 +136,7 @@ func _process(delta: float) -> void:
     summon = summon.lerp(hero + Vector2(-0.72, 0.88), clampf(delta * 4.8, 0.0, 1.0))
     camera_offset = _iso(hero)
     _update_enemies(delta)
+    _update_summon_combat()
     _update_particles(delta)
     save_timer += delta
     if save_timer >= 12.0:
@@ -162,6 +166,31 @@ func _update_enemies(delta: float) -> void:
                 _spawn_text(_screen(hero), "RETURN TO KINGDOM", Color("#f4d58e"))
         enemies[i] = e
 
+func _update_summon_combat() -> void:
+    if summon_attack_cooldown > 0.0:
+        return
+    var target_index := -1
+    var nearest := 1.9
+    for i in range(enemies.size()):
+        var e: Dictionary = enemies[i]
+        if float(e.hp) > 0.0:
+            var distance := Vector2(e.pos).distance_to(summon)
+            if distance < nearest:
+                nearest = distance
+                target_index = i
+    if target_index >= 0:
+        var target: Dictionary = enemies[target_index]
+        target.hp = maxf(0.0, float(target.hp) - 12.0)
+        enemies[target_index] = target
+        summon_attack_cooldown = 1.1
+        _spawn_burst(_screen(Vector2(target.pos)) + Vector2(0,-24), Color("#65dfff"), 5)
+        if float(target.hp) <= 0.0:
+            kills += 1
+            xp += 35
+            gold += 18
+            _spawn_text(_screen(Vector2(target.pos)) + Vector2(0,-72), "+35 XP  +18G", Color("#8dffbd"))
+            _check_level_up()
+
 func _update_particles(delta: float) -> void:
     for i in range(particles.size() - 1, -1, -1):
         var p: Dictionary = particles[i]
@@ -184,6 +213,8 @@ func _attack() -> void:
         return
     attack_cooldown = 0.42
     attack_time = 0.28
+    if has_node("/root/AudioManager"):
+        AudioManager.play_combat()
     var hit := false
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
@@ -209,6 +240,8 @@ func _cast_skill() -> void:
         return
     skill_cooldown = 5.0
     mana -= 25.0
+    if has_node("/root/AudioManager"):
+        AudioManager.play_success()
     _spawn_burst(_screen(hero), Color("#70dfff"), 34)
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
@@ -362,10 +395,10 @@ func _draw_lantern(p: Vector2) -> void:
 func _draw_effects() -> void:
     for p in particles:
         var alpha := clampf(float(p.life)/float(p.max_life),0.0,1.0)
-        draw_circle(Vector2(p.pos),float(p.size)*alpha,Color(p.color).lerp(Color.WHITE,0.2).with_alpha(alpha))
+        draw_circle(Vector2(p.pos),float(p.size)*alpha,Color(Color(p.color).lerp(Color.WHITE,0.2).r, Color(Color(p.color).lerp(Color.WHITE,0.2).g, Color(Color(p.color).lerp(Color.WHITE,0.2).b, alpha))
     for d in damage_texts:
         var alpha := clampf(float(d.life),0.0,1.0)
-        draw_string(ThemeDB.fallback_font,Vector2(d.pos),str(d.text),HORIZONTAL_ALIGNMENT_CENTER,-1,16,Color(d.color).with_alpha(alpha))
+        draw_string(ThemeDB.fallback_font,Vector2(d.pos),str(d.text),HORIZONTAL_ALIGNMENT_CENTER,-1,16,Color(Color(d.color).r, Color(d.color).g, Color(d.color).b, alpha))
 
 func _draw_hud(view: Vector2) -> void:
     var panel_w := minf(300.0,view.x*0.48)
