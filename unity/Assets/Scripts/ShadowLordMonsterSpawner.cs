@@ -49,3 +49,4 @@ namespace ShadowLord {
    m.Configure(id,id.Replace("_"," "),lv,hp,id=="slime"?25:lv*(boss?100:40),lv*8,id=="slime"?"slime_gel":wolf?"wolf_fang":"iron_ore",boss);
   }
 }
+}
