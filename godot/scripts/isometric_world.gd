@@ -31,6 +31,7 @@ func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     player_max_hp = PlayerProgression.max_hp
     player_hp = PlayerProgression.hp
+    _load_shadows()
     _build_mobile_ui()
     queue_redraw()
 
@@ -356,6 +357,7 @@ func _raise_shadow(species: String) -> void:
         _set_status("Kapasitas Shadow penuh (%d/%d)." % [shadows.size(), max_slots])
         return
     shadows.append({"species": species, "level": 1, "hp": 20, "max_hp": 20, "attack": 5, "xp": 0, "position": player_cell + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), "cooldown": 0.0})
+    _save_shadows()
     _set_status("%s berhasil dibangkitkan sebagai Shadow! (%d)" % [species, shadows.size()])
 
 func _process_shadow_squad(delta: float) -> void:
@@ -377,6 +379,7 @@ func _process_shadow_squad(delta: float) -> void:
                         shadow["xp"] = int(shadow["xp"]) + 8
                         _level_shadow(i)
                         shadow = shadows[i]
+                        _save_shadows()
                         _set_status("Shadow mengalahkan monster saat Hunt.")
         var current_position: Vector2 = shadow["position"]
         shadow["position"] = current_position.lerp(destination, clampf(delta * 3.0, 0.0, 1.0))
@@ -404,6 +407,24 @@ func _level_shadow(index: int) -> void:
         shadow["hp"] = shadow["max_hp"]
         shadow["attack"] = int(shadow["attack"]) + 2
         shadows[index] = shadow
+        _save_shadows()
+
+func _save_shadows() -> void:
+    var cfg := ConfigFile.new()
+    cfg.set_value("army", "shadows", shadows)
+    cfg.set_value("army", "formation", shadow_formation)
+    cfg.save("user://shadowlord_shadows.cfg")
+
+func _load_shadows() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load("user://shadowlord_shadows.cfg") != OK:
+        return
+    var saved: Array = cfg.get_value("army", "shadows", [])
+    for entry in saved:
+        if entry is Dictionary and entry.has("species") and entry.has("position"):
+            entry["cooldown"] = 0.0
+            shadows.append(entry)
+    shadow_formation = str(cfg.get_value("army", "formation", "follow"))
 
 func _draw_shadow(p: Vector2) -> void:
     draw_rect(Rect2(p + Vector2(-9, -2), Vector2(18, 8)), Color("#090b13"))
