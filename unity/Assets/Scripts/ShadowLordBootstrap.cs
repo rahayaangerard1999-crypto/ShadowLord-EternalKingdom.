@@ -29,10 +29,14 @@ namespace ShadowLord {
             for(int x=-7;x<=7;x++) for(int z=0;z<8;z++) if((x*7+z*11)%3!=0) BuildTree(new Vector3(x*5f,0,25+z*5f),wood,grass);
             BuildPortal(new Vector3(0,0,49),glow,stone);
             var player=BuildHumanoid("Necromancer",new Vector3(0,0,5),true);
-            var controller=player.AddComponent<ShadowLordPlayerController>();
+            player.tag="Player"; player.AddComponent<CharacterController>();
+            player.AddComponent<ShadowLordPlayerController>();
+            var combat=player.AddComponent<ShadowLordCombat>();
             var cameraGo=new GameObject("Main Camera"); cameraGo.tag="MainCamera"; var cam=cameraGo.AddComponent<Camera>(); cam.fieldOfView=58; camGoFix(cameraGo,player.transform);
             cameraGo.AddComponent<AudioListener>();
-            var game=new GameObject("Shadow Army System"); game.AddComponent<ShadowArmyManager>();
+            var game=new GameObject("ShadowLord Game Systems");
+            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordQuestManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
+            var actions=new GameObject("Mobile Actions"); actions.AddComponent<ShadowLordMobileActions>().combat=combat;
             BuildHUD();
         }
         static void camGoFix(GameObject camera,Transform target) { var follow=camera.AddComponent<ThirdPersonCamera>(); follow.target=target; camera.transform.position=target.position+new Vector3(0,8,-10); camera.transform.LookAt(target.position+Vector3.up*1.2f); }
