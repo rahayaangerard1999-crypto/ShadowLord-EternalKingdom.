@@ -36,6 +36,7 @@ var shadow_army: ShadowArmy
 var monster_spawner: Node3D
 var invasion_controller: Node3D
 var progression_label: Label
+var training_xp_cooldown: float = 0.0
 
 func _ready() -> void:
     _show_loading_screen()
@@ -120,6 +121,9 @@ func _refresh_progression_hud() -> void:
 func _combat_action(action: String) -> void:
     if not is_instance_valid(local_player):
         return
+    if action == "attack" and _try_training_dummy_hit():
+        local_player.trigger_attack()
+        return
     var combat_controller := local_player.get_node_or_null("NecromancerCombat")
     if combat_controller == null:
         return
@@ -163,6 +167,30 @@ func _combat_action(action: String) -> void:
                 _set_status("Berhasil mengumpulkan bahan: %s" % nearest.display_name)
             else:
                 _set_status("Dekati sumber daya untuk mengumpulkan bahan.")
+
+
+func _try_training_dummy_hit() -> bool:
+    if training_xp_cooldown > 0.0:
+        _set_status("Latihan terlalu cepat. Tunggu sebentar.")
+        return true
+    var nearest: Node3D
+    var best_distance := 3.6
+    for dummy in get_tree().get_nodes_in_group("training_dummies"):
+        if not is_instance_valid(dummy):
+            continue
+        var distance := local_player.global_position.distance_to(dummy.global_position)
+        if distance < best_distance:
+            best_distance = distance
+            nearest = dummy
+    if nearest == null:
+        return false
+    training_xp_cooldown = 1.5
+    PlayerProgression.add_xp(5)
+    _set_status("Pukulan latihan berhasil! +5 XP")
+    return true
+
+func _process(delta: float) -> void:
+    training_xp_cooldown = maxf(0.0, training_xp_cooldown - delta)
 
 func _spawn_gatherables() -> void:
     if not get_tree().get_nodes_in_group("gatherables").is_empty():
@@ -378,6 +406,11 @@ func _build_starter_training_ground() -> void:
     var iron := _starter_material(Color(0.19, 0.22, 0.24))
     iron.metallic = 0.72
     for x in [-8.0, 0.0, 8.0]:
+        var dummy_anchor := Node3D.new()
+        dummy_anchor.name = "TrainingDummy_%d" % int(x)
+        dummy_anchor.position = Vector3(x, 0.0, 28.82)
+        dummy_anchor.add_to_group("training_dummies")
+        add_child(dummy_anchor)
         var post := _add_starter_box(Vector3(x, 1.45, 29.0), Vector3(0.24, 2.9, 0.24), Color.WHITE)
         post.material_override = timber
         var torso := MeshInstance3D.new()
