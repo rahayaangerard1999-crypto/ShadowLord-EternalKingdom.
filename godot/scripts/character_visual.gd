@@ -129,6 +129,8 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 			_part(root, mantle, Vector3(0, 1.32, 0.18), dark, Vector3(0.9, 1.15, 0.8) * size)
 		_:
 			_part(root, mantle, Vector3(0, 1.30, 0.19), cloth, Vector3(1.0, 1.0, 0.65) * size)
+	# Layered armor, cloth, face details and class identity
+	ShadowLordCharacterDetails.build(root, role, size, skin, cloth, armor, accent, dark)
 	# Class-specific weapon silhouettes
 	match role:
 		"Mage":
