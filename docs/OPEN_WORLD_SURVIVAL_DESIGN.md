@@ -48,6 +48,31 @@ Farming should remain useful at endgame through equipment progression, crafting,
 - Higher-danger regions can host elite monsters and contested resource nodes, creating a reason to fight or cooperate.
 - Guilds can defend camps/territories and organize hunts. Real guild battles and player combat require a server-authoritative multiplayer backend.
 
+
+## One class only: Necromancer specializations
+
+The game has exactly one playable class: **Necromancer**. Do not offer Warrior, Mage, Archer, or Assassin as separate classes. Every new character begins as an unclassed Adventurer in Desa Pemutih, awakens as a Necromancer after the early survival progression, then chooses one Necromancer specialization. Specializations are different builds within the same class, not separate classes.
+
+### Specialization paths
+1. **Shadow Monarch** — commands a larger, stronger Shadow formation; specializes in army orders, formation buffs, and battlefield control.
+2. **Soul Reaper** — specializes in direct dark-magic damage, soul marks, burst attacks, and bonus damage against weakened enemies.
+3. **Bone Commander** — raises durable skeleton guards, shields, and bone warriors; excels at frontline defense and protecting farming routes.
+4. **Plague Necromancer** — spreads poison, curses, weakening effects, and damage over time across groups of monsters.
+5. **Blood Necromancer** — trades health or captured vitality for power, drains life from enemies, and survives through controlled life-steal.
+6. **Wraith Caller** — summons spectral spirits, uses fear/slow effects, and focuses on mobility, distraction, and ranged spirit attacks.
+
+### Unlock and progression rules
+- Suggested first awakening: character level 10 plus completion of the Hunter's Trial in/near Desa Pemutih.
+- Suggested specialization selection: level 20 plus a unique specialization trial. Before level 20, the player learns the shared Necromancer basics and Shadow extraction.
+- The player chooses one main specialization. Its skill tree, passive bonuses, signature skill, and Shadow army behavior are unique.
+- All specializations retain the shared Necromancer identity: dark magic, soul energy, and the ability to extract eligible defeated monsters into Shadows. The specialization changes how the army and magic are used, not the base class identity.
+- Specialization switching should be possible later through a rare item or expensive NPC ritual, so early choices matter without permanently trapping a player.
+- Higher mastery tiers unlock at milestone levels and through class quests. Each path gets distinct visual effects, animations, and Shadow formations, not just different names or colors.
+- Balance each path for solo farming, group play, boss fights, and PvP. Avoid making one specialization strictly best in every situation.
+
+### First implementation priority
+Build the shared Necromancer awakening first, then implement two fully playable paths (Shadow Monarch and Plague Necromancer) as a vertical slice. Add Bone Commander, Soul Reaper, Blood Necromancer, and Wraith Caller after the shared skill, save, UI, and balancing systems are stable. Do not pretend all six paths are implemented until each has working skills and gameplay differences.
+
 ## Technical implementation order
 1. Rebuild spawn identity and save migration: new characters start unclassed in Desa Pemutih; preserve existing local saves safely.
 2. Implement class awakening flow, class-specific stats/skills, and Necromancer-only Shadow Army access.
