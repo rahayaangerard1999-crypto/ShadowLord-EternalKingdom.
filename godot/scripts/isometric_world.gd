@@ -59,6 +59,7 @@ var kingdom_panel: PanelContainer
 var kingdom_label: Label
 var kingdom_income_timer := 0.0
 var kingdom_buildings: Dictionary = {"hall": 0, "barracks": 0, "watchtower": 0, "treasury": 0}
+var kingdom_claims: Dictionary = {"Hutan Barat": false, "Reruntuhan Utara": false, "Perkemahan Timur": false, "Lembah Orc": false}
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -200,6 +201,7 @@ func _draw() -> void:
     _draw_training_walls()
     _draw_training_hall()
     _draw_training_props()
+    _draw_kingdom_claims()
     _draw_kingdom_buildings()
     _draw_forest_edges()
     _draw_food_patches()
@@ -278,6 +280,40 @@ func _draw_training_hall() -> void:
     draw_rect(Rect2(p + Vector2(19, -25), Vector2(8, 8)), Color("#d5a85c"))
     draw_rect(Rect2(p + Vector2(-13, 1), Vector2(26, 5)), Color("#4a4540"))
     draw_rect(Rect2(p + Vector2(-2, -18), Vector2(4, 4)), Color("#d9b56b"))
+
+func _draw_kingdom_claims() -> void:
+    var regions: Array[Dictionary] = [
+        {"name": "Hutan Barat", "center": Vector2(2, 13)},
+        {"name": "Reruntuhan Utara", "center": Vector2(17, 5)},
+        {"name": "Perkemahan Timur", "center": Vector2(17, 16)},
+        {"name": "Lembah Orc", "center": Vector2(2, 17)}
+    ]
+    for region in regions:
+        var region_name := str(region["name"])
+        if not bool(kingdom_claims.get(region_name, false)):
+            continue
+        var center: Vector2 = region["center"]
+        for y in range(-2, 3):
+            for x in range(-2, 3):
+                var cell := center + Vector2(x, y)
+                if cell.x < 0 or cell.y < 0 or cell.x >= MAP_SIZE or cell.y >= MAP_SIZE:
+                    continue
+                var edge := abs(x) == 2 or abs(y) == 2
+                _diamond(_iso(cell), Color(0.22, 0.48, 0.72, 0.13 if not edge else 0.24), Color(0.45, 0.72, 0.96, 0.72 if edge else 0.18))
+        _draw_kingdom_outpost(_iso(center + Vector2(0, 1)))
+
+func _draw_kingdom_outpost(p: Vector2) -> void:
+    _draw_ground_ellipse(p + Vector2(0, 4), Vector2(16, 5), Color("#17201d"))
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(-9, -3), p + Vector2(0, -9),
+        p + Vector2(9, -3), p + Vector2(0, 3)
+    ]), Color("#77766c"))
+    draw_rect(Rect2(p + Vector2(-5, -19), Vector2(3, 17)), Color("#60432e"))
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(-2, -18), p + Vector2(10, -15),
+        p + Vector2(-2, -10)
+    ]), Color("#4d91c4"))
+    draw_line(p + Vector2(-7, -3), p + Vector2(7, -3), Color("#b58a55"), 2.0)
 
 func _draw_kingdom_buildings() -> void:
     # Kingdom structures are placed outside the Shadow training yard.
@@ -642,8 +678,12 @@ func _build_mobile_ui() -> void:
     kingdom_panel.size = Vector2(340, 300)
     kingdom_panel.visible = false
     ui_layer.add_child(kingdom_panel)
+    var kingdom_scroll := ScrollContainer.new()
+    kingdom_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    kingdom_panel.add_child(kingdom_scroll)
     var kingdom_stack := VBoxContainer.new()
-    kingdom_panel.add_child(kingdom_stack)
+    kingdom_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    kingdom_scroll.add_child(kingdom_stack)
     kingdom_label = Label.new()
     kingdom_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     kingdom_stack.add_child(kingdom_label)
@@ -663,6 +703,22 @@ func _build_mobile_ui() -> void:
     treasury_build_button.text = "BANGUN PERBENDAHARAAN"
     treasury_build_button.pressed.connect(_construct_kingdom_building.bind("treasury"))
     kingdom_stack.add_child(treasury_build_button)
+    var west_claim_button := Button.new()
+    west_claim_button.text = "KLAIM HUTAN BARAT"
+    west_claim_button.pressed.connect(_claim_kingdom_region.bind("Hutan Barat"))
+    kingdom_stack.add_child(west_claim_button)
+    var north_claim_button := Button.new()
+    north_claim_button.text = "KLAIM RERUNTUHAN UTARA"
+    north_claim_button.pressed.connect(_claim_kingdom_region.bind("Reruntuhan Utara"))
+    kingdom_stack.add_child(north_claim_button)
+    var east_claim_button := Button.new()
+    east_claim_button.text = "KLAIM PERKEMAHAN TIMUR"
+    east_claim_button.pressed.connect(_claim_kingdom_region.bind("Perkemahan Timur"))
+    kingdom_stack.add_child(east_claim_button)
+    var south_claim_button := Button.new()
+    south_claim_button.text = "KLAIM LEMBAH ORC"
+    south_claim_button.pressed.connect(_claim_kingdom_region.bind("Lembah Orc"))
+    kingdom_stack.add_child(south_claim_button)
     army_panel = PanelContainer.new()
     army_panel.position = Vector2(view.x - 238, 56)
     army_panel.custom_minimum_size = Vector2(226, 230)
@@ -819,6 +875,10 @@ func _refresh_territory_panel() -> void:
         if not bloodlines.is_empty():
             for trait_name in bloodlines:
                 lines.append("  Keturunan %s: %d" % [trait_name, int(bloodlines[trait_name])])
+    lines.append("\nWILAYAH KERAJAAN ELARION")
+    for region_name in kingdom_claims.keys():
+        if bool(kingdom_claims[region_name]):
+            lines.append("  Panji Elarion: %s" % str(region_name))
     territory_label.text = "\n".join(lines)
 
 
@@ -848,6 +908,11 @@ func _refresh_kingdom_panel() -> void:
     lines.append("Menara: 50 Gold + 2 Orc Fang")
     lines.append("Perbendaharaan: 30 Gold + 3 Wolf Pelt")
     lines.append("Setiap bangunan dapat ditingkatkan hingga Lv.3.")
+    lines.append("")
+    lines.append("PERLUASAN KERAJAAN")
+    lines.append("Butuh Balai Kerajaan Lv.1, 100 Gold, dan 5 material wilayah.")
+    for region_name in ["Hutan Barat", "Reruntuhan Utara", "Perkemahan Timur", "Lembah Orc"]:
+        lines.append("%s: %s" % [region_name, "Wilayah kerajaan" if bool(kingdom_claims.get(region_name, false)) else "Belum diklaim"])
     kingdom_label.text = "\n".join(lines)
 
 func _construct_kingdom_building(building_id: String) -> void:
@@ -896,6 +961,38 @@ func _construct_kingdom_building(building_id: String) -> void:
     queue_redraw()
     _set_status("Pembangunan %s berhasil! Level %d." % [building_id.capitalize(), levels + 1])
 
+func _claim_kingdom_region(region_name: String) -> void:
+    if not kingdom_claims.has(region_name):
+        return
+    if bool(kingdom_claims[region_name]):
+        _set_status("Wilayah %s sudah menjadi milik kerajaan." % region_name)
+        return
+    if int(kingdom_buildings.get("hall", 0)) < 1:
+        _set_status("Bangun Balai Kerajaan minimal Lv.1 sebelum memperluas wilayah.")
+        return
+    var region_costs: Dictionary = {
+        "Hutan Barat": {"item": "wolf_pelt", "amount": 5},
+        "Reruntuhan Utara": {"item": "bone_shard", "amount": 5},
+        "Perkemahan Timur": {"item": "raider_token", "amount": 5},
+        "Lembah Orc": {"item": "orc_fang", "amount": 5}
+    }
+    var cost: Dictionary = region_costs[region_name]
+    var item_id := str(cost["item"])
+    var amount := int(cost["amount"])
+    if PlayerProgression.gold < 100 or int(PlayerProgression.inventory.get(item_id, 0)) < amount:
+        _set_status("Klaim wilayah butuh 100 Gold dan 5 %s." % item_id.replace("_", " ").capitalize())
+        return
+    PlayerProgression.gold -= 100
+    PlayerProgression.inventory[item_id] = int(PlayerProgression.inventory.get(item_id, 0)) - amount
+    kingdom_claims[region_name] = true
+    PlayerProgression.save_data()
+    PlayerProgression.stats_changed.emit()
+    _save_kingdom()
+    _refresh_kingdom_panel()
+    _refresh_inventory()
+    queue_redraw()
+    _set_status("Kerajaan memperluas wilayah! %s kini berada di bawah panji Elarion." % region_name)
+
 func _process_kingdom_economy(delta: float) -> void:
     var treasury_level := int(kingdom_buildings.get("treasury", 0))
     if treasury_level <= 0:
@@ -911,6 +1008,7 @@ func _process_kingdom_economy(delta: float) -> void:
 func _save_kingdom() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("kingdom", "buildings", kingdom_buildings)
+    cfg.set_value("kingdom", "claims", kingdom_claims)
     cfg.save("user://shadowlord_kingdom.cfg")
 
 func _load_kingdom() -> void:
@@ -920,6 +1018,9 @@ func _load_kingdom() -> void:
     var saved: Dictionary = cfg.get_value("kingdom", "buildings", {})
     for building_id in ["hall", "barracks", "watchtower", "treasury"]:
         kingdom_buildings[building_id] = clampi(int(saved.get(building_id, 0)), 0, 3)
+    var saved_claims: Dictionary = cfg.get_value("kingdom", "claims", {})
+    for region_name in kingdom_claims.keys():
+        kingdom_claims[region_name] = bool(saved_claims.get(region_name, false))
 
 func _toggle_inventory() -> void:
     inventory_panel.visible = not inventory_panel.visible
