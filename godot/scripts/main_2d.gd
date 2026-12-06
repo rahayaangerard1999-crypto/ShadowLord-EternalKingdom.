@@ -1,124 +1,247 @@
 extends Node2D
-## 2D isometric starter scene. No Node3D, meshes, cameras or 3D physics.
-const TILE_W := 72.0
-const TILE_H := 36.0
-const MAP_SIZE := 18
-const HERO_SPEED := 190.0
+## Native 2D isometric action-RPG scene. Art is drawn from crisp vector textures.
+const TILE_W := 76.0
+const TILE_H := 38.0
+const MAP_SIZE := 24
+const HERO_SPEED := 4.8
+const HERO_TEX: Texture2D = preload("res://assets/2d/hero_knight.svg")
+const SUMMON_TEX: Texture2D = preload("res://assets/2d/spirit_wolf.svg")
+const SLIME_TEX: Texture2D = preload("res://assets/2d/forest_slime.svg")
+const GOBLIN_TEX: Texture2D = preload("res://assets/2d/ash_goblin.svg")
+const WOLF_TEX: Texture2D = preload("res://assets/2d/dusk_wolf.svg")
 
-var hero := Vector2(8.0, 8.0)
-var summon := Vector2(7.0, 9.0)
+var hero := Vector2(11.0, 11.0)
+var summon := Vector2(9.8, 12.0)
 var enemies: Array[Dictionary] = []
 var camera_offset := Vector2.ZERO
-var attack_flash := 0.0
-var attack_cooldown := 0.0
 var elapsed := 0.0
-var gold := 500
-var level := 1
-var xp := 0
+var attack_cooldown := 0.0
+var attack_time := 0.0
+var skill_cooldown := 0.0
 var hp := 100.0
 var max_hp := 100.0
+var mana := 80.0
+var max_mana := 80.0
+var level := 1
+var xp := 0
+var gold := 500
+var kills := 0
+var particles: Array[Dictionary] = []
+var damage_texts: Array[Dictionary] = []
 var hud_layer: CanvasLayer
-var hp_bar: ProgressBar
-var xp_label: Label
-var touch_actions := ["move_left", "move_right", "move_forward", "move_back"]
+var save_timer := 0.0
+var joystick_vector := Vector2.ZERO
+var joystick_touch := -1
+var move_buttons: Dictionary = {}
 
 func _ready() -> void:
+    _load_progress()
     _make_enemies()
     _build_mobile_controls()
+    camera_offset = _iso(hero)
+    get_viewport().size_changed.connect(queue_redraw)
     queue_redraw()
 
 func _make_enemies() -> void:
     enemies = [
-        {"name":"Forest Slime", "pos":Vector2(11, 7), "hp":55.0, "max_hp":55.0, "color":Color("#55d8a0"), "size":0.72},
-        {"name":"Ash Goblin", "pos":Vector2(13, 10), "hp":90.0, "max_hp":90.0, "color":Color("#a2a65a"), "size":0.82},
-        {"name":"Dusk Wolf", "pos":Vector2(5, 12), "hp":75.0, "max_hp":75.0, "color":Color("#8b91b7"), "size":0.86}
+        {"name":"Forest Slime", "kind":"slime", "pos":Vector2(14,8), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0},
+        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(17,12), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0},
+        {"name":"Dusk Wolf", "kind":"wolf", "pos":Vector2(7,16), "hp":110.0, "max_hp":110.0, "speed":0.38, "damage":7.0, "attack":0.0},
+        {"name":"Forest Slime", "kind":"slime", "pos":Vector2(5,7), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0},
+        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(19,18), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0}
     ]
 
 func _build_mobile_controls() -> void:
     hud_layer = CanvasLayer.new()
     hud_layer.layer = 10
     add_child(hud_layer)
-    var pad := Control.new()
-    pad.set_anchors_preset(Control.PRESET_FULL_RECT)
-    hud_layer.add_child(pad)
-    _make_hold_button(pad, "◀", Vector2(28, -92), "move_left")
-    _make_hold_button(pad, "▶", Vector2(142, -92), "move_right")
-    _make_hold_button(pad, "▲", Vector2(85, -148), "move_forward")
-    _make_hold_button(pad, "▼", Vector2(85, -36), "move_back")
-    var attack := Button.new()
-    attack.text = "⚔"
-    attack.custom_minimum_size = Vector2(76, 76)
-    attack.anchor_left = 1.0
-    attack.anchor_top = 1.0
-    attack.anchor_right = 1.0
-    attack.anchor_bottom = 1.0
-    attack.offset_left = -108
-    attack.offset_top = -112
-    attack.offset_right = -24
-    attack.offset_bottom = -28
-    attack.add_theme_font_size_override("font_size", 30)
-    attack.pressed.connect(_attack)
-    pad.add_child(attack)
+    var root := Control.new()
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_PASS
+    hud_layer.add_child(root)
+    _make_hold_button(root, "◀", Vector2(24, -105), "move_left")
+    _make_hold_button(root, "▶", Vector2(132, -105), "move_right")
+    _make_hold_button(root, "▲", Vector2(78, -159), "move_forward")
+    _make_hold_button(root, "▼", Vector2(78, -51), "move_back")
+    _make_action_button(root, "✦", Vector2(-194, -100), _cast_skill, Color("#4a9ee8"))
+    _make_action_button(root, "⚔", Vector2(-104, -116), _attack, Color("#a83f55"))
 
 func _make_hold_button(parent: Control, caption: String, offset: Vector2, action: String) -> void:
-    var button := Button.new()
-    button.text = caption
-    button.custom_minimum_size = Vector2(52, 52)
-    button.anchor_left = 0.0
-    button.anchor_top = 1.0
-    button.anchor_right = 0.0
-    button.anchor_bottom = 1.0
-    button.offset_left = offset.x
-    button.offset_top = offset.y
-    button.offset_right = offset.x + 52
-    button.offset_bottom = offset.y + 52
-    button.add_theme_font_size_override("font_size", 22)
-    button.button_down.connect(func(): Input.action_press(action))
-    button.button_up.connect(func(): Input.action_release(action))
-    parent.add_child(button)
+    var b := Button.new()
+    b.text = caption
+    b.custom_minimum_size = Vector2(52, 52)
+    b.anchor_left = 0.0
+    b.anchor_top = 1.0
+    b.anchor_right = 0.0
+    b.anchor_bottom = 1.0
+    b.offset_left = offset.x
+    b.offset_top = offset.y
+    b.offset_right = offset.x + 52
+    b.offset_bottom = offset.y + 52
+    b.add_theme_font_size_override("font_size", 22)
+    b.add_theme_color_override("font_color", Color("#f5e9ca"))
+    b.modulate = Color(1, 1, 1, 0.88)
+    b.button_down.connect(func(): Input.action_press(action))
+    b.button_up.connect(func(): Input.action_release(action))
+    parent.add_child(b)
+    move_buttons[action] = b
+
+func _make_action_button(parent: Control, caption: String, offset: Vector2, callback: Callable, tint: Color) -> void:
+    var b := Button.new()
+    b.text = caption
+    b.custom_minimum_size = Vector2(72, 72)
+    b.anchor_left = 1.0
+    b.anchor_top = 1.0
+    b.anchor_right = 1.0
+    b.anchor_bottom = 1.0
+    b.offset_left = offset.x
+    b.offset_top = offset.y
+    b.offset_right = offset.x + 72
+    b.offset_bottom = offset.y + 72
+    b.add_theme_font_size_override("font_size", 28)
+    b.add_theme_color_override("font_color", Color("#fff0ce"))
+    b.add_theme_stylebox_override("normal", _button_style(tint))
+    b.add_theme_stylebox_override("hover", _button_style(tint.lightened(0.15)))
+    b.add_theme_stylebox_override("pressed", _button_style(tint.darkened(0.25)))
+    b.pressed.connect(callback)
+    parent.add_child(b)
+
+func _button_style(tint: Color) -> StyleBoxFlat:
+    var s := StyleBoxFlat.new()
+    s.bg_color = tint.darkened(0.35)
+    s.border_color = tint.lightened(0.45)
+    s.set_border_width_all(2)
+    s.set_corner_radius_all(36)
+    s.shadow_color = Color(0, 0, 0, 0.5)
+    s.shadow_size = 8
+    return s
 
 func _process(delta: float) -> void:
     elapsed += delta
-    attack_flash = maxf(0.0, attack_flash - delta)
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
-    var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-    # Convert four-way input into isometric map coordinates.
-    var map_dir := Vector2(input_dir.x + input_dir.y, input_dir.y - input_dir.x)
+    attack_time = maxf(0.0, attack_time - delta)
+    skill_cooldown = maxf(0.0, skill_cooldown - delta)
+    var raw := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+    if joystick_vector.length() > raw.length():
+        raw = joystick_vector
+    var map_dir := Vector2(raw.x + raw.y, raw.y - raw.x)
     if map_dir.length() > 1.0:
         map_dir = map_dir.normalized()
-    hero += map_dir * HERO_SPEED * delta / 90.0
+    hero += map_dir * HERO_SPEED * delta
     hero.x = clampf(hero.x, 1.0, MAP_SIZE - 2.0)
     hero.y = clampf(hero.y, 1.0, MAP_SIZE - 2.0)
-    summon = summon.lerp(hero + Vector2(-0.75, 0.85), clampf(delta * 5.0, 0.0, 1.0))
+    summon = summon.lerp(hero + Vector2(-0.72, 0.88), clampf(delta * 4.8, 0.0, 1.0))
     camera_offset = _iso(hero)
-    for enemy in enemies:
-        if float(enemy.hp) > 0.0:
-            var p: Vector2 = enemy.pos
-            if p.distance_to(hero) < 3.2:
-                enemy.pos = p.move_toward(hero + Vector2(0.8, 0.4), delta * 0.20)
+    _update_enemies(delta)
+    _update_particles(delta)
+    save_timer += delta
+    if save_timer >= 12.0:
+        save_timer = 0.0
+        _save_progress()
     queue_redraw()
+
+func _update_enemies(delta: float) -> void:
+    for i in range(enemies.size()):
+        var e: Dictionary = enemies[i]
+        if float(e.hp) <= 0.0:
+            continue
+        var p: Vector2 = e.pos
+        var distance := p.distance_to(hero)
+        if distance < 5.2 and distance > 1.0:
+            p = p.move_toward(hero, float(e.speed) * delta)
+            e.pos = p
+        e.attack = maxf(0.0, float(e.attack) - delta)
+        if distance < 1.25 and float(e.attack) <= 0.0:
+            e.attack = 1.4
+            hp = maxf(0.0, hp - float(e.damage))
+            _spawn_text(_screen(hero) + Vector2(0, -70), "-%d" % int(e.damage), Color("#ff6b76"))
+            _spawn_burst(_screen(hero), Color("#ff6878"), 7)
+            if hp <= 0.0:
+                hp = max_hp
+                hero = Vector2(11, 11)
+                _spawn_text(_screen(hero), "RETURN TO KINGDOM", Color("#f4d58e"))
+        enemies[i] = e
+
+func _update_particles(delta: float) -> void:
+    for i in range(particles.size() - 1, -1, -1):
+        var p: Dictionary = particles[i]
+        p.life = float(p.life) - delta
+        p.pos = Vector2(p.pos) + Vector2(p.velocity) * delta
+        p.velocity = Vector2(p.velocity) * 0.96
+        particles[i] = p
+        if float(p.life) <= 0.0:
+            particles.remove_at(i)
+    for i in range(damage_texts.size() - 1, -1, -1):
+        var d: Dictionary = damage_texts[i]
+        d.life = float(d.life) - delta
+        d.pos = Vector2(d.pos) + Vector2(0, -32 * delta)
+        damage_texts[i] = d
+        if float(d.life) <= 0.0:
+            damage_texts.remove_at(i)
 
 func _attack() -> void:
     if attack_cooldown > 0.0:
         return
-    attack_cooldown = 0.48
-    attack_flash = 0.22
-    for enemy in enemies:
-        if float(enemy.hp) > 0.0 and Vector2(enemy.pos).distance_to(hero) < 2.1:
-            enemy.hp = maxf(0.0, float(enemy.hp) - 28.0)
-            if float(enemy.hp) <= 0.0:
-                xp += 25
-                gold += 12
-                if xp >= level * 100:
-                    xp -= level * 100
-                    level += 1
-                    max_hp += 10.0
-                    hp = max_hp
-    _refresh_hud()
+    attack_cooldown = 0.42
+    attack_time = 0.28
+    var hit := false
+    for i in range(enemies.size()):
+        var e: Dictionary = enemies[i]
+        if float(e.hp) > 0.0 and Vector2(e.pos).distance_to(hero) < 2.25:
+            e.hp = maxf(0.0, float(e.hp) - 42.0)
+            enemies[i] = e
+            var hit_pos := _screen(Vector2(e.pos)) + Vector2(0, -52)
+            _spawn_text(hit_pos, "42", Color("#fff0a0"))
+            _spawn_burst(_screen(Vector2(e.pos)), Color("#ffe29a"), 12)
+            hit = true
+            if float(e.hp) <= 0.0:
+                kills += 1
+                xp += 35
+                gold += 18
+                _spawn_text(hit_pos + Vector2(0, -22), "+35 XP  +18G", Color("#8dffbd"))
+                _check_level_up()
+    if not hit:
+        _spawn_burst(_screen(hero) + Vector2(34, -30), Color("#dceaff"), 5)
+    _save_progress()
 
-func _refresh_hud() -> void:
-    if is_instance_valid(xp_label):
-        xp_label.text = "LV.%d   XP %d/%d   ✦ %d" % [level, xp, level * 100, gold]
+func _cast_skill() -> void:
+    if skill_cooldown > 0.0 or mana < 25.0:
+        return
+    skill_cooldown = 5.0
+    mana -= 25.0
+    _spawn_burst(_screen(hero), Color("#70dfff"), 34)
+    for i in range(enemies.size()):
+        var e: Dictionary = enemies[i]
+        if float(e.hp) > 0.0 and Vector2(e.pos).distance_to(hero) < 3.6:
+            e.hp = maxf(0.0, float(e.hp) - 65.0)
+            enemies[i] = e
+            _spawn_text(_screen(Vector2(e.pos)) + Vector2(0, -60), "65", Color("#9ceeff"))
+            if float(e.hp) <= 0.0:
+                kills += 1
+                xp += 35
+                gold += 18
+                _check_level_up()
+    _save_progress()
+
+func _check_level_up() -> void:
+    while xp >= level * 120:
+        xp -= level * 120
+        level += 1
+        max_hp += 12.0
+        max_mana += 6.0
+        hp = max_hp
+        mana = max_mana
+        _spawn_text(_screen(hero) + Vector2(0, -90), "LEVEL UP!", Color("#ffe7a1"))
+        _spawn_burst(_screen(hero), Color("#ffd66e"), 28)
+
+func _spawn_burst(at: Vector2, tint: Color, count: int) -> void:
+    for i in range(count):
+        var angle := TAU * float(i) / float(count) + randf_range(-0.18, 0.18)
+        var speed := randf_range(28.0, 115.0)
+        particles.append({"pos":at, "velocity":Vector2(cos(angle), sin(angle)) * speed, "life":randf_range(0.22, 0.65), "max_life":0.65, "color":tint, "size":randf_range(2.0, 5.5)})
+
+func _spawn_text(at: Vector2, value: String, tint: Color) -> void:
+    damage_texts.append({"pos":at, "text":value, "color":tint, "life":1.0})
 
 func _iso(p: Vector2) -> Vector2:
     return Vector2((p.x - p.y) * TILE_W * 0.5, (p.x + p.y) * TILE_H * 0.5)
@@ -128,109 +251,166 @@ func _screen(p: Vector2) -> Vector2:
 
 func _draw() -> void:
     var view := get_viewport_rect().size
-    draw_rect(Rect2(Vector2.ZERO, view), Color("#101a26"))
-    # Isometric grassland tiles, stone path and scattered terrain details.
+    draw_rect(Rect2(Vector2.ZERO, view), Color("#0b1420"))
+    _draw_world()
+    _draw_actors()
+    _draw_effects()
+    _draw_hud(view)
+
+func _draw_world() -> void:
     for y in range(MAP_SIZE):
         for x in range(MAP_SIZE):
-            var center := _screen(Vector2(x, y))
-            var tile := PackedVector2Array([
-                center + Vector2(0, -TILE_H * 0.5),
-                center + Vector2(TILE_W * 0.5, 0),
-                center + Vector2(0, TILE_H * 0.5),
-                center + Vector2(-TILE_W * 0.5, 0)
-            ])
-            var shade := 0.0 if (x + y) % 2 == 0 else 0.035
-            var grass := Color(0.105 + shade, 0.235 + shade, 0.16 + shade)
-            if absf(x - 8) <= 1 or absf(y - 8) <= 1:
-                grass = Color("#555044") if (x + y) % 2 == 0 else Color("#625b4b")
-            draw_colored_polygon(tile, grass)
-            draw_polyline(PackedVector2Array([tile[0], tile[1], tile[2], tile[3], tile[0]]), Color(0.24, 0.34, 0.25, 0.55), 1.0)
-            if (x * 7 + y * 11) % 29 == 0 and x > 1 and y > 1:
-                _draw_rock(center + Vector2(0, -5))
-    # Town structures and forest silhouettes.
-    _draw_building(_screen(Vector2(8, 5)), 1.0)
-    for tree in [Vector2(3,4), Vector2(4,3), Vector2(14,4), Vector2(15,5), Vector2(3,14), Vector2(14,14), Vector2(15,13)]:
-        _draw_tree(_screen(tree))
-    # Draw entities sorted by isometric depth.
-    var actors: Array[Dictionary] = []
-    actors.append({"pos":summon, "kind":"summon"})
-    actors.append({"pos":hero, "kind":"hero"})
+            var c := _screen(Vector2(x, y))
+            var tile := PackedVector2Array([c+Vector2(0,-TILE_H/2),c+Vector2(TILE_W/2,0),c+Vector2(0,TILE_H/2),c+Vector2(-TILE_W/2,0)])
+            var path := absf(float(x-y)) <= 1.0 or (x > 8 and x < 14 and absf(float(y-12)) <= 1.0)
+            var grass_a := Color("#244d3c") if (x+y)%2==0 else Color("#2a5841")
+            var grass_b := Color("#665a48") if (x+y)%2==0 else Color("#75634b")
+            draw_colored_polygon(tile, grass_b if path else grass_a)
+            draw_polyline(PackedVector2Array([tile[0],tile[1],tile[2],tile[3],tile[0]]), Color("#9db18a",0.20), 1.0)
+            if not path and (x*13+y*7)%17==0:
+                draw_line(c+Vector2(-8,2),c+Vector2(-3,-3),Color("#a6bd70",0.65),2.0)
+                draw_circle(c+Vector2(8,-3),2.0,Color("#e0c878",0.75))
+            if path and (x+y)%4==0:
+                draw_line(c+Vector2(-12,0),c+Vector2(7,2),Color("#a99470",0.45),1.5)
+    _draw_river_edge()
+    _draw_building(_screen(Vector2(11,7)))
+    for tree in [Vector2(3,4),Vector2(5,3),Vector2(18,4),Vector2(20,6),Vector2(3,18),Vector2(5,20),Vector2(19,19),Vector2(21,17),Vector2(8,3),Vector2(16,21)]:
+        _draw_tree(_screen(tree), int(tree.x+tree.y))
+    _draw_lantern(_screen(Vector2(9,8)))
+    _draw_lantern(_screen(Vector2(14,8)))
+
+func _draw_river_edge() -> void:
+    var p := _screen(Vector2(2,14))
+    draw_line(p, p+Vector2(220,110), Color("#163e5a"), 18.0)
+    draw_line(p, p+Vector2(220,110), Color("#3181a0",0.7), 9.0)
+    for i in range(7):
+        var q := p+Vector2(i*29.0, i*14.5)+Vector2(0,-5)
+        draw_line(q,q+Vector2(16,3),Color("#9ce6eb",0.55),2.0)
+
+func _draw_actors() -> void:
+    var actors: Array[Dictionary] = [{"pos":summon,"kind":"summon"},{"pos":hero,"kind":"hero"}]
     for i in range(enemies.size()):
-        if float(enemies[i].hp) > 0.0:
-            actors.append({"pos":enemies[i].pos, "kind":"enemy", "index":i})
-    actors.sort_custom(func(a, b): return float(a.pos.x + a.pos.y) < float(b.pos.x + b.pos.y))
+        if float(enemies[i].hp)>0.0:
+            actors.append({"pos":enemies[i].pos,"kind":"enemy","index":i})
+    actors.sort_custom(func(a: Dictionary,b: Dictionary): return float(a.pos.x+a.pos.y)<float(b.pos.x+b.pos.y))
     for actor in actors:
-        var p := _screen(actor.pos)
-        match actor.kind:
-            "hero": _draw_hero(p)
-            "summon": _draw_summon(p)
-            "enemy": _draw_enemy(p, enemies[int(actor.index)])
-    if attack_flash > 0.0:
-        var c := _screen(hero) + Vector2(42, -28)
-        draw_arc(c, 48.0 * (1.0 - attack_flash), -1.1, 1.1, 24, Color("#ffe6a0"), 7.0, true)
-    _draw_top_hud(view)
+        var p := _screen(Vector2(actor.pos))
+        if actor.kind=="hero":
+            _draw_sprite_shadow(p, HERO_TEX, Vector2(116,145), 1.0)
+        elif actor.kind=="summon":
+            _draw_summon(p)
+        else:
+            _draw_enemy(p,enemies[int(actor.index)])
 
-func _draw_top_hud(view: Vector2) -> void:
-    draw_rect(Rect2(16, 16, minf(view.x - 32, 310), 78), Color(0.025, 0.045, 0.075, 0.92), true, 12.0)
-    draw_rect(Rect2(16, 16, minf(view.x - 32, 310), 78), Color("#a98b50"), false, 2.0)
-    draw_string(ThemeDB.fallback_font, Vector2(30, 43), "SHADOW LORD", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("#f1d99b"))
-    draw_string(ThemeDB.fallback_font, Vector2(30, 68), "ETERNAL KINGDOM   •   LV.%d" % level, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#c6d2df"))
-    draw_rect(Rect2(30, 77, 220, 8), Color("#351d2a"), true, 4.0)
-    draw_rect(Rect2(30, 77, 220 * hp / max_hp, 8), Color("#d84b58"), true, 4.0)
-    draw_string(ThemeDB.fallback_font, Vector2(30, 112), "✦ %d gold" % gold, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#f2d47e"))
-
-func _draw_hero(p: Vector2) -> void:
-    draw_ellipse(p + Vector2(0, 9), Vector2(23, 10), Color(0,0,0,0.32))
-    # Cloak silhouette, armor, head, hair and sword.
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-14,-16),p+Vector2(13,-16),p+Vector2(18,12),p+Vector2(0,23),p+Vector2(-18,12)]), Color("#672e42"))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-10,-21),p+Vector2(10,-21),p+Vector2(13,5),p+Vector2(0,15),p+Vector2(-13,5)]), Color("#c1a36b"))
-    draw_rect(Rect2(p+Vector2(-8,-31), Vector2(16,15)), Color("#e0b88d"))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-10,-31),p+Vector2(-8,-41),p+Vector2(8,-41),p+Vector2(12,-30),p+Vector2(4,-34),p+Vector2(-5,-34)]), Color("#292b3b"))
-    draw_line(p+Vector2(12,-13), p+Vector2(31,-39), Color("#dce7ef"), 4.0)
-    draw_line(p+Vector2(12,-13), p+Vector2(19,-5), Color("#b88b48"), 5.0)
-    draw_circle(p+Vector2(-3,-24), 2.0, Color("#30242b"))
-    draw_circle(p+Vector2(4,-24), 2.0, Color("#30242b"))
+func _draw_sprite_shadow(p: Vector2, tex: Texture2D, size: Vector2, scale: float) -> void:
+    draw_set_transform(p+Vector2(0,9),0.0,Vector2(scale,scale))
+    draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
+    draw_ellipse(p+Vector2(0,12),Vector2(size.x*0.31,10),Color(0,0,0,0.42))
+    var bob := sin(elapsed*5.0)*2.2
+    draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false)
 
 func _draw_summon(p: Vector2) -> void:
-    draw_ellipse(p+Vector2(0,8), Vector2(18,7), Color(0,0,0,0.3))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-17,0),p+Vector2(-12,-19),p+Vector2(0,-28),p+Vector2(14,-18),p+Vector2(18,0),p+Vector2(0,11)]), Color("#3a9ee0"))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-11,-18),p+Vector2(-7,-29),p+Vector2(-2,-19)]), Color("#a8eaff"))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(5,-20),p+Vector2(13,-30),p+Vector2(13,-15)]), Color("#a8eaff"))
-    draw_circle(p+Vector2(-5,-12), 2.8, Color("#f6f0b2"))
-    draw_circle(p+Vector2(7,-12), 2.8, Color("#f6f0b2"))
+    var pulse := 1.0+sin(elapsed*4.0)*0.035
+    draw_circle(p+Vector2(0,2),30*pulse,Color("#53cfff",0.10))
+    draw_ellipse(p+Vector2(0,10),Vector2(27,8),Color(0,0,0,0.38))
+    draw_texture_rect(SUMMON_TEX,Rect2(p+Vector2(-62,-112),Vector2(124,124)*pulse),false)
 
-func _draw_enemy(p: Vector2, enemy: Dictionary) -> void:
-    var scale := float(enemy.size)
-    draw_ellipse(p+Vector2(0,8), Vector2(22,8)*scale, Color(0,0,0,0.32))
-    draw_circle(p+Vector2(0,-9)*scale, 17.0*scale, enemy.color)
-    draw_circle(p+Vector2(-5,-13)*scale, 4.0*scale, Color("#fff0bb"))
-    draw_circle(p+Vector2(6,-13)*scale, 4.0*scale, Color("#fff0bb"))
-    draw_circle(p+Vector2(-5,-13)*scale, 1.8*scale, Color("#392d38"))
-    draw_circle(p+Vector2(6,-13)*scale, 1.8*scale, Color("#392d38"))
-    var ratio := float(enemy.hp) / float(enemy.max_hp)
-    draw_rect(Rect2(p+Vector2(-22,-39), Vector2(44,5)), Color("#351d28"))
-    draw_rect(Rect2(p+Vector2(-22,-39), Vector2(44*ratio,5)), Color("#dc5260"))
+func _draw_enemy(p: Vector2, e: Dictionary) -> void:
+    var tex: Texture2D = SLIME_TEX
+    var size := Vector2(92,84)
+    match str(e.kind):
+        "goblin":
+            tex=GOBLIN_TEX
+            size=Vector2(104,120)
+        "wolf":
+            tex=WOLF_TEX
+            size=Vector2(122,96)
+    var bob := sin(elapsed*4.0+float(e.pos.x))*2.0
+    draw_ellipse(p+Vector2(0,8),Vector2(size.x*0.31,8),Color(0,0,0,0.4))
+    draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false)
+    var ratio := clampf(float(e.hp)/float(e.max_hp),0.0,1.0)
+    draw_rect(Rect2(p+Vector2(-31,-size.y-10),Vector2(62,7)),Color("#251b28"),true,3.0)
+    draw_rect(Rect2(p+Vector2(-31,-size.y-10),Vector2(62*ratio,7)),Color("#e65c69"),true,3.0)
+    draw_string(ThemeDB.fallback_font,p+Vector2(-42,-size.y-16),str(e.name),HORIZONTAL_ALIGNMENT_CENTER,84,10,Color("#f2e8d3"))
 
-func _draw_tree(p: Vector2) -> void:
-    draw_ellipse(p+Vector2(0,10), Vector2(27,10), Color(0,0,0,0.25))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-5,4),p+Vector2(-4,-25),p+Vector2(5,-25),p+Vector2(7,4)]), Color("#60442f"))
-    draw_circle(p+Vector2(0,-34), 23, Color("#1b493b"))
-    draw_circle(p+Vector2(-13,-26), 15, Color("#286047"))
-    draw_circle(p+Vector2(12,-25), 16, Color("#34734a"))
-    draw_circle(p+Vector2(-4,-42), 9, Color("#4b8a55"))
+func _draw_tree(p: Vector2, seed: int) -> void:
+    var scale := 0.82+float(seed%4)*0.10
+    draw_ellipse(p+Vector2(0,10),Vector2(28,9)*scale,Color(0,0,0,0.32))
+    draw_rect(Rect2(p+Vector2(-6,-42)*scale,Vector2(12,48)*scale),Color("#60442f"))
+    draw_circle(p+Vector2(0,-54)*scale,27*scale,Color("#153d34"))
+    draw_circle(p+Vector2(-15,-42)*scale,20*scale,Color("#20553c"))
+    draw_circle(p+Vector2(15,-42)*scale,19*scale,Color("#2c6847"))
+    draw_circle(p+Vector2(-3,-67)*scale,15*scale,Color("#397b4e"))
+    draw_circle(p+Vector2(-9,-73)*scale,5*scale,Color("#77a65c",0.55))
 
-func _draw_building(p: Vector2, scale: float) -> void:
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-60,-5),p+Vector2(0,-37),p+Vector2(61,-5),p+Vector2(0,28)]), Color("#806a50"))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-47,-8),p+Vector2(-47,-54),p+Vector2(0,-78),p+Vector2(0,-32)]), Color("#c3a77d"))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(0,-32),p+Vector2(0,-78),p+Vector2(48,-54),p+Vector2(48,-8)]), Color("#9c805d"))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-56,-55),p+Vector2(0,-91),p+Vector2(57,-55),p+Vector2(0,-25)]), Color("#60394a"))
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-56,-55),p+Vector2(0,-91),p+Vector2(0,-80),p+Vector2(-48,-49)]), Color("#855063"))
-    draw_rect(Rect2(p+Vector2(-10,-34), Vector2(20,31)), Color("#45312d"))
+func _draw_building(p: Vector2) -> void:
+    draw_colored_polygon(PackedVector2Array([p+Vector2(-75,-8),p+Vector2(0,-49),p+Vector2(76,-8),p+Vector2(0,34)]),Color("#69523e"))
+    draw_colored_polygon(PackedVector2Array([p+Vector2(-57,-8),p+Vector2(-57,-76),p+Vector2(0,-108),p+Vector2(0,-40)]),Color("#b79a70"))
+    draw_colored_polygon(PackedVector2Array([p+Vector2(0,-40),p+Vector2(0,-108),p+Vector2(58,-76),p+Vector2(58,-8)]),Color("#8b7153"))
+    draw_colored_polygon(PackedVector2Array([p+Vector2(-68,-78),p+Vector2(0,-123),p+Vector2(68,-78),p+Vector2(0,-39)]),Color("#563447"))
+    draw_colored_polygon(PackedVector2Array([p+Vector2(-68,-78),p+Vector2(0,-123),p+Vector2(0,-108),p+Vector2(-55,-70)]),Color("#9c5b61"))
+    draw_rect(Rect2(p+Vector2(-13,-46),Vector2(26,39)),Color("#382a2b"))
+    draw_rect(Rect2(p+Vector2(-8,-39),Vector2(16,31)),Color("#a66c40"))
+    draw_circle(p+Vector2(0,-89),5,Color("#ffca70",0.85))
 
-func _draw_rock(p: Vector2) -> void:
-    draw_colored_polygon(PackedVector2Array([p+Vector2(-8,3),p+Vector2(-6,-8),p+Vector2(3,-13),p+Vector2(12,-5),p+Vector2(9,4)]), Color("#66716f"))
+func _draw_lantern(p: Vector2) -> void:
+    draw_line(p+Vector2(0,-2),p+Vector2(0,-44),Color("#61462e"),4.0)
+    draw_circle(p+Vector2(0,-49),13,Color("#ffbd62",0.12))
+    draw_circle(p+Vector2(0,-49),6,Color("#ffe4a1"))
+    draw_line(p+Vector2(-10,-60),p+Vector2(10,-60),Color("#a77b42"),3.0)
 
-func draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
-    draw_set_transform(center, 0.0, radius)
-    draw_circle(Vector2.ZERO, 1.0, color)
-    draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+func _draw_effects() -> void:
+    for p in particles:
+        var alpha := clampf(float(p.life)/float(p.max_life),0.0,1.0)
+        draw_circle(Vector2(p.pos),float(p.size)*alpha,Color(p.color).lerp(Color.WHITE,0.2).with_alpha(alpha))
+    for d in damage_texts:
+        var alpha := clampf(float(d.life),0.0,1.0)
+        draw_string(ThemeDB.fallback_font,Vector2(d.pos),str(d.text),HORIZONTAL_ALIGNMENT_CENTER,-1,16,Color(d.color).with_alpha(alpha))
+
+func _draw_hud(view: Vector2) -> void:
+    var panel_w := minf(300.0,view.x*0.48)
+    draw_rect(Rect2(14,14,panel_w,100),Color("#101b2b",0.94),true,13.0)
+    draw_rect(Rect2(14,14,panel_w,100),Color("#b99153"),false,2.0)
+    draw_string(ThemeDB.fallback_font,Vector2(28,39),"SHADOW LORD",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("#f5d99a"))
+    draw_string(ThemeDB.fallback_font,Vector2(28,58),"ETERNAL KINGDOM  •  LV.%d"%level,HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c7d3e0"))
+    _draw_bar(Vector2(28,68),panel_w-54,9,hp/max_hp,Color("#e45468"))
+    _draw_bar(Vector2(28,82),panel_w-54,6,mana/max_mana,Color("#4aaee8"))
+    draw_string(ThemeDB.fallback_font,Vector2(28,105),"✦ %d     ☠ %d"%(gold,kills),HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#f2d47e"))
+    var quest_w := minf(220.0,view.x*0.34)
+    var qx := view.x-quest_w-14
+    draw_rect(Rect2(qx,14,quest_w,66),Color("#101b2b",0.90),true,11.0)
+    draw_rect(Rect2(qx,14,quest_w,66),Color("#7b8b9e",0.8),false,1.0)
+    draw_string(ThemeDB.fallback_font,Vector2(qx+12,36),"CURRENT HUNT",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#e9cf91"))
+    draw_string(ThemeDB.fallback_font,Vector2(qx+12,57),"Defeat forest creatures",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#d5dfeb"))
+    draw_string(ThemeDB.fallback_font,Vector2(qx+12,71),"Progress: %d / 10"%mini(kills,10),HORIZONTAL_ALIGNMENT_LEFT,-1,9,Color("#9ee3b6"))
+    var xp_w := minf(250.0,view.x*0.38)
+    draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w,7),Color("#263244"),true,4.0)
+    draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w*float(xp)/float(maxi(1,level*120)),7),Color("#e4bd68"),true,4.0)
+    draw_string(ThemeDB.fallback_font,Vector2(view.x*0.5-40,view.y-29),"LEVEL %d  •  XP"%level,HORIZONTAL_ALIGNMENT_CENTER,100,9,Color("#f2dfb8"))
+
+func _draw_bar(pos: Vector2, width: float, height: float, value: float, tint: Color) -> void:
+    draw_rect(Rect2(pos,Vector2(width,height)),Color("#283040"),true,4.0)
+    draw_rect(Rect2(pos,Vector2(width*clampf(value,0.0,1.0),height)),tint,true,4.0)
+
+func _save_progress() -> void:
+    var cfg := ConfigFile.new()
+    cfg.set_value("player","level",level)
+    cfg.set_value("player","xp",xp)
+    cfg.set_value("player","gold",gold)
+    cfg.set_value("player","kills",kills)
+    cfg.set_value("player","hp",hp)
+    cfg.save("user://shadow_lord_save.cfg")
+
+func _load_progress() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load("user://shadow_lord_save.cfg") == OK:
+        level = int(cfg.get_value("player","level",1))
+        xp = int(cfg.get_value("player","xp",0))
+        gold = int(cfg.get_value("player","gold",500))
+        kills = int(cfg.get_value("player","kills",0))
+        hp = float(cfg.get_value("player","hp",100.0))
+        max_hp = 100.0+float(maxi(0,level-1))*12.0
+        hp = clampf(hp,1.0,max_hp)
+
+func _exit_tree() -> void:
+    _save_progress()
