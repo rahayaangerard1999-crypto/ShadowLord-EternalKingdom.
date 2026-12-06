@@ -555,7 +555,9 @@ func _refresh_army_panel() -> void:
         for i in range(shadows.size()):
             var shadow: Dictionary = shadows[i]
             lines.append("")
-            lines.append("%d. %s" % [i + 1, str(shadow.get("species", "Shadow"))])
+            var display_name := str(shadow.get("evolution_name", shadow.get("species", "Shadow")))
+            lines.append("%d. %s" % [i + 1, display_name])
+            lines.append("Evolusi: %s" % ("Tahap 1" if int(shadow.get("evolution_stage", 0)) >= 1 else "Belum"))
             lines.append("Lv.%d | XP %d" % [int(shadow.get("level", 1)), int(shadow.get("xp", 0))])
             lines.append("HP %d/%d | ATK %d" % [int(shadow.get("hp", 0)), int(shadow.get("max_hp", 0)), int(shadow.get("attack", 0)) + PlayerProgression.shadow_attack_bonus])
             lines.append("Skill: %s (+%d damage / 6s)" % [str(shadow.get("skill_name", "Shadow Skill")), int(shadow.get("skill_damage", 4))])
@@ -797,6 +799,8 @@ func _process_shadow_squad(delta: float) -> void:
                         shadows[i] = shadow
                         _level_shadow(i)
                         shadow = shadows[i]
+                        _try_evolve_shadow(i)
+                        shadow = shadows[i]
                         _save_shadows()
                         _grant_monster_loot()
                         _set_status("%s mendapat kill #%d: +8 XP Shadow, loot masuk inventaris." % [str(shadow["species"]), int(shadow["farm_kills"])])
@@ -828,6 +832,25 @@ func _grant_monster_loot() -> void:
     PlayerProgression.add_item("slime_core", 1)
     _set_status("Loot: +%d Gold, +1 Slime Core" % gold_drop)
 
+func _try_evolve_shadow(index: int) -> void:
+    if index < 0 or index >= shadows.size():
+        return
+    var shadow: Dictionary = shadows[index]
+    if int(shadow.get("evolution_stage", 0)) >= 1:
+        return
+    if int(shadow.get("level", 1)) < 10 or int(shadow.get("farm_kills", 0)) < 10:
+        return
+    var is_slime := str(shadow.get("species", "")).to_lower().contains("slime")
+    shadow["evolution_stage"] = 1
+    shadow["evolution_name"] = "Abyssal Slime" if is_slime else "Greater Shadow"
+    shadow["max_hp"] = int(shadow.get("max_hp", 20)) + 40
+    shadow["hp"] = int(shadow["max_hp"])
+    shadow["attack"] = int(shadow.get("attack", 5)) + 8
+    shadow["skill_damage"] = int(shadow.get("skill_damage", 4)) + 8
+    shadow["skill_name"] = "Abyssal Acid" if is_slime else "Greater Shadow Slash"
+    shadows[index] = shadow
+    _save_shadows()
+    _set_status("%s berevolusi menjadi %s!" % [str(shadow.get("species", "Shadow")), str(shadow["evolution_name"])])
 func _level_shadow(index: int) -> void:
     if index < 0 or index >= shadows.size():
         return
@@ -862,6 +885,9 @@ func _load_shadows() -> void:
             entry["skill_name"] = str(entry.get("skill_name", "Acid Burst" if saved_species.to_lower().contains("slime") else "Shadow Slash"))
             entry["skill_damage"] = int(entry.get("skill_damage", 4 if saved_species.to_lower().contains("slime") else 6))
             entry["skill_cooldown"] = 0.0
+            entry["evolution_stage"] = int(entry.get("evolution_stage", 0))
+            if entry["evolution_stage"] >= 1:
+                entry["evolution_name"] = str(entry.get("evolution_name", "Greater Shadow"))
             shadows.append(entry)
     shadow_formation = str(cfg.get_value("army", "formation", "follow"))
 
