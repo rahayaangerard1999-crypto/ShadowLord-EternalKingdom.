@@ -26,7 +26,7 @@ namespace ShadowLord {
    if(amount<=0)return false;int owned=0,price=0;
    switch(id){case "slime_gel":owned=data.slimeGel;price=4;break;case "wolf_fang":owned=data.wolfFang;price=12;break;case "iron_ore":owned=data.ironOre;price=18;break;case "healing_herb":owned=data.herbs;price=8;break;case "abyss_sigil":owned=data.abyssSigils;price=150;break;case "shadow_staff":owned=data.shadowStaffLoot;price=60;break;case "bone_armor":owned=data.boneArmorLoot;price=70;break;case "soul_ring":owned=data.soulRingLoot;price=90;break;case "abyss_staff":owned=data.abyssStaffLoot;price=300;break;case "abyss_armor":owned=data.abyssArmorLoot;price=320;break;case "abyss_amulet":owned=data.abyssAmuletLoot;price=350;break;default:return false;}
    if(owned<amount)return false;
-   switch(id){case "slime_gel":data.slimeGel-=amount;break;case "wolf_fang":data.wolfFang-=amount;break;case "iron_ore":data.ironOre-=amount;break;case "healing_herb":data.herbs-=amount;break;case "abyss_sigil":data.abyssSigils-=amount;break;}
+   switch(id){case "slime_gel":data.slimeGel-=amount;break;case "wolf_fang":data.wolfFang-=amount;break;case "iron_ore":data.ironOre-=amount;break;case "healing_herb":data.herbs-=amount;break;case "abyss_sigil":data.abyssSigils-=amount;break;case "shadow_staff":data.shadowStaffLoot-=amount;break;case "bone_armor":data.boneArmorLoot-=amount;break;case "soul_ring":data.soulRingLoot-=amount;break;case "abyss_staff":data.abyssStaffLoot-=amount;break;case "abyss_armor":data.abyssArmorLoot-=amount;break;case "abyss_amulet":data.abyssAmuletLoot-=amount;break;}
    data.coins+=price*amount;Save();return true;
   }
   public bool SellAllLoot(string id){
