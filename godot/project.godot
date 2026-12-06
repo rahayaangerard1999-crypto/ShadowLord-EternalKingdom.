@@ -1,13 +1,13 @@
 ; Engine configuration file.
-; ShadowLord: Eternal Kingdom - Godot 4 project.
+; Shadow Lord: Eternal Kingdom - native 2D isometric Godot project.
 config_version=5
 
 [application]
-config/name="ShadowLord: Eternal Kingdom"
+config/name="Shadow Lord: Eternal Kingdom"
 config/icon="res://assets/shadowlord_icon.svg"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-config/description="A 3D online fantasy RPG prototype."
+config/description="2D isometric fantasy kingdom RPG."
 
 [display]
 window/size/viewport_width=960
@@ -15,6 +15,7 @@ window/size/viewport_height=540
 window/size/window_width_override=960
 window/size/window_height_override=540
 window/stretch/mode="canvas_items"
+window/handheld/orientation=0
 
 [input]
 move_forward={
