@@ -28,6 +28,7 @@ var wild_monsters: Array[Dictionary] = [
     {"species": "Orc Brute", "position": Vector2(2.0, 17.0), "home": Vector2(2.0, 17.0), "habitat": "Lembah Orc", "hp": 68, "max_hp": 68, "attack": 11, "speed": 0.38, "cooldown": 0.0, "wander": 3.0}
 ]
 var wild_respawn_queue: Array[Dictionary] = []
+var wild_monster_reproduction_cooldowns: Dictionary = {"Dread Wolf": 0.0, "Skeleton": 0.0, "Goblin Raider": 0.0, "Orc Brute": 0.0}
 var player_hp := 100
 var player_max_hp := 100
 var player_attack_cooldown := 0.0
@@ -132,6 +133,7 @@ func _process(delta: float) -> void:
                     slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
     _process_wild_monsters(delta)
     _process_wild_respawns(delta)
+    _process_wild_ecology(delta)
     _process_slime_reproduction(delta)
     if xp_label:
         xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Core %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, int(PlayerProgression.inventory.get("slime_core", 0)), shadows.size()]
@@ -945,6 +947,63 @@ func _process_wild_monsters(delta: float) -> void:
         position.y = clampf(position.y, 0.7, MAP_SIZE - 0.7)
         monster["position"] = position
         wild_monsters[i] = monster
+
+func _process_wild_ecology(delta: float) -> void:
+    # Population is regulated by feeding needs and breeding cooldowns, never a hard population cap.
+    for i in range(wild_monsters.size()):
+        var monster: Dictionary = wild_monsters[i]
+        monster["age"] = float(monster.get("age", 120.0)) + delta
+        monster["hunger"] = minf(100.0, float(monster.get("hunger", 10.0)) + delta * 0.32)
+        var home: Vector2 = monster.get("home", _wild_home_for_species(str(monster["species"])))
+        var position: Vector2 = monster["position"]
+        if float(monster["hunger"]) >= 65.0:
+            if position.distance_to(home) > 0.65:
+                position = position.move_toward(home, float(monster["speed"]) * delta * 0.8)
+            else:
+                monster["hunger"] = 12.0
+                monster["hp"] = mini(int(monster["max_hp"]), int(monster["hp"]) + 5)
+                _set_status("%s mencari makan di habitat %s." % [str(monster["species"]), str(monster.get("habitat", "liar"))])
+        monster["position"] = position
+        wild_monsters[i] = monster
+
+    for species_variant in ["Dread Wolf", "Skeleton", "Goblin Raider", "Orc Brute"]:
+        var species := str(species_variant)
+        var cooldown := maxf(0.0, float(wild_monster_reproduction_cooldowns.get(species, 0.0)) - delta)
+        wild_monster_reproduction_cooldowns[species] = cooldown
+        if cooldown > 0.0:
+            continue
+        for i in range(wild_monsters.size()):
+            var parent_a: Dictionary = wild_monsters[i]
+            if str(parent_a["species"]) != species or float(parent_a.get("age", 120.0)) < 90.0 or float(parent_a.get("hunger", 0.0)) > 30.0:
+                continue
+            for j in range(i + 1, wild_monsters.size()):
+                var parent_b: Dictionary = wild_monsters[j]
+                if str(parent_b["species"]) != species or float(parent_b.get("age", 120.0)) < 90.0 or float(parent_b.get("hunger", 0.0)) > 30.0:
+                    continue
+                var parent_position: Vector2 = parent_a["position"]
+                var other_position: Vector2 = parent_b["position"]
+                if parent_position.distance_to(other_position) > 2.2:
+                    continue
+                var home: Vector2 = _wild_home_for_species(species)
+                var stats := _wild_stats_for_species(species)
+                var child_position := (parent_position + other_position) * 0.5 + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
+                var child_hp := maxi(8, int(stats["hp"]) / 2)
+                wild_monsters.append({
+                    "species": species, "position": child_position, "home": home,
+                    "habitat": str(stats["habitat"]), "hp": child_hp,
+                    "max_hp": int(stats["hp"]), "attack": maxi(1, int(stats["attack"]) / 2),
+                    "speed": float(stats["speed"]) * 0.75, "cooldown": 0.0,
+                    "wander": 0.0, "age": 0.0, "hunger": 12.0, "generation": maxi(int(parent_a.get("generation", 0)), int(parent_b.get("generation", 0))) + 1
+                })
+                parent_a["hunger"] = 28.0
+                parent_b["hunger"] = 28.0
+                wild_monsters[i] = parent_a
+                wild_monsters[j] = parent_b
+                wild_monster_reproduction_cooldowns[species] = 150.0
+                _set_status("Generasi baru %s lahir di %s! Generasi %d." % [species, str(stats["habitat"]), int(wild_monsters.back().get("generation", 1))])
+                break
+            if float(wild_monster_reproduction_cooldowns[species]) > 0.0:
+                break
 
 func _queue_wild_respawn(species: String) -> void:
     var home := _wild_home_for_species(species)
