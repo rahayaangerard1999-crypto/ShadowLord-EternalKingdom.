@@ -10,9 +10,10 @@ const FOOD_PATCHES: Array[Vector2] = [Vector2(3, 8), Vector2(15, 7), Vector2(13,
 var player_cell := Vector2(8.0, 8.0)
 var move_axis := Vector2.ZERO
 var joystick_active := false
+var joystick_touch_index := -1
 var joystick_vector := Vector2.ZERO
 var joystick_center := Vector2.ZERO
-const JOYSTICK_RADIUS := 58.0
+const JOYSTICK_RADIUS := 64.0
 var held := {"up": false, "down": false, "left": false, "right": false}
 var training_cooldown := 0.0
 var archery_cooldown := 0.0
@@ -221,11 +222,20 @@ func _process(delta: float) -> void:
     if move_axis.length_squared() > 0.0:
         # Screen-space directions are converted into isometric grid movement.
         var grid_direction := Vector2(move_axis.x + move_axis.y, move_axis.y - move_axis.x).normalized()
-        var next_cell := player_cell + grid_direction * 4.0 * delta
+        var movement := grid_direction * 4.6 * delta
+        var next_cell := player_cell + movement
         next_cell.x = clampf(next_cell.x, 0.5, MAP_SIZE - 0.5)
         next_cell.y = clampf(next_cell.y, 0.5, MAP_SIZE - 0.5)
         if _is_walkable_cell(next_cell):
             player_cell = next_cell
+        else:
+            # Axis-separated collision lets the hero slide along walls instead of freezing.
+            var slide_x := Vector2(clampf(player_cell.x + movement.x, 0.5, MAP_SIZE - 0.5), player_cell.y)
+            var slide_y := Vector2(player_cell.x, clampf(player_cell.y + movement.y, 0.5, MAP_SIZE - 0.5))
+            if _is_walkable_cell(slide_x):
+                player_cell = slide_x
+            if _is_walkable_cell(slide_y):
+                player_cell = slide_y
     _process_shadow_squad(delta)
     _process_kingdom_economy(delta)
     _process_enemy_kingdom(delta)
@@ -776,20 +786,31 @@ func _nearest_food_patch(from: Vector2) -> Vector2:
     return nearest
 
 func _draw_player(p: Vector2) -> void:
-    var player_tint := Color("#a98be5") if hit_flash > 0.0 else Color("#69519a")
-    var bob := absf(sin(movement_phase)) * 2.0 if movement_phase > 0.0 else 0.0
+    var robe := Color("#211b32") if hit_flash <= 0.0 else Color("#8d3e55")
+    var trim := Color("#9c70d4") if hit_flash <= 0.0 else Color("#f3a5a5")
+    var bob := absf(sin(movement_phase)) * 2.6 if movement_phase > 0.0 else sin(world_time * 2.0) * 0.8
     var body := p + Vector2(0, -bob)
-    _draw_ground_ellipse(p + Vector2(0, 2), Vector2(11, 4), Color("#10151c"))
-    draw_rect(Rect2(body + Vector2(-7, -18), Vector2(14, 17)), Color("#302b42"))
-    draw_rect(Rect2(body + Vector2(-6, -24), Vector2(12, 8)), Color("#c7a17d"))
-    draw_rect(Rect2(body + Vector2(-7, -29), Vector2(14, 6)), Color("#252331"))
-    draw_rect(Rect2(body + Vector2(-9, -17), Vector2(4, 13)), player_tint)
-    draw_rect(Rect2(body + Vector2(5, -17), Vector2(4, 13)), player_tint)
-    draw_rect(Rect2(body + Vector2(-7, -5), Vector2(5, 7)), Color("#242638"))
-    draw_rect(Rect2(body + Vector2(2, -5), Vector2(5, 7)), Color("#242638"))
-    draw_rect(Rect2(body + Vector2(-3, -21), Vector2(2, 2)), Color("#e2c66f"))
-    # A small violet soul-glow makes the Necromancer readable against dark terrain.
-    draw_rect(Rect2(body + Vector2(7, -24), Vector2(2, 2)), Color("#a77aff"))
+    var step := sin(movement_phase) * 2.0 if movement_phase > 0.0 else 0.0
+    _draw_ground_ellipse(p + Vector2(0, 3), Vector2(14, 5), Color("#0b1018", 0.78))
+    # Flowing split cloak and boots create a readable silhouette at mobile scale.
+    draw_colored_polygon(PackedVector2Array([body + Vector2(-8, -18), body + Vector2(-13, -5), body + Vector2(-8, 1 + step), body + Vector2(0, -5), body + Vector2(8, 1 - step), body + Vector2(13, -5), body + Vector2(7, -19)]), Color("#171326"))
+    draw_colored_polygon(PackedVector2Array([body + Vector2(-7, -17), body + Vector2(-4, -22), body + Vector2(5, -22), body + Vector2(9, -14), body + Vector2(6, -5), body + Vector2(-6, -5)]), robe)
+    draw_line(body + Vector2(-7, -14), body + Vector2(-10, -4), trim.darkened(0.25), 2.0)
+    draw_line(body + Vector2(7, -14), body + Vector2(10, -4), trim.darkened(0.25), 2.0)
+    draw_colored_polygon(PackedVector2Array([body + Vector2(-6, -24), body + Vector2(-5, -32), body + Vector2(0, -36), body + Vector2(6, -32), body + Vector2(7, -24), body + Vector2(4, -19), body + Vector2(-4, -19)]), Color("#211b2e"))
+    draw_colored_polygon(PackedVector2Array([body + Vector2(-4, -25), body + Vector2(-3, -31), body + Vector2(0, -33), body + Vector2(4, -30), body + Vector2(4, -25)]), Color("#b98f78"))
+    draw_colored_polygon(PackedVector2Array([body + Vector2(-7, -25), body + Vector2(-5, -34), body + Vector2(0, -39), body + Vector2(7, -33), body + Vector2(9, -24), body + Vector2(4, -27), body + Vector2(0, -30), body + Vector2(-4, -27)]), Color("#302542"))
+    draw_line(body + Vector2(-5, -23), body + Vector2(5, -23), Color("#c7a15b"), 2.0)
+    draw_rect(Rect2(body + Vector2(-3, -20), Vector2(6, 3)), Color("#c69b55"))
+    draw_rect(Rect2(body + Vector2(-5, -4 + step), Vector2(4, 7)), Color("#171a27"))
+    draw_rect(Rect2(body + Vector2(2, -4 - step), Vector2(4, 7)), Color("#171a27"))
+    # Arcane staff and animated violet soul crystal.
+    draw_line(body + Vector2(10, -7), body + Vector2(15, -35), Color("#543b2d"), 3.0)
+    draw_line(body + Vector2(10, -7), body + Vector2(15, -35), Color("#a17a52"), 1.0)
+    var rune_glow := 0.65 + sin(world_time * 4.0) * 0.2
+    draw_circle(body + Vector2(15, -39), 5.0, Color(0.45, 0.18, 0.82, rune_glow * 0.35))
+    draw_colored_polygon(PackedVector2Array([body + Vector2(15, -45), body + Vector2(19, -39), body + Vector2(15, -33), body + Vector2(11, -39)]), Color("#c7a1ff"))
+    draw_circle(body + Vector2(15, -39), 1.5, Color("#f2e6ff"))
 
 func _draw_title_marks() -> void:
     var gate := _iso(Vector2(8, 10))
@@ -2748,20 +2769,25 @@ func _set_status(message: String) -> void:
 
 func _input(event: InputEvent) -> void:
     var view := get_viewport_rect().size
-    joystick_center = Vector2(92.0, view.y - 112.0)
+    joystick_center = Vector2(clampf(view.x * 0.16, 76.0, 108.0), view.y - clampf(view.y * 0.22, 96.0, 132.0))
     if event is InputEventScreenTouch:
         var touch := event as InputEventScreenTouch
-        if touch.pressed and touch.position.distance_to(joystick_center) <= JOYSTICK_RADIUS + 28.0:
+        if touch.pressed and not joystick_active and touch.position.x < view.x * 0.42 and touch.position.y > view.y * 0.52:
             joystick_active = true
+            joystick_touch_index = touch.index
             _update_virtual_joystick(touch.position)
             get_viewport().set_input_as_handled()
-        elif not touch.pressed and joystick_active:
+        elif not touch.pressed and joystick_active and touch.index == joystick_touch_index:
             joystick_active = false
+            joystick_touch_index = -1
             joystick_vector = Vector2.ZERO
+            queue_redraw()
             get_viewport().set_input_as_handled()
     elif event is InputEventScreenDrag and joystick_active:
-        _update_virtual_joystick((event as InputEventScreenDrag).position)
-        get_viewport().set_input_as_handled()
+        var drag := event as InputEventScreenDrag
+        if drag.index == joystick_touch_index:
+            _update_virtual_joystick(drag.position)
+            get_viewport().set_input_as_handled()
 
 func _update_virtual_joystick(touch_position: Vector2) -> void:
     var offset := touch_position - joystick_center
@@ -2772,7 +2798,7 @@ func _update_virtual_joystick(touch_position: Vector2) -> void:
 
 func _draw_virtual_joystick() -> void:
     var view := get_viewport_rect().size
-    joystick_center = Vector2(92.0, view.y - 112.0)
+    joystick_center = Vector2(clampf(view.x * 0.16, 76.0, 108.0), view.y - clampf(view.y * 0.22, 96.0, 132.0))
     var base_color := Color(0.12, 0.10, 0.19, 0.62)
     var rim_color := Color(0.68, 0.53, 0.91, 0.72)
     draw_circle(joystick_center, JOYSTICK_RADIUS + 5.0, Color(0.02, 0.025, 0.05, 0.42))
