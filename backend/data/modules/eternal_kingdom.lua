@@ -401,3 +401,107 @@ nk.register_rpc(market_buy, "market_buy")
 nk.register_rpc(market_cancel, "market_cancel")
 
 return M
+
+-- Persistent player identity profile.
+-- Only the display name is client-editable; progression, currency and inventory
+-- remain server-owned and are deliberately excluded from this RPC.
+local PROFILE_COLLECTION = "player_profiles"
+local PROFILE_KEY = "main"
+
+local function load_player_profile(user_id)
+    local rows, read_err = nk.storage_read({
+        { collection = PROFILE_COLLECTION, key = PROFILE_KEY, user_id = user_id }
+    })
+    if read_err then error("Profil pemain tidak dapat dimuat.") end
+    local row = rows[1]
+    if row then
+        return row.value, row
+    end
+    local profile = {
+        display_name = "",
+        created_at = os.time(),
+        updated_at = os.time()
+    }
+    local written, write_err = nk.storage_write({
+        {
+            collection = PROFILE_COLLECTION,
+            key = PROFILE_KEY,
+            user_id = user_id,
+            value = profile,
+            version = "*",
+            permission_read = 1,
+            permission_write = 0
+        }
+    })
+    if write_err then
+        -- Another concurrent first login may have created the profile.
+        local retry_rows = nk.storage_read({
+            { collection = PROFILE_COLLECTION, key = PROFILE_KEY, user_id = user_id }
+        })
+        if retry_rows and retry_rows[1] then
+            return retry_rows[1].value, retry_rows[1]
+        end
+        error("Profil pemain gagal dibuat.")
+    end
+    return profile, nil
+end
+
+local function player_profile_get(context, payload)
+    if not context.user_id or context.user_id == "" then
+        error("Authentication required.")
+    end
+    local profile = load_player_profile(context.user_id)
+    return nk.json_encode({
+        success = true,
+        profile = {
+            display_name = profile.display_name or "",
+            created_at = profile.created_at,
+            updated_at = profile.updated_at
+        }
+    })
+end
+
+local function player_profile_set_name(context, payload)
+    if not context.user_id or context.user_id == "" then
+        error("Authentication required.")
+    end
+    local ok, request = pcall(nk.json_decode, payload or "{}")
+    if not ok or type(request) ~= "table" or type(request.display_name) ~= "string" then
+        error("Nama karakter tidak valid.")
+    end
+    local display_name = request.display_name:match("^%s*(.-)%s*$")
+    if #display_name < 3 or #display_name > 16
+        or not display_name:match("^[A-Za-z0-9_]+$") then
+        error("Nama harus 3–16 karakter: huruf, angka, atau garis bawah.")
+    end
+
+    local profile, row = load_player_profile(context.user_id)
+    profile.display_name = display_name
+    profile.updated_at = os.time()
+    local _, write_err = nk.storage_write({
+        {
+            collection = PROFILE_COLLECTION,
+            key = PROFILE_KEY,
+            user_id = context.user_id,
+            value = profile,
+            version = row and row.version or "*",
+            permission_read = 1,
+            permission_write = 0
+        }
+    })
+    if write_err then
+        error("Profil berubah di perangkat lain. Muat ulang lalu coba lagi.")
+    end
+    return nk.json_encode({
+        success = true,
+        profile = {
+            display_name = profile.display_name,
+            created_at = profile.created_at,
+            updated_at = profile.updated_at
+        }
+    })
+end
+
+nk.register_rpc(player_profile_get, "player_profile_get")
+nk.register_rpc(player_profile_set_name, "player_profile_set_name")
+
