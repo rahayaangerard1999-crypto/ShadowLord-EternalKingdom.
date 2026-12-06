@@ -13,7 +13,9 @@ ShadowLord is designed as a questless open-world MMORPG. There are no main quest
 - Upgrade equipped gear at the Blacksmith using monster-dropped materials and coins.
 - At level 10, awaken as a Necromancer. At level 20, choose one of six Necromancer specializations.
 - Leave Desa Elarion and freely explore every outdoor region in any order. All regions are open from the start; dangerous monsters, not level gates, create the challenge. Travel between regions on foot along connected roads.
-- Develop Shadow Army, guilds, dungeons and farming routes.
+- Build a Shadow Army while the living monster ecosystem breeds, hunts, levels and evolves on its own.
+- Monster packs coordinate around their strongest nearby leader, launch raids into neighboring habitats and can change a territory's dominant faction after repeated successful hunts.
+- Conquered habitats spawn the new dominant faction and gain higher population capacity and danger. These territory changes are currently runtime prototype state, not yet saved between sessions.
 
 ## NPC economy
 - **Merchant:** buys monster materials, consumables and unwanted equipment from the player.
