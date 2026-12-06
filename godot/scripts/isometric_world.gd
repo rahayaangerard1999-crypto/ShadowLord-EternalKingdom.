@@ -1054,6 +1054,28 @@ func _process_enemy_kingdom(delta: float) -> void:
                 if shadow_distance < nearest_distance:
                     nearest_distance = shadow_distance
                     nearest_shadow = shadow_index
+            # Guards prioritize Shadows threatening nearby archers or the commander.
+            if str(troop.get("role", "")) == "penjaga":
+                var intercept_shadow := -1
+                var intercept_distance := 999.0
+                for protected_troop in enemy_kingdom_troops:
+                    var protected_role := str(protected_troop.get("role", ""))
+                    if protected_role != "pemanah" and protected_role != "komandan":
+                        continue
+                    var protected_position: Vector2 = protected_troop.get("position", target_center)
+                    if troop_position.distance_to(protected_position) > 3.5:
+                        continue
+                    for shadow_index in range(shadows.size()):
+                        var threatening_position: Vector2 = shadows[shadow_index].get("position", Vector2(-100, -100))
+                        if threatening_position.distance_to(protected_position) > 2.8:
+                            continue
+                        var guard_distance := troop_position.distance_to(threatening_position)
+                        if guard_distance < intercept_distance:
+                            intercept_distance = guard_distance
+                            intercept_shadow = shadow_index
+                if intercept_shadow >= 0:
+                    nearest_shadow = intercept_shadow
+                    nearest_distance = intercept_distance
             if nearest_shadow >= 0:
                 var enemy_target: Dictionary = shadows[nearest_shadow]
                 var enemy_target_position: Vector2 = enemy_target.get("position", target_center)
