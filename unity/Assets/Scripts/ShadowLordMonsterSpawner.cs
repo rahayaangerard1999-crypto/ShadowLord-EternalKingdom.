@@ -123,7 +123,7 @@ string GetTerritoryMonsterId(){
    Vector2 offset=Random.insideUnitCircle*2.5f;
    var child=Spawn(parent.monsterId,false);if(child==null)return false;
    child.transform.position=midpoint+new Vector3(offset.x,0,offset.y);
-   child.SetSpawner(this);child.InheritStrength(Mathf.Max(1,Mathf.RoundToInt((parent.level+mate.level)*.5f)-1));
+   child.SetSpawner(this);child.SetParents(parent,mate);child.InheritStrength(Mathf.Max(1,Mathf.RoundToInt((parent.level+mate.level)*.5f)-1));
    parent.SetBreedingCooldown();mate.SetBreedingCooldown();
    Debug.Log("MONSTER BREEDING: "+parent.displayName+" + "+mate.displayName+" -> offspring Lv."+child.level);
    return true;
