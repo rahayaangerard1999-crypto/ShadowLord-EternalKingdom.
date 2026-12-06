@@ -35,7 +35,7 @@ namespace ShadowLord {
             var cameraGo=new GameObject("Main Camera"); cameraGo.tag="MainCamera"; var cam=cameraGo.AddComponent<Camera>(); cam.fieldOfView=58; camGoFix(cameraGo,player.transform);
             cameraGo.AddComponent<AudioListener>();
             var game=new GameObject("ShadowLord Game Systems");
-            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowLordClassProgression>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordQuestManager>(); game.AddComponent<ShadowLordHiddenQuestManager>(); game.AddComponent<ShadowLordCycleQuestManager>(); game.AddComponent<ShadowLordInvasionManager>(); game.AddComponent<ShadowLordGuildManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
+            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowLordClassProgression>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordInvasionManager>(); game.AddComponent<ShadowLordGuildManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
             var actions=new GameObject("Mobile Actions"); actions.AddComponent<ShadowLordMobileActions>().combat=combat;
             BuildHUD();
         }
@@ -56,7 +56,6 @@ namespace ShadowLord {
             Primitive(PrimitiveType.Cylinder,"Whispering Forest Portal Pillar R",p+new Vector3(2,2,0),new Vector3(.6f,4,.6f),stone);
             Primitive(PrimitiveType.Cube,"Portal Header",p+new Vector3(0,4,0),new Vector3(4.6f,.6f,.7f),stone);
             Primitive(PrimitiveType.Quad,"Portal Veil",p+new Vector3(0,2,.1f),new Vector3(3.7f,3.7f,1),magic);
-            var gate=Primitive(PrimitiveType.Cylinder,"Whispering Forest Gate Trigger",p+new Vector3(0,.4f,0),new Vector3(5,.8f,5),magic);gate.GetComponent<Collider>().isTrigger=true;gate.AddComponent<ShadowLordPortal>().destinationIndex=1;
         }
         public static GameObject BuildHumanoid(string name,Vector3 p,bool isPlayer) {
             var root=new GameObject(name); root.transform.position=p;
@@ -112,9 +111,6 @@ namespace ShadowLord {
             if(!FindObjectOfType<EventSystem>()) new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
             TextLabel(canvas.transform,"SHADOWLORD  •  ETERNAL KINGDOM",new Vector2(0,.94f),new Vector2(1,.99f),30);
             TextLabel(canvas.transform,"ADVENTURER  Lv. 1     HP 100%     CLASS NOT AWAKENED",new Vector2(.02f,.87f),new Vector2(.98f,.93f),22);
-            TextLabel(canvas.transform,"HIDDEN QUEST: Explore secret locations",new Vector2(.02f,.78f),new Vector2(.98f,.84f),18);
-            TextLabel(canvas.transform,"DAILY 0/3 | WEEKLY 0/3 | SECRET BOSS",new Vector2(.02f,.71f),new Vector2(.98f,.77f),16);
-            TextLabel(canvas.transform,"WORLD EVENT: Preparing invasion",new Vector2(.02f,.65f),new Vector2(.98f,.70f),16);
             TextLabel(canvas.transform,"GUILD: Visit the Guild Hall",new Vector2(.02f,.59f),new Vector2(.98f,.64f),16);
             TextLabel(canvas.transform,"DESA PEMUTIH  |  Whispering Forest [EXPLORE BY ROAD]",new Vector2(.1f,.04f),new Vector2(.9f,.10f),20);
             TextLabel(canvas.transform,"AUTO HUNT     SHADOW ARMY     INVENTORY     QUESTS",new Vector2(.03f,.12f),new Vector2(.97f,.18f),18);
