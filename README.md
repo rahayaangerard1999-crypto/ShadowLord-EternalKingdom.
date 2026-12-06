@@ -7,3 +7,7 @@ The Unity migration begins with Shadow Village, a third-person Necromancer proto
 ## Shadow rarity and power
 
 Each successful Shadow extraction rolls a rarity: Common 60%, Rare 25%, Epic 10%, Legendary 4%, or Mythic 1%. Rarity is permanent for that recruited Shadow. Power multipliers affect maximum starting HP and attack damage: Common 1.00x, Rare 1.15x, Epic 1.35x, Legendary 1.65x, Mythic 2.00x. Higher rarity also gives a modest visual size increase. These values are prototype balance settings and have not yet been play-tested in Unity.
+
+## Shadow evolution
+
+Shadows evolve automatically at level 5 (Awakened) and level 15 (Abyssal). Evolution stage is retained in the Shadow data, adds visual scale and a 10% basic-damage bonus from Awakened onward, and upgrades the signature skill at Abyssal: Wolf Pounce deals triple damage, Skeleton Bone Cleave reaches 4.5m with stronger splash damage, and Slime Venom lasts five poison ticks instead of three. The roster displays evolution stage and upgraded skill name. These are prototype mechanics pending Unity play-testing.
