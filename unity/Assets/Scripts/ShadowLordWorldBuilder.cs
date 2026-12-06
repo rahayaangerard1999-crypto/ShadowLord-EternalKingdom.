@@ -1,0 +1,19 @@
+using UnityEngine;
+namespace ShadowLord {
+ public sealed class ShadowLordWorldBuilder:MonoBehaviour {
+  Material[] ground=new Material[6];Material stone,wood,glow,grave;
+  void Start(){ground[0]=Make(new Color(.17f,.28f,.19f));ground[1]=Make(new Color(.12f,.24f,.16f));ground[2]=Make(new Color(.23f,.22f,.19f));ground[3]=Make(new Color(.13f,.12f,.18f));ground[4]=Make(new Color(.34f,.31f,.25f));ground[5]=Make(new Color(.19f,.045f,.055f));stone=Make(new Color(.35f,.34f,.36f));wood=Make(new Color(.19f,.12f,.08f));grave=Make(new Color(.25f,.27f,.29f));glow=Make(new Color(.4f,.08f,.72f));for(int i=1;i<6;i++)BuildZone(i);}
+  Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
+  GameObject Cube(string n,Vector3 p,Vector3 s,Material m){var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=p;g.transform.localScale=s;g.GetComponent<Renderer>().sharedMaterial=m;return g;}
+  void BuildZone(int i){var wm=FindObjectOfType<ShadowLordWorldManager>();if(!wm||i>=wm.zones.Length)return;Vector3 c=wm.zones[i].portal;Cube(wm.zones[i].name+" Terrain",c+new Vector3(0,-.35f,0),new Vector3(100,.7f,100),ground[i]);for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){Vector3 p=c+new Vector3(x*10,0,z*10);if((x+z+i)%3==0)continue;
+    if(i==1){var trunk=GameObject.CreatePrimitive(PrimitiveType.Cylinder);trunk.name="Whispering Ancient";trunk.transform.position=p+Vector3.up*2;trunk.transform.localScale=new Vector3(.7f,2,.7f);trunk.GetComponent<Renderer>().sharedMaterial=wood;var crown=GameObject.CreatePrimitive(PrimitiveType.Sphere);crown.transform.position=p+Vector3.up*5;crown.transform.localScale=Vector3.one*5;crown.GetComponent<Renderer>().sharedMaterial=ground[i];}
+    else if(i==2){var g=Cube("Cemetery Tombstone",p+Vector3.up*.8f,new Vector3(1.2f,1.6f,.35f),grave);g.transform.rotation=Quaternion.Euler(0,Random.Range(-12,12),0);}
+    else if(i==3){Cube("Abyss Ruin",p+Vector3.up*2,new Vector3(2,4,2),stone);}
+    else if(i==4){Cube("Forgotten Kingdom Pillar",p+Vector3.up*3,new Vector3(2,6,2),stone);}
+    else {var rock=GameObject.CreatePrimitive(PrimitiveType.Sphere);rock.name="Demon Realm Obsidian";rock.transform.position=p+Vector3.up*1.5f;rock.transform.localScale=new Vector3(3,3,3);rock.GetComponent<Renderer>().sharedMaterial=glow;}
+   }
+   var portal=GameObject.CreatePrimitive(PrimitiveType.Cylinder);portal.name=wm.zones[i].name+" Gate";portal.transform.position=c+new Vector3(0,1, -42);portal.transform.localScale=new Vector3(5,.5f,5);portal.GetComponent<Renderer>().sharedMaterial=glow;
+   var spawner=new GameObject(wm.zones[i].name+" Monster Spawner");spawner.transform.position=c;spawner.AddComponent<ShadowLordMonsterSpawner>().maxMonsters=6;
+  }
+ }
+}
