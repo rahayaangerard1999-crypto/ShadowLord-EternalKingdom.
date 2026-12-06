@@ -36,6 +36,7 @@ var status_label: Label
 var inventory_panel: PanelContainer
 var inventory_label: Label
 var inventory_button: Button
+var craft_button: Button
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -493,6 +494,10 @@ func _build_mobile_ui() -> void:
     inventory_label = Label.new()
     inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     inventory_stack.add_child(inventory_label)
+    craft_button = Button.new()
+    craft_button.text = "CRAFT SHADOW FANG"
+    craft_button.pressed.connect(_craft_shadow_fang)
+    inventory_stack.add_child(craft_button)
     _refresh_inventory()
     var bottom := view.y - 150.0
     _add_hold_button("▲", Vector2(82, bottom - 38), "up")
@@ -528,6 +533,23 @@ func _refresh_inventory() -> void:
     lines.append("Material dari perburuan dapat dipakai untuk crafting.")
     inventory_label.text = " | ".join(lines)
 
+func _craft_shadow_fang() -> void:
+    if PlayerProgression.crafted_shadow_fang:
+        _set_status("Shadow Fang sudah berhasil dibuat.")
+        return
+    var cores := int(PlayerProgression.inventory.get("slime_core", 0))
+    if cores < 3 or PlayerProgression.gold < 15:
+        _set_status("Butuh 3 Slime Core dan 15 Gold untuk membuat Shadow Fang.")
+        return
+    PlayerProgression.inventory["slime_core"] = cores - 3
+    PlayerProgression.gold -= 15
+    PlayerProgression.weapon_damage_bonus += 3
+    PlayerProgression.crafted_shadow_fang = true
+    PlayerProgression.save_data()
+    PlayerProgression.stats_changed.emit()
+    _refresh_inventory()
+    _set_status("Shadow Fang berhasil dibuat! Serangan Necromancer +3 damage.")
+
 func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
     var button := Button.new()
     button.text = caption
@@ -552,7 +574,7 @@ func _attack() -> void:
     player_attack_cooldown = 0.55
     for i in range(slimes.size()):
         if slimes[i].distance_to(player_cell) <= 1.7:
-            slime_hp[i] = maxi(0, slime_hp[i] - 10)
+            slime_hp[i] = maxi(0, slime_hp[i] - (10 + PlayerProgression.weapon_damage_bonus))
             _set_status("Serangan mengenai slime! Sisa HP %d" % slime_hp[i])
             if slime_hp[i] <= 0:
                 _remove_slime(i)
@@ -584,7 +606,7 @@ func _archery() -> void:
         return
     if has_monster_target:
         archery_cooldown = 1.0
-        slime_hp[target] = maxi(0, slime_hp[target] - 18)
+        slime_hp[target] = maxi(0, slime_hp[target] - (18 + PlayerProgression.weapon_damage_bonus))
         if slime_hp[target] <= 0:
             _remove_slime(target)
             _award_xp(12, "Soul Bolt menghabisi Slime! +12 XP")
