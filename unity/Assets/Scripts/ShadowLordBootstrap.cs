@@ -35,7 +35,7 @@ namespace ShadowLord {
             var cameraGo=new GameObject("Main Camera"); cameraGo.tag="MainCamera"; var cam=cameraGo.AddComponent<Camera>(); cam.fieldOfView=58; camGoFix(cameraGo,player.transform);
             cameraGo.AddComponent<AudioListener>();
             var game=new GameObject("ShadowLord Game Systems");
-            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordQuestManager>(); game.AddComponent<ShadowLordHiddenQuestManager>(); game.AddComponent<ShadowLordCycleQuestManager>(); game.AddComponent<ShadowLordInvasionManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
+            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordQuestManager>(); game.AddComponent<ShadowLordHiddenQuestManager>(); game.AddComponent<ShadowLordCycleQuestManager>(); game.AddComponent<ShadowLordInvasionManager>(); game.AddComponent<ShadowLordGuildManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
             var actions=new GameObject("Mobile Actions"); actions.AddComponent<ShadowLordMobileActions>().combat=combat;
             BuildHUD();
         }
@@ -108,7 +108,7 @@ namespace ShadowLord {
             return root;
         }
         void BuildHUD() {
-            var canvasGo=new GameObject("Mobile MMORPG HUD"); var canvas=canvasGo.AddComponent<Canvas>(); canvas.renderMode=RenderMode.ScreenSpaceOverlay; canvasGo.AddComponent<ShadowLordHUD>(); canvasGo.AddComponent<ShadowLordMainMenu>(); canvasGo.AddComponent<ShadowLordArmyPanel>(); canvasGo.AddComponent<ShadowLordInventoryPanel>(); canvasGo.AddComponent<ShadowLordSkillTreePanel>(); canvasGo.AddComponent<ShadowLordTownServiceUI>(); canvasGo.AddComponent<CanvasScaler>().uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize; canvasGo.GetComponent<CanvasScaler>().referenceResolution=new Vector2(1920,1080); canvasGo.AddComponent<GraphicRaycaster>();
+            var canvasGo=new GameObject("Mobile MMORPG HUD"); var canvas=canvasGo.AddComponent<Canvas>(); canvas.renderMode=RenderMode.ScreenSpaceOverlay; canvasGo.AddComponent<ShadowLordHUD>(); canvasGo.AddComponent<ShadowLordMainMenu>(); canvasGo.AddComponent<ShadowLordArmyPanel>(); canvasGo.AddComponent<ShadowLordInventoryPanel>(); canvasGo.AddComponent<ShadowLordSkillTreePanel>(); canvasGo.AddComponent<ShadowLordTownServiceUI>(); canvasGo.AddComponent<ShadowLordGuildUI>(); canvasGo.AddComponent<CanvasScaler>().uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize; canvasGo.GetComponent<CanvasScaler>().referenceResolution=new Vector2(1920,1080); canvasGo.AddComponent<GraphicRaycaster>();
             if(!FindObjectOfType<EventSystem>()) new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
             TextLabel(canvas.transform,"SHADOWLORD  •  ETERNAL KINGDOM",new Vector2(0,.94f),new Vector2(1,.99f),30);
             TextLabel(canvas.transform,"NECROMANCER  Lv. 1     HP 100%     SHADOWS 0",new Vector2(.02f,.87f),new Vector2(.98f,.93f),22);
