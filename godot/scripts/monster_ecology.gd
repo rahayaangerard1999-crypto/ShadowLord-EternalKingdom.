@@ -23,6 +23,7 @@ var poison_source: Node
 var poison_remaining := 0.0
 var hunt_xp := 0
 var evolution_stage := 0
+var starvation_clock := 0.0
 var _body: MeshInstance3D
 
 func _ready() -> void:
@@ -110,7 +111,12 @@ func _choose_target() -> void:
 
 func _ecology(delta: float) -> void:
 	if hunger <= 0.0:
-		take_damage(1, null)
+		starvation_clock -= delta
+		if starvation_clock <= 0.0:
+			starvation_clock = 2.0
+			take_damage(2, null)
+	else:
+		starvation_clock = 0.0
 	breed_clock -= delta
 	if breed_clock <= 0.0 and hunger > 65.0 and level >= 2 and get_tree().get_nodes_in_group("monsters").size() < 35:
 		breed_clock = randf_range(60.0, 100.0)
