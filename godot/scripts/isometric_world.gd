@@ -36,6 +36,9 @@ var status_label: Label
 var inventory_panel: PanelContainer
 var inventory_label: Label
 var inventory_button: Button
+var army_button: Button
+var army_panel: PanelContainer
+var army_label: Label
 var craft_button: Button
 
 func _ready() -> void:
@@ -479,6 +482,24 @@ func _build_mobile_ui() -> void:
     inventory_button.size = Vector2(82, 36)
     ui_layer.add_child(inventory_button)
     inventory_button.pressed.connect(_toggle_inventory)
+    army_button = Button.new()
+    army_button.text = "ARMY"
+    army_button.position = Vector2(view.x - 190, 12)
+    army_button.size = Vector2(82, 36)
+    ui_layer.add_child(army_button)
+    army_button.pressed.connect(_toggle_army_panel)
+    army_panel = PanelContainer.new()
+    army_panel.position = Vector2(view.x - 238, 56)
+    army_panel.custom_minimum_size = Vector2(226, 230)
+    army_panel.size = Vector2(226, 230)
+    army_panel.visible = false
+    ui_layer.add_child(army_panel)
+    var army_scroll := ScrollContainer.new()
+    army_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    army_panel.add_child(army_scroll)
+    army_label = Label.new()
+    army_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    army_scroll.add_child(army_label)
     inventory_panel = PanelContainer.new()
     inventory_panel.position = Vector2(view.x - 238, 56)
     inventory_panel.custom_minimum_size = Vector2(226, 190)
@@ -515,6 +536,31 @@ func _build_mobile_ui() -> void:
     _add_action_button("HUNT", Vector2(view.x - 96, bottom + 50), Vector2(82, 34), _hunt)
     _add_action_button("AWAKEN", Vector2(view.x - 190, bottom + 50), Vector2(88, 34), _awaken)
     _add_action_button("TRAIN", Vector2(view.x - 190, bottom + 90), Vector2(88, 34), _train)
+
+func _toggle_army_panel() -> void:
+    army_panel.visible = not army_panel.visible
+    army_button.text = "CLOSE" if army_panel.visible else "ARMY"
+    if army_panel.visible:
+        inventory_panel.visible = false
+        inventory_button.text = "BAG"
+        _refresh_army_panel()
+
+func _refresh_army_panel() -> void:
+    if army_label == null:
+        return
+    var lines: Array[String] = ["PASUKAN SHADOW: %d" % shadows.size(), "Perintah: %s" % shadow_formation.to_upper()]
+    if shadows.is_empty():
+        lines.append("Belum ada Shadow. Kalahkan monster lalu bangkitkan dengan SOUL.")
+    else:
+        for i in range(shadows.size()):
+            var shadow: Dictionary = shadows[i]
+            lines.append("")
+            lines.append("%d. %s" % [i + 1, str(shadow.get("species", "Shadow"))])
+            lines.append("Lv.%d | XP %d" % [int(shadow.get("level", 1)), int(shadow.get("xp", 0))])
+            lines.append("HP %d/%d | ATK %d" % [int(shadow.get("hp", 0)), int(shadow.get("max_hp", 0)), int(shadow.get("attack", 0)) + PlayerProgression.shadow_attack_bonus])
+            lines.append("Kill: %d" % int(shadow.get("farm_kills", 0)))
+            lines.append("Armor: %s" % ("Aktif" if PlayerProgression.crafted_shadow_armor else "Belum ada"))
+    army_label.text = "\n".join(lines)
 
 func _toggle_inventory() -> void:
     inventory_panel.visible = not inventory_panel.visible
