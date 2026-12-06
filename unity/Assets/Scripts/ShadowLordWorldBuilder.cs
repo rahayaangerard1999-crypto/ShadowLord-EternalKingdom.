@@ -13,9 +13,15 @@ namespace ShadowLord {
     else {var rock=GameObject.CreatePrimitive(PrimitiveType.Sphere);rock.name="Demon Realm Obsidian";rock.transform.position=p+Vector3.up*1.5f;rock.transform.localScale=new Vector3(3,3,3);rock.GetComponent<Renderer>().sharedMaterial=glow;}
    }
    // Regions are connected by roads; no portal gates or zone teleport triggers.
-   var spawner=new GameObject(wm.zones[i].name+" Monster Spawner");spawner.transform.position=c;var spawn=spawner.AddComponent<ShadowLordMonsterSpawner>();spawn.maxMonsters=6;spawn.zoneLevel=wm.zones[i].monsterLevel;spawn.bossId=i==1?"wolf_boss":i==2?"skeleton_guardian":i==3?"abyss_demon":i==4?"kingdom_guardian":"demon_king";spawn.worldBoss=true;spawn.worldBossTier=i;spawn.bossRespawnSeconds=300f+i*120f;
+   var spawner=new GameObject(wm.zones[i].name+" Monster Spawner");spawner.transform.position=c;var spawn=spawner.AddComponent<ShadowLordMonsterSpawner>();spawn.maxMonsters=6;spawn.zoneLevel=wm.zones[i].monsterLevel;spawn.bossId=i==1?"wolf_boss":i==2?"skeleton_guardian":i==3?"abyss_demon":i==4?"kingdom_guardian":"demon_king";spawn.worldBoss=true;spawn.worldBossTier=i;spawn.bossRespawnSeconds=300f+i*120f;BuildWorldBossAltar(wm.zones[i].name,c+new Vector3(0,0,27));
   }
 
+  void BuildWorldBossAltar(string region,Vector3 center){
+   var altar=new GameObject(region+" World Boss Altar");altar.transform.position=center;
+   var ring=GameObject.CreatePrimitive(PrimitiveType.Cylinder);ring.name="World Boss Summoning Seal";ring.transform.SetParent(altar.transform,false);ring.transform.localPosition=Vector3.up*.12f;ring.transform.localScale=new Vector3(7f,.18f,7f);ring.GetComponent<Renderer>().sharedMaterial=glow;Destroy(ring.GetComponent<Collider>());
+   for(int side=-1;side<=1;side+=2){for(int axis=-1;axis<=1;axis+=2){var pillar=Cube("World Boss Seal Pillar",center+new Vector3(side*5f,1.4f,axis*5f),new Vector3(.7f,2.8f,.7f),stone);pillar.transform.SetParent(altar.transform,true);}}
+   var label=GameObject.CreatePrimitive(PrimitiveType.Sphere);label.name="World Boss Beacon";label.transform.SetParent(altar.transform,false);label.transform.localPosition=Vector3.up*3.8f;label.transform.localScale=Vector3.one*.8f;label.GetComponent<Renderer>().sharedMaterial=glow;Destroy(label.GetComponent<Collider>());
+  }
   void BuildWorldRoads(){
    var wm=FindObjectOfType<ShadowLordWorldManager>();if(!wm||wm.zones==null||wm.zones.Length<2)return;
    for(int i=0;i<wm.zones.Length-1;i++){
