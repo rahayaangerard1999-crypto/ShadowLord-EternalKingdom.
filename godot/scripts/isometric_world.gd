@@ -245,6 +245,44 @@ func _draw_training_props() -> void:
     _draw_dummy(_iso(Vector2(9, 7)))
     _draw_dummy(_iso(Vector2(7, 9)))
     _draw_archery_target(_iso(Vector2(10, 8)))
+    _draw_weapon_rack(_iso(Vector2(10, 6)))
+    _draw_training_torch(_iso(Vector2(5.8, 8.8)), 0.4)
+    _draw_training_torch(_iso(Vector2(10.2, 8.8)), 2.1)
+
+func _draw_weapon_rack(p: Vector2) -> void:
+    # Timber A-frame rack with readable weapon silhouettes.
+    _draw_ground_ellipse(p + Vector2(0, 3), Vector2(15, 4), Color("#17201d"))
+    draw_line(p + Vector2(-12, -18), p + Vector2(-9, 5), Color("#493126"), 3.0)
+    draw_line(p + Vector2(12, -18), p + Vector2(9, 5), Color("#493126"), 3.0)
+    draw_line(p + Vector2(-12, -12), p + Vector2(12, -12), Color("#9b7044"), 3.0)
+    draw_line(p + Vector2(-10, -3), p + Vector2(10, -3), Color("#6b4932"), 2.0)
+    # Practice sword, spear and a small shield.
+    draw_line(p + Vector2(-7, -27), p + Vector2(-7, -8), Color("#c2c5bd"), 2.0)
+    draw_line(p + Vector2(-10, -19), p + Vector2(-4, -19), Color("#8c6842"), 2.0)
+    draw_line(p + Vector2(1, -29), p + Vector2(1, -5), Color("#b9b9ad"), 2.0)
+    draw_line(p + Vector2(-2, -23), p + Vector2(4, -23), Color("#795538"), 2.0)
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(6, -23), p + Vector2(13, -20),
+        p + Vector2(12, -9), p + Vector2(7, -6),
+        p + Vector2(3, -10), p + Vector2(3, -20)
+    ]), Color("#76513a"))
+    draw_line(p + Vector2(5, -19), p + Vector2(11, -19), Color("#c49b61"), 1.0)
+
+func _draw_training_torch(p: Vector2, phase: float) -> void:
+    var flicker := sin(world_time * 13.0 + phase) * 1.5
+    # Small ground glow and a timber sconce with a layered animated flame.
+    _draw_ground_ellipse(p + Vector2(0, 3), Vector2(10, 4), Color("#493522"))
+    draw_line(p + Vector2(0, 2), p + Vector2(0, -13), Color("#493126"), 3.0)
+    draw_rect(Rect2(p + Vector2(-4, -15), Vector2(8, 4)), Color("#765239"))
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(0, -16 - flicker), p + Vector2(-4, -20),
+        p + Vector2(-2, -26 - flicker), p + Vector2(2, -24),
+        p + Vector2(4, -19)
+    ]), Color("#d77a3f"))
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(0, -17 - flicker), p + Vector2(-2, -21),
+        p + Vector2(0, -24 - flicker), p + Vector2(2, -20)
+    ]), Color("#f2ce79"))
 
 func _draw_dummy(p: Vector2) -> void:
     draw_line(p + Vector2(0, -2), p + Vector2(0, 16), Color("#76502f"), 4.0)
