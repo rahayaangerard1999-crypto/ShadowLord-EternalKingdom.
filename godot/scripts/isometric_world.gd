@@ -1038,7 +1038,10 @@ func _process_enemy_kingdom(delta: float) -> void:
                     shadows[shadow_index] = attacking_shadow
                     if int(troop["hp"]) <= 0:
                         defeated_by_shadow = true
-                        _set_status("%s mengalahkan prajurit kerajaan musuh!" % str(attacking_shadow.get("species", "Shadow")))
+                        if str(troop.get("role", "")) == "komandan":
+                            _set_status("KOMANDAN MUSUH TUMBANG! Aura komando pasukan musuh telah hilang.")
+                        else:
+                            _set_status("%s mengalahkan prajurit kerajaan musuh!" % str(attacking_shadow.get("species", "Shadow")))
                         break
             if defeated_by_shadow:
                 enemy_kingdom_troops.remove_at(troop_index)
@@ -1074,7 +1077,9 @@ func _process_enemy_kingdom(delta: float) -> void:
                         shadows[nearest_shadow] = enemy_target
             else:
                 var outpost_target := target_center + Vector2(0, 1)
-                troop_position = troop_position.move_toward(outpost_target, float(troop.get("speed", 0.72)) * delta * 0.65)
+                var formation_offset: Vector2 = troop.get("formation_offset", Vector2.ZERO)
+                var formation_target := outpost_target + formation_offset * 0.45
+                troop_position = troop_position.move_toward(formation_target, float(troop.get("speed", 0.72)) * delta * 0.65)
             troop["position"] = troop_position
             enemy_kingdom_troops[troop_index] = troop
         if float(enemy_kingdom_siege["timer"]) <= 0.0:
@@ -1095,12 +1100,22 @@ func _process_enemy_kingdom(delta: float) -> void:
     enemy_kingdom_siege = {"region": target_region, "timer": 20.0, "threat": threat}
     enemy_kingdom_troops.clear()
     for troop_index in range(threat):
-        var troop_spawn := Vector2(
-            clampf(float(region_centers[target_region].x) + randf_range(-2.5, 2.5), 0.5, MAP_SIZE - 0.5),
-            clampf(float(region_centers[target_region].y) + randf_range(-2.5, 2.5), 0.5, MAP_SIZE - 0.5)
-        )
         var is_commander := troop_index == 0 and threat >= 3
         var troop_role := "komandan" if is_commander else "pemanah" if troop_index % 3 == 1 else "penjaga" if troop_index % 3 == 2 else "penyerbu"
+        var formation_offset := Vector2.ZERO
+        match troop_role:
+            "komandan":
+                formation_offset = Vector2(0, -1.2)
+            "pemanah":
+                formation_offset = Vector2(-1.1 if troop_index % 2 == 1 else 1.1, -1.8)
+            "penjaga":
+                formation_offset = Vector2(-1.0 if troop_index % 2 == 0 else 1.0, 0.2)
+            _:
+                formation_offset = Vector2(0, 1.1 + float(troop_index % 2) * 0.35)
+        var troop_spawn := Vector2(
+            clampf(float(region_centers[target_region].x) + formation_offset.x + randf_range(-0.18, 0.18), 0.5, MAP_SIZE - 0.5),
+            clampf(float(region_centers[target_region].y) + formation_offset.y + randf_range(-0.18, 0.18), 0.5, MAP_SIZE - 0.5)
+        )
         var troop_hp := 52 if is_commander else 22 if troop_role == "pemanah" else 40 if troop_role == "penjaga" else 24 + troop_index * 3
         var troop_attack := 7 if is_commander else 5 if troop_role == "pemanah" else 6 if troop_role == "penjaga" else 4
         var troop_speed := 0.56 if is_commander else 0.52 if troop_role == "pemanah" else 0.45 if troop_role == "penjaga" else 0.68 + float(troop_index % 2) * 0.12
