@@ -1,19 +1,29 @@
-# ShadowLord: Eternal Kingdom — Unity migration
+# ShadowLord: Eternal Kingdom — Unity 6
 
-This folder is the new primary game project. Engine target: **Unity 6 (6000.0.32f1), Android**.
+Primary engine: Unity 6 (6000.0.32f1), Android target. This folder is the active Unity migration project.
 
-## Open
+## Current prototype systems
+- Runtime starter scene bootstrap and Shadow Village blockout.
+- Third-person Necromancer controller, touch movement and camera drag.
+- Basic attack and shadow-extraction mobile buttons.
+- Basic monster spawner and enemy chase/attack/health/reward loop.
+- Local player level/XP/coins/material inventory save using PlayerPrefs.
+- Starter quest chain and map unlock conditions.
+- Shadow roster prototype with bounded patrol and permanent removal when a shadow is killed.
+- Placeholder generated ambient audio.
+- Unity Editor menu: **ShadowLord → Generate Shadow Village Scene** creates the first scene and adds it to Build Settings; it also sets Android app identity and orientation.
+
+## Open the project
 1. Install Unity Hub and Unity Editor 6000.0.32f1 with Android Build Support, Android SDK & NDK tools, and OpenJDK.
 2. Open this `unity/` folder as a Unity project.
-3. In Unity, create a scene named `ShadowVillage`, create an empty GameObject named `ShadowLordBootstrap`, attach `Assets/Scripts/ShadowLordBootstrap.cs`, and save it as `Assets/Scenes/ShadowVillage.unity`.
-4. Add that scene first in Build Settings, set Android as the build platform, then build an APK.
+3. Wait for script compilation.
+4. Use **ShadowLord → Generate Shadow Village Scene**.
+5. Open `Assets/Scenes/ShadowVillage.unity` and press Play.
+6. Set Android as the build platform and create an APK after fixing any editor/compiler issues.
 
-## Current migration slice
-- Unity runtime bootstrap for Shadow Village environment and third-person camera.
-- Procedural humanoid Necromancer placeholder with capsule/sphere anatomy (not final art assets).
-- Mobile touch movement and camera drag.
-- Shadow Army data prototype; extracted shadows are lost permanently when killed.
-- HUD layout placeholder.
+## Important limitations — not a finished MMORPG
+This is a code foundation and early playable prototype only. It has not yet been compiled or tested in Unity Editor or on an Android device. Scene generation, runtime behavior, UI layout, input, save/load, performance, and Android export still require verification.
 
-## Important
-This is a migration foundation, not a finished MMORPG. Final production requires authored character/monster models, animations, UI art, audio, persistence, authoritative multiplayer services, Android device profiling, and QA. The legacy `godot/` directory is retained temporarily as a reference only; Unity is the new primary engine.
+The following production features are not complete: real login/registration and account security; server-authoritative persistent multiplayer; complete world/map geometry and portals; finished humanoid/monster models and animation; full combat/skills/boss AI; complete shadow AI and safe auto-farming; equipment and item UI; trading/economy; guilds/party/chat; events; cinematic login/character selection; polished UI; authored soundtrack/SFX; analytics, anti-cheat, QA and release pipeline.
+
+Procedural primitive meshes and generated ambient tones are placeholders, not final art/audio. The legacy `godot/` folder remains only as a migration reference; new game development belongs in Unity.
