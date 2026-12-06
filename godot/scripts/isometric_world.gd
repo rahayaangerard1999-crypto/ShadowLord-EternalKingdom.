@@ -1054,10 +1054,15 @@ func _process_enemy_kingdom(delta: float) -> void:
             if nearest_shadow >= 0:
                 var enemy_target: Dictionary = shadows[nearest_shadow]
                 var enemy_target_position: Vector2 = enemy_target.get("position", target_center)
-                if nearest_distance > 0.85:
+                var troop_role := str(troop.get("role", "penyerbu"))
+                var attack_range := 3.2 if troop_role == "pemanah" else 0.85
+                if troop_role == "pemanah" and nearest_distance < 1.8:
+                    var retreat_direction := (troop_position - enemy_target_position).normalized()
+                    troop_position += retreat_direction * float(troop.get("speed", 0.52)) * delta
+                elif nearest_distance > attack_range:
                     troop_position = troop_position.move_toward(enemy_target_position, float(troop.get("speed", 0.72)) * delta)
                 elif float(troop["cooldown"]) <= 0.0:
-                    troop["cooldown"] = 1.6
+                    troop["cooldown"] = 2.0 if troop_role == "pemanah" else 1.6
                     var commander_bonus := _enemy_commander_bonus(troop_position)
                     enemy_target["hp"] = maxi(0, int(enemy_target.get("hp", 1)) - int(troop.get("attack", 4)) - commander_bonus)
                     if int(enemy_target["hp"]) <= 0:
@@ -1095,13 +1100,16 @@ func _process_enemy_kingdom(delta: float) -> void:
             clampf(float(region_centers[target_region].y) + randf_range(-2.5, 2.5), 0.5, MAP_SIZE - 0.5)
         )
         var is_commander := troop_index == 0 and threat >= 3
-        var troop_hp := 52 if is_commander else 24 + troop_index * 3
+        var troop_role := "komandan" if is_commander else "pemanah" if troop_index % 3 == 1 else "penjaga" if troop_index % 3 == 2 else "penyerbu"
+        var troop_hp := 52 if is_commander else 22 if troop_role == "pemanah" else 40 if troop_role == "penjaga" else 24 + troop_index * 3
+        var troop_attack := 7 if is_commander else 5 if troop_role == "pemanah" else 6 if troop_role == "penjaga" else 4
+        var troop_speed := 0.56 if is_commander else 0.52 if troop_role == "pemanah" else 0.45 if troop_role == "penjaga" else 0.68 + float(troop_index % 2) * 0.12
+        var troop_cooldown := 1.0 if is_commander else 2.0 if troop_role == "pemanah" else 1.4 if troop_role == "penjaga" else 0.8 + float(troop_index) * 0.25
         enemy_kingdom_troops.append({
-            "position": troop_spawn, "role": "komandan" if is_commander else "penyerbu",
+            "position": troop_spawn, "role": troop_role,
             "hp": troop_hp, "max_hp": troop_hp,
-            "attack": (7 if is_commander else 4) + (1 if target_region == "Lembah Orc" else 0),
-            "speed": 0.56 if is_commander else 0.68 + float(troop_index % 2) * 0.12,
-            "cooldown": 1.0 if is_commander else 0.8 + float(troop_index) * 0.25
+            "attack": troop_attack + (1 if target_region == "Lembah Orc" else 0),
+            "speed": troop_speed, "cooldown": troop_cooldown
         })
     enemy_kingdom_timer = randf_range(75.0, 105.0)
     var commander_warning := " Dipimpin KOMANDAN MUSUH!" if threat >= 3 else ""
@@ -1170,13 +1178,24 @@ func _draw_enemy_troops() -> void:
     for troop in enemy_kingdom_troops:
         var p: Vector2 = _iso(troop.get("position", Vector2.ZERO))
         var bob := sin(world_time * 5.0 + p.x * 0.08) * 1.2
-        var is_commander := str(troop.get("role", "")) == "komandan"
+        var troop_role := str(troop.get("role", "penyerbu"))
+        var is_commander := troop_role == "komandan"
+        var is_archer := troop_role == "pemanah"
+        var is_guard := troop_role == "penjaga"
+        var body_color := Color("#59313a") if is_commander else Color("#526b83") if is_archer else Color("#56604b") if is_guard else Color("#7b3038")
+        var helmet_color := Color("#c08a38") if is_commander else Color("#7198b8") if is_archer else Color("#a2a68a") if is_guard else Color("#a94b45")
         _draw_ground_ellipse(p + Vector2(0, 3), Vector2(12 if is_commander else 10, 4), Color("#101015"))
-        draw_rect(Rect2(p + Vector2(-7 if is_commander else -6, -18 + bob), Vector2(14 if is_commander else 12, 14 if is_commander else 13)), Color("#59313a") if is_commander else Color("#7b3038"))
-        draw_rect(Rect2(p + Vector2(-6 if is_commander else -5, -28 + bob), Vector2(12 if is_commander else 10, 10 if is_commander else 9)), Color("#c08a38") if is_commander else Color("#a94b45"))
+        draw_rect(Rect2(p + Vector2(-7 if is_commander else -6, -18 + bob), Vector2(14 if is_commander else 12, 14 if is_commander else 13)), body_color)
+        draw_rect(Rect2(p + Vector2(-6 if is_commander else -5, -28 + bob), Vector2(12 if is_commander else 10, 10 if is_commander else 9)), helmet_color)
         draw_rect(Rect2(p + Vector2(-4, -25 + bob), Vector2(2, 2)), Color("#f2c078"))
         draw_rect(Rect2(p + Vector2(2, -25 + bob), Vector2(2, 2)), Color("#f2c078"))
-        draw_line(p + Vector2(6, -12 + bob), p + Vector2(12, -3 + bob), Color("#c5c0b4"), 2.0)
+        if is_archer:
+            draw_line(p + Vector2(7, -17 + bob), p + Vector2(12, -7 + bob), Color("#d9c9a0"), 1.5)
+            draw_line(p + Vector2(7, -17 + bob), p + Vector2(7, -7 + bob), Color("#d9c9a0"), 1.0)
+        else:
+            draw_line(p + Vector2(6, -12 + bob), p + Vector2(12, -3 + bob), Color("#c5c0b4"), 2.0)
+        if is_guard:
+            draw_rect(Rect2(p + Vector2(-11, -15 + bob), Vector2(4, 9)), Color("#a2a68a"))
         if is_commander:
             draw_line(p + Vector2(-7, -17 + bob), p + Vector2(-7, -36 + bob), Color("#c8c2b4"), 1.5)
             draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -36 + bob), p + Vector2(2, -33 + bob), p + Vector2(-7, -29 + bob)]), Color("#e0b34e"))
