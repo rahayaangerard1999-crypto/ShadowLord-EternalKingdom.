@@ -26,7 +26,8 @@ namespace ShadowLord {
    MakeButton(panel.transform,"FARM ON/OFF",new Vector2(.68f,.06f),new Vector2(.96f,.16f),()=>{if(army)army.SetAutoFarm(!army.autoFarm);Refresh();});
    panel.SetActive(false);
   }
-  void SetFormation(ShadowArmyManager.Formation value){if(army)army.SetFormation(value);Refresh();}\n  void Toggle(){if(panel)panel.SetActive(!panel.activeSelf);Refresh();}
+  void SetFormation(ShadowArmyManager.Formation value){if(army)army.SetFormation(value);Refresh();}
+  void Toggle(){if(panel)panel.SetActive(!panel.activeSelf);Refresh();}
   void Update(){if(!panel||!panel.activeSelf)return;refresh+=Time.unscaledDeltaTime;if(refresh<.35f)return;refresh=0;Refresh();}
   void Refresh(){
    if(!army)army=FindObjectOfType<ShadowArmyManager>();if(!army)return;
