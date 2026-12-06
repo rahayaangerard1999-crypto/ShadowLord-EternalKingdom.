@@ -60,17 +60,51 @@ namespace ShadowLord {
         }
         public static GameObject BuildHumanoid(string name,Vector3 p,bool isPlayer) {
             var root=new GameObject(name); root.transform.position=p;
-            var robe=Mat(isPlayer?new Color(.10f,.08f,.20f):new Color(.12f,.18f,.15f)); var trim=Mat(new Color(.55f,.38f,.16f)); var skin=Mat(new Color(.72f,.54f,.40f)); var dark=Mat(new Color(.045f,.04f,.07f));
-            Primitive(PrimitiveType.Capsule,name+" Robe",p+Vector3.up*1.05f,new Vector3(.9f,1.2f,.62f),robe,root.transform);
-            Primitive(PrimitiveType.Sphere,name+" Hood",p+Vector3.up*2.0f,new Vector3(.78f,.9f,.72f),dark,root.transform);
-            Primitive(PrimitiveType.Sphere,name+" Face",p+new Vector3(0,1.95f,.28f),new Vector3(.48f,.58f,.2f),skin,root.transform);
-            for(int side=-1;side<=1;side+=2) {
-                Primitive(PrimitiveType.Capsule,name+" Arm",p+new Vector3(side*.58f,1.05f,0),new Vector3(.22f,.82f,.22f),robe,root.transform);
-                Primitive(PrimitiveType.Capsule,name+" Leg",p+new Vector3(side*.23f,.28f,0),new Vector3(.28f,.72f,.3f),dark,root.transform);
-                Primitive(PrimitiveType.Sphere,name+" Eye",p+new Vector3(side*.12f,2.0f,.39f),new Vector3(.07f,.06f,.035f),trim,root.transform);
+            var robe=Mat(isPlayer?new Color(.075f,.045f,.15f):new Color(.12f,.18f,.15f));
+            var trim=Mat(new Color(.66f,.39f,.12f),.55f);
+            var skin=Mat(new Color(.64f,.43f,.31f));
+            var dark=Mat(new Color(.025f,.018f,.045f));
+            var leather=Mat(new Color(.12f,.065f,.045f));
+            var metal=Mat(new Color(.22f,.24f,.31f),.8f);
+            var violet=Mat(new Color(.42f,.12f,.9f)); violet.EnableKeyword("_EMISSION"); violet.SetColor("_EmissionColor",new Color(.32f,.04f,1f)*2.8f);
+            // Layered robe and split lower cloak create a readable RPG silhouette.
+            Primitive(PrimitiveType.Capsule,name+" Body Armor",p+Vector3.up*1.12f,new Vector3(.72f,1.05f,.53f),robe,root.transform);
+            Primitive(PrimitiveType.Cube,name+" Chest Plate",p+new Vector3(0,1.48f,.27f),new Vector3(.72f,.57f,.13f),metal,root.transform);
+            Primitive(PrimitiveType.Cube,name+" Chest Sigil",p+new Vector3(0,1.48f,.35f),new Vector3(.17f,.28f,.035f),violet,root.transform);
+            var cloak=Primitive(PrimitiveType.Cube,name+" Long Back Cloak",p+new Vector3(0,.88f,-.34f),new Vector3(.94f,1.65f,.12f),dark,root.transform);
+            cloak.transform.localRotation=Quaternion.Euler(8,0,0);
+            Primitive(PrimitiveType.Cube,name+" Waist Belt",p+new Vector3(0,.82f,.02f),new Vector3(.78f,.14f,.58f),leather,root.transform);
+            Primitive(PrimitiveType.Cube,name+" Belt Clasp",p+new Vector3(0,.83f,.32f),new Vector3(.16f,.16f,.045f),trim,root.transform);
+            // Hood, face shadow, eye glow and pointed crown.
+            Primitive(PrimitiveType.Sphere,name+" Hood",p+Vector3.up*2.12f,new Vector3(.77f,.83f,.72f),dark,root.transform);
+            Primitive(PrimitiveType.Sphere,name+" Face",p+new Vector3(0,2.02f,.28f),new Vector3(.43f,.53f,.18f),skin,root.transform);
+            Primitive(PrimitiveType.Cube,name+" Hood Brow",p+new Vector3(0,2.28f,.36f),new Vector3(.62f,.13f,.22f),dark,root.transform);
+            for(int side=-1;side<=1;side+=2){
+                Primitive(PrimitiveType.Sphere,name+" Arcane Eye",p+new Vector3(side*.13f,2.07f,.39f),new Vector3(.075f,.055f,.035f),violet,root.transform);
+                Primitive(PrimitiveType.Sphere,name+" Shoulder Pauldron",p+new Vector3(side*.49f,1.62f,0),new Vector3(.42f,.3f,.48f),metal,root.transform);
+                Primitive(PrimitiveType.Cube,name+" Robe Trim",p+new Vector3(side*.31f,.43f,.03f),new Vector3(.12f,.78f,.56f),trim,root.transform);
             }
-            Primitive(PrimitiveType.Cube,name+" Shoulder Mantle",p+new Vector3(0,1.52f,0),new Vector3(1.35f,.25f,.75f),trim,root.transform);
+            // Pivoted limbs: simple rig points allow readable walk motion now.
+            var leftArm=new GameObject(name+" Left Arm Pivot").transform;leftArm.SetParent(root.transform,false);leftArm.localPosition=new Vector3(-.48f,1.55f,0);
+            var rightArm=new GameObject(name+" Right Arm Pivot").transform;rightArm.SetParent(root.transform,false);rightArm.localPosition=new Vector3(.48f,1.55f,0);
+            foreach(var pair in new[]{new System.Tuple<Transform,int>(leftArm,-1),new System.Tuple<Transform,int>(rightArm,1)}){
+                var arm=Primitive(PrimitiveType.Capsule,name+" Sleeve",p+pair.Item1.localPosition+Vector3.down*.34f,new Vector3(.24f,.65f,.25f),robe,pair.Item1);
+                Primitive(PrimitiveType.Sphere,name+" Glove",p+pair.Item1.localPosition+Vector3.down*.69f,new Vector3(.22f,.2f,.22f),leather,pair.Item1);
+            }
+            var leftLeg=new GameObject(name+" Left Leg Pivot").transform;leftLeg.SetParent(root.transform,false);leftLeg.localPosition=new Vector3(-.22f,.48f,0);
+            var rightLeg=new GameObject(name+" Right Leg Pivot").transform;rightLeg.SetParent(root.transform,false);rightLeg.localPosition=new Vector3(.22f,.48f,0);
+            foreach(var leg in new[]{leftLeg,rightLeg}){
+                Primitive(PrimitiveType.Capsule,name+" Trouser",p+leg.localPosition+Vector3.down*.19f,new Vector3(.25f,.55f,.29f),dark,leg);
+                Primitive(PrimitiveType.Cube,name+" Boot",p+leg.localPosition+new Vector3(0,-.48f,.09f),new Vector3(.32f,.2f,.48f),leather,leg);
+                Primitive(PrimitiveType.Cube,name+" Boot Buckle",p+leg.localPosition+new Vector3(0,-.37f,.31f),new Vector3(.18f,.07f,.035f),trim,leg);
+            }
+            // Signature staff carried at the right side.
+            var staff=Primitive(PrimitiveType.Cylinder,name+" Soul Staff",p+new Vector3(.9f,1.12f,.05f),new Vector3(.075f,1.25f,.075f),leather,root.transform);
+            staff.transform.localRotation=Quaternion.Euler(0,0,-8);
+            Primitive(PrimitiveType.Sphere,name+" Staff Soul",p+new Vector3(.98f,1.82f,.05f),new Vector3(.25f,.25f,.25f),violet,root.transform);
+            Primitive(PrimitiveType.Cube,name+" Shoulder Mantle",p+new Vector3(0,1.72f,0),new Vector3(1.18f,.16f,.68f),trim,root.transform);
             foreach(var col in root.GetComponentsInChildren<Collider>()) Destroy(col);
+            var anim=root.AddComponent<ShadowLordCharacterAnimator>();anim.leftArm=leftArm;anim.rightArm=rightArm;anim.leftLeg=leftLeg;anim.rightLeg=rightLeg;anim.cloak=cloak.transform;
             return root;
         }
         void BuildHUD() {
