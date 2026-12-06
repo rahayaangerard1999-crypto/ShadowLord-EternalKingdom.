@@ -9,6 +9,6 @@ namespace ShadowLord {
    if(id=="wolf"||id=="wolf_boss"){g=GameObject.CreatePrimitive(PrimitiveType.Capsule);g.transform.localScale=new Vector3(1.1f,.75f,1.7f);g.GetComponent<Renderer>().material=wolfMat;}
    else if(id=="skeleton_guardian"||id=="abyss_demon"||id=="demon_king"){g=GameObject.CreatePrimitive(PrimitiveType.Capsule);g.transform.localScale=new Vector3(1.5f,2.1f,1.2f);g.GetComponent<Renderer>().material=bossMat;}
    else{g=GameObject.CreatePrimitive(PrimitiveType.Sphere);g.transform.localScale=Vector3.one*1.4f;g.GetComponent<Renderer>().material=slimeMat;}
-   g.name=id;g.transform.position=pos+Vector3.up*.8f;var m=g.AddComponent<ShadowLordMonster>();int lv=id=="slime"?1:id=="wolf"?3:Mathf.Max(10,ShadowLordGameManager.Instance?ShadowLordGameManager.Instance.data.level:10);m.Configure(id,id.Replace("_"," "),lv,id=="slime"?50:lv*90,id=="slime"?25:lv*40,lv*8,id=="slime"?"slime_gel":id=="wolf"?"wolf_fang":"iron_ore",id.Contains("boss")||id=="demon_king");}
+   g.name=id;g.transform.position=pos+Vector3.up*.8f;var m=g.AddComponent<ShadowLordMonster>();int lv=id=="slime"?1:id=="wolf"?3:Mathf.Max(10,ShadowLordGameManager.Instance != null ? ShadowLordGameManager.Instance.data.level : 10);m.Configure(id,id.Replace("_"," "),lv,id=="slime"?50:lv*90,id=="slime"?25:lv*40,lv*8,id=="slime"?"slime_gel":id=="wolf"?"wolf_fang":"iron_ore",id.Contains("boss")||id=="demon_king");}
  }
 }
