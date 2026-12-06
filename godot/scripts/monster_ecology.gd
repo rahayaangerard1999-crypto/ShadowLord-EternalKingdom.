@@ -347,8 +347,10 @@ func _build_visual() -> void:
 		_body.rotation.z = PI * 0.5
 		_body.position.y = 0.78 * size_scale
 		_add_monster_part(SphereMesh.new(), Vector3(0, 0.92, -0.66), body_material, Vector3(0.72, 0.72, 0.78))
-		_add_monster_part(ConeMesh.new(), Vector3(0, 0.88, -1.02), detail_material, Vector3(0.38, 0.38, 0.38))
-		_add_monster_part(ConeMesh.new(), Vector3(0, 0.58, 0.85), detail_material, Vector3(0.28, 0.28, 0.68))
+		var muzzle := _add_monster_part(_make_spike(0.75, 0.28), Vector3(0, 0.88, -1.02), detail_material, Vector3(0.38, 0.38, 0.38))
+		muzzle.rotation.x = PI * 0.5
+		var tail_tip := _add_monster_part(_make_spike(0.9, 0.24), Vector3(0, 0.58, 0.85), detail_material, Vector3(0.28, 0.28, 0.68))
+		tail_tip.rotation.x = -PI * 0.5
 		for side in [-1.0, 1.0]:
 			for fore_aft in [-1.0, 1.0]:
 				var leg := CapsuleMesh.new()
@@ -370,7 +372,7 @@ func _build_visual() -> void:
 		for rib_index in range(3):
 			_add_monster_part(rib, Vector3(0, 1.12 - float(rib_index) * 0.19, -0.02), detail_material, Vector3(1.0, 0.82, 0.72))
 		for side in [-1.0, 1.0]:
-			_add_monster_part(ConeMesh.new(), Vector3(side * 0.14, 1.84, -0.19), glow_material, Vector3(0.10, 0.10, 0.10))
+			_add_monster_part(_make_spike(0.22, 0.11), Vector3(side * 0.14, 1.84, -0.19), glow_material, Vector3(0.10, 0.10, 0.10))
 			_add_monster_part(CapsuleMesh.new(), Vector3(side * 0.47, 1.02, 0), detail_material, Vector3(0.55, 0.95, 0.55))
 	elif faction == "demon":
 		var torso := CapsuleMesh.new()
@@ -380,9 +382,7 @@ func _build_visual() -> void:
 		_body.position.y = 0.90 * size_scale
 		_add_monster_part(SphereMesh.new(), Vector3(0, 1.82, 0), body_material, Vector3(0.72, 0.80, 0.72))
 		for side in [-1.0, 1.0]:
-			var horn := ConeMesh.new()
-			horn.bottom_radius = 0.19
-			horn.height = 0.75
+			var horn := _make_spike(0.75, 0.19)
 			var horn_node := _add_monster_part(horn, Vector3(side * 0.25, 2.35, 0.04), detail_material, Vector3.ONE)
 			horn_node.rotation.z = side * -0.42
 			var wing := PrismMesh.new()
@@ -408,6 +408,15 @@ func _build_visual() -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(1.0, 0.88, 0.64)
 	add_child(label)
+
+
+func _make_spike(height: float, radius: float) -> CylinderMesh:
+	var spike := CylinderMesh.new()
+	spike.top_radius = 0.0
+	spike.bottom_radius = radius
+	spike.height = height
+	spike.radial_segments = 6
+	return spike
 
 func _add_monster_part(mesh: Mesh, at: Vector3, material: Material, part_scale: Vector3 = Vector3.ONE) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
