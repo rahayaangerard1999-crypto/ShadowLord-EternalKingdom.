@@ -6,7 +6,7 @@ namespace ShadowLord {
   public Vector3 returnPoint=new Vector3(160,0,35);
   public Vector3 roomPoint=new Vector3(600,0,600);
   public int requiredLevel=30;
-  public string requiredQuest="abyss_seal";
+  public string requiredQuest="";
   public float cooldownMinutes=30f;
   static ShadowLordMonsterSpawner dungeonSpawner;
   static int activeWave;
@@ -20,7 +20,7 @@ namespace ShadowLord {
    if(!other.CompareTag("Player"))return;
    if(isExit){if(insideDungeon){other.transform.position=returnPoint+Vector3.up;runActive=false;insideDungeon=false;activeWave=0;}return;}
    var gm=ShadowLordGameManager.Instance;if(gm==null)return;
-   if(gm.data.level<requiredLevel||!gm.data.completedQuests.Contains(requiredQuest)){Debug.Log("Hidden Dungeon sealed: level or quest requirement not met.");return;}
+   if(gm.data.level<requiredLevel){Debug.Log("Hidden Dungeon requires level "+requiredLevel+".");return;}
    int keyCost=gm.data.level>=50?3:gm.data.level>=40?1:0;
    if(gm.data.abyssSigils<keyCost){Debug.Log("You need "+keyCost+" Abyss Sigils to enter "+(keyCost==3?"Nightmare":"Hard")+" difficulty.");return;}
    long next=0;long.TryParse(PlayerPrefs.GetString(CooldownKey,"0"),out next);
