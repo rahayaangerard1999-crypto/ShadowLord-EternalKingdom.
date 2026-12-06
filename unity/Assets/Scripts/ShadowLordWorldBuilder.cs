@@ -2,7 +2,7 @@ using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordWorldBuilder:MonoBehaviour {
   Material[] ground=new Material[6];Material stone,wood,glow,grave;
-  void Start(){ground[0]=Make(new Color(.17f,.28f,.19f));ground[1]=Make(new Color(.12f,.24f,.16f));ground[2]=Make(new Color(.23f,.22f,.19f));ground[3]=Make(new Color(.13f,.12f,.18f));ground[4]=Make(new Color(.34f,.31f,.25f));ground[5]=Make(new Color(.19f,.045f,.055f));stone=Make(new Color(.35f,.34f,.36f));wood=Make(new Color(.19f,.12f,.08f));grave=Make(new Color(.25f,.27f,.29f));glow=Make(new Color(.4f,.08f,.72f));for(int i=1;i<6;i++)BuildZone(i);BuildHiddenDungeon();BuildTownNPCs();}
+  void Start(){ground[0]=Make(new Color(.17f,.28f,.19f));ground[1]=Make(new Color(.12f,.24f,.16f));ground[2]=Make(new Color(.23f,.22f,.19f));ground[3]=Make(new Color(.13f,.12f,.18f));ground[4]=Make(new Color(.34f,.31f,.25f));ground[5]=Make(new Color(.19f,.045f,.055f));stone=Make(new Color(.35f,.34f,.36f));wood=Make(new Color(.19f,.12f,.08f));grave=Make(new Color(.25f,.27f,.29f));glow=Make(new Color(.4f,.08f,.72f));for(int i=1;i<6;i++)BuildZone(i);BuildHiddenDungeon();BuildTownNPCs();BuildHiddenQuestSites();}
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
   GameObject Cube(string n,Vector3 p,Vector3 s,Material m){var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=p;g.transform.localScale=s;g.GetComponent<Renderer>().sharedMaterial=m;return g;}
   void BuildZone(int i){var wm=FindObjectOfType<ShadowLordWorldManager>();if(!wm||i>=wm.zones.Length)return;Vector3 c=wm.zones[i].portal;Cube(wm.zones[i].name+" Terrain",c+new Vector3(0,-.35f,0),new Vector3(100,.7f,100),ground[i]);for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){Vector3 p=c+new Vector3(x*10,0,z*10);if((x+z+i)%3==0)continue;
@@ -26,6 +26,16 @@ void BuildTownNPCs(){
    var head=GameObject.CreatePrimitive(PrimitiveType.Sphere);head.name=npcName+" Head";head.transform.SetParent(root.transform,false);head.transform.localPosition=Vector3.up*2.05f;head.transform.localScale=Vector3.one*.55f;head.GetComponent<Renderer>().sharedMaterial=Make(new Color(.62f,.43f,.31f));Destroy(head.GetComponent<Collider>());
    var hair=GameObject.CreatePrimitive(PrimitiveType.Sphere);hair.name=npcName+" Hair";hair.transform.SetParent(root.transform,false);hair.transform.localPosition=Vector3.up*2.27f;hair.transform.localScale=new Vector3(.58f,.28f,.58f);hair.GetComponent<Renderer>().sharedMaterial=Make(new Color(.12f,.075f,.045f));Destroy(hair.GetComponent<Collider>());
    var trigger=root.AddComponent<SphereCollider>();trigger.isTrigger=true;trigger.radius=3.5f;trigger.center=Vector3.up;root.AddComponent<ShadowLordTownNPC>().service=service;
+  }
+  void BuildHiddenQuestSites(){
+   BuildHiddenQuestSite("Whispering Root Shrine",new Vector3(20,0,62),"whispering_echo");
+   BuildHiddenQuestSite("Forgotten Grave Marker",new Vector3(100,0,18),"forgotten_oath");
+   BuildHiddenQuestSite("Abyss Rune Altar",new Vector3(180,0,18),"abyss_whisper");
+  }
+  void BuildHiddenQuestSite(string siteName,Vector3 p,string questId){
+   var stoneMarker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);stoneMarker.name=siteName;stoneMarker.transform.position=p+Vector3.up*.65f;stoneMarker.transform.localScale=new Vector3(1.8f,1.3f,1.8f);stoneMarker.GetComponent<Renderer>().sharedMaterial=stone;
+   var rune=GameObject.CreatePrimitive(PrimitiveType.Sphere);rune.name=siteName+" Secret Rune";rune.transform.position=p+Vector3.up*2.1f;rune.transform.localScale=Vector3.one*.65f;rune.GetComponent<Renderer>().sharedMaterial=glow;Destroy(rune.GetComponent<Collider>());
+   var trigger=new GameObject(siteName+" Discovery Trigger");trigger.transform.position=p;var collider=trigger.AddComponent<SphereCollider>();collider.isTrigger=true;collider.radius=4f;trigger.AddComponent<ShadowLordHiddenQuestTrigger>().questId=questId;
   }
     void BuildHiddenDungeon(){
    var wm=FindObjectOfType<ShadowLordWorldManager>();if(!wm||wm.zones.Length<=3)return;
