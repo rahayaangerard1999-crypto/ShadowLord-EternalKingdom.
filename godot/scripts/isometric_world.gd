@@ -30,6 +30,7 @@ var wild_monsters: Array[Dictionary] = [
 var wild_respawn_queue: Array[Dictionary] = []
 var territory_review_timer := 0.0
 var territory_control: Dictionary = {}
+var territory_claim_progress: Dictionary = {}
 var wild_monster_reproduction_cooldowns: Dictionary = {"Dread Wolf": 0.0, "Skeleton": 0.0, "Goblin Raider": 0.0, "Orc Brute": 0.0}
 var player_hp := 100
 var player_max_hp := 100
@@ -648,6 +649,11 @@ func _refresh_territory_panel() -> void:
         var controller := str(territory_control.get(habitat_name, ""))
         var control_text := controller if controller != "" else "Netral"
         lines.append("\n%s — %s" % [habitat_name, control_text])
+        if territory_claim_progress.has(habitat_name):
+            var claim_status: Dictionary = territory_claim_progress[habitat_name]
+            lines.append("  Perang wilayah: %s %d/3 kemenangan" % [str(claim_status.get("species", "Rival")), int(claim_status.get("wins", 0))])
+        else:
+            lines.append("  Status: %s" % ("Dikuasai" if controller != "" else "Netral"))
         if populations.is_empty():
             lines.append("  Populasi: kosong")
         else:
@@ -1183,8 +1189,26 @@ func _process_wild_territory_dominance(delta: float) -> void:
             if float(scores[species_key]) > winning_score:
                 winning_score = float(scores[species_key])
                 controller = str(species_key)
-        var old_controller := str(territory_control.get(str(habitat["name"]), ""))
-        territory_control[str(habitat["name"])] = controller
+        var habitat_name := str(habitat["name"])
+        var old_controller := str(territory_control.get(habitat_name, ""))
+        # A rival must win three consecutive dominance reviews to conquer an occupied habitat.
+        # This prevents a single population fluctuation from instantly changing ownership.
+        if old_controller != "" and controller != "" and controller != old_controller:
+            var claim: Dictionary = territory_claim_progress.get(habitat_name, {"species": controller, "wins": 0})
+            if str(claim.get("species", "")) != controller:
+                claim = {"species": controller, "wins": 0}
+            claim["wins"] = int(claim.get("wins", 0)) + 1
+            territory_claim_progress[habitat_name] = claim
+            var wins := int(claim["wins"])
+            if wins < 3:
+                _set_status("%s menantang %s di %s! Perebutan %d/3." % [controller, old_controller, habitat_name, wins])
+                controller = old_controller
+            else:
+                territory_claim_progress.erase(habitat_name)
+                _set_status("%s menaklukkan %s dan merebut %s!" % [controller, habitat_name, old_controller])
+        else:
+            territory_claim_progress.erase(habitat_name)
+        territory_control[habitat_name] = controller
         if controller != "" and leader_indices.has(controller):
             var leader_index := int(leader_indices[controller])
             var new_leader: Dictionary = wild_monsters[leader_index]
