@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace ShadowLord {
  public sealed class ShadowLordArmyPanel : MonoBehaviour {
-  ShadowArmyManager army; GameObject panel; Text summary; Text roster; Text farmLabel; Text modeLabel; int fusionA=0; int fusionB=1; float refresh;
+  ShadowArmyManager army; GameObject panel; Text summary; Text roster; Text farmLabel; Text modeLabel; int fusionA=0; int fusionB=1; bool fusionConfirm=false; float refresh;
   void Start(){
    army=FindObjectOfType<ShadowArmyManager>();
    var canvas=GetComponent<Canvas>();if(!canvas)return;
@@ -29,8 +29,8 @@ namespace ShadowLord {
    MakeButton(panel.transform,"FARM ON/OFF",new Vector2(.68f,.06f),new Vector2(.96f,.14f),()=>{if(army)army.SetAutoFarm(!army.autoFarm);Refresh();});
    panel.SetActive(false);
   }
-  void CycleFusion(int slot){if(!army||army.army.Count<2)return;if(slot==0)fusionA=(fusionA+1)%army.army.Count;else fusionB=(fusionB+1)%army.army.Count;if(fusionA==fusionB)fusionB=(fusionB+1)%army.army.Count;Refresh();}
-  void FuseSelected(){if(!army||army.army.Count<2||fusionA==fusionB)return;if(army.FuseShadows(fusionA,fusionB)){fusionA=0;fusionB=army.army.Count>1?1:0;}Refresh();}
+  void CycleFusion(int slot){fusionConfirm=false;if(!army||army.army.Count<2)return;if(slot==0)fusionA=(fusionA+1)%army.army.Count;else fusionB=(fusionB+1)%army.army.Count;if(fusionA==fusionB)fusionB=(fusionB+1)%army.army.Count;Refresh();}
+  void FuseSelected(){if(!army||army.army.Count<2||fusionA==fusionB)return;if(!fusionConfirm){fusionConfirm=true;Refresh();return;}fusionConfirm=false;if(army.FuseShadows(fusionA,fusionB)){fusionA=0;fusionB=army.army.Count>1?1:0;}Refresh();}
   void SetFormation(ShadowArmyManager.Formation value){if(army)army.SetFormation(value);Refresh();}
   void Toggle(){if(panel)panel.SetActive(!panel.activeSelf);Refresh();}
   public void TogglePanel(){Toggle();}
@@ -39,7 +39,7 @@ namespace ShadowLord {
    if(!army)army=FindObjectOfType<ShadowArmyManager>();if(!army)return;
    var gm=ShadowLordGameManager.Instance;int capacity=gm?gm.MaxShadowSlots:12;summary.text="RECRUITED  "+army.army.Count+" / "+capacity+"     PATROL  "+army.patrolRadius.ToString("0")+"m";
    farmLabel.text="FARM: "+(army.autoFarm?"ON":"OFF");if(army.army.Count>0){fusionA=Mathf.Clamp(fusionA,0,army.army.Count-1);fusionB=Mathf.Clamp(fusionB,0,army.army.Count-1);if(fusionA==fusionB&&army.army.Count>1)fusionB=(fusionA+1)%army.army.Count;}
-   string aName=army.army.Count>fusionA?army.army[fusionA].monsterName:"EMPTY";string bName=army.army.Count>fusionB?army.army[fusionB].monsterName:"EMPTY";modeLabel.text="FORMATION: "+army.formation.ToString().ToUpperInvariant()+" | A: "+aName+" | B: "+bName;
+   string aName=army.army.Count>fusionA?army.army[fusionA].monsterName:"EMPTY";string bName=army.army.Count>fusionB?army.army[fusionB].monsterName:"EMPTY";modeLabel.text=fusionConfirm?"CONFIRM FUSION: "+aName+" + "+bName+"? TAP FUSE AGAIN":"FORMATION: "+army.formation.ToString().ToUpperInvariant()+" | A: "+aName+" | B: "+bName;
    if(army.army.Count==0){roster.text="No shadows recruited yet.\nDefeat monsters to automatically raise their shadows.";return;}
    var lines="";
    for(int i=0;i<army.army.Count;i++){var s=army.army[i];lines+=(i+1)+". "+(s.bossShadow?"[BOSS] ":"")+"["+army.GetRarityLabel(s)+"] "+s.monsterName+"  Lv."+s.level+"  HP "+Mathf.Max(0,s.hp)+"\n   "+army.GetEvolutionLabel(s)+" | SKILL: "+army.GetShadowSkill(s)+"\n   FUSION: "+army.GetFusionLabel(s)+" | "+(s.evolutionStage>=2?"MAX EVOLUTION":s.evolutionStage==1?"NEXT: Lv.15 ABYSSAL":"NEXT: Lv.5 AWAKENED")+" | XP "+s.xp+"/"+(s.level*60)+"\n";}
