@@ -1219,6 +1219,38 @@ func _process_enemy_kingdom(delta: float) -> void:
 func _resolve_enemy_siege() -> void:
     if enemy_kingdom_siege.is_empty():
         return
+    # Counterattacks resolve separately from defensive sieges. Capture the type
+    # before clearing the operation dictionary.
+    if str(enemy_kingdom_siege.get("type", "")) == "counterattack":
+        var counter_region := str(enemy_kingdom_siege.get("region", ""))
+        var assault_power := 0
+        var assault_count := 0
+        for shadow in shadows:
+            assault_count += 1
+            assault_power += maxi(1, int(shadow.get("attack", 5)) + int(shadow.get("level", 1)) / 5 + PlayerProgression.shadow_attack_bonus)
+        var difficulty := 24 + (1 if counter_region == "Lembah Orc" else 0)
+        enemy_kingdom_siege.clear()
+        enemy_kingdom_troops.clear()
+        if assault_count > 0 and assault_power >= difficulty:
+            kingdom_claims[counter_region] = true
+            enemy_controlled_regions[counter_region] = false
+            kingdom_region_integrity[counter_region] = 3
+            PlayerProgression.add_gold(25)
+            var recapture_item := "orc_fang" if counter_region == "Lembah Orc" else "wolf_pelt" if counter_region == "Hutan Barat" else "bone_shard" if counter_region == "Reruntuhan Utara" else "raider_token"
+            PlayerProgression.add_item(recapture_item, 2)
+            last_siege_report = "SERANGAN BALIK BERHASIL — %s direbut kembali! Kekuatan %d vs pertahanan musuh %d. %d Shadow dikerahkan. Hadiah +25 Gold dan 2 material." % [counter_region, assault_power, difficulty, assault_count]
+            _set_status("%s berhasil direbut kembali! +25 Gold dan 2 material." % counter_region)
+        else:
+            last_siege_report = "SERANGAN BALIK GAGAL — %s masih dikuasai musuh. Kekuatan %d vs pertahanan %d. Tambah level atau jumlah Shadow, lalu coba lagi." % [counter_region, assault_power, difficulty]
+            _set_status("Serangan balik %s gagal. Pasukan selamat; perkuat Shadow lalu coba lagi." % counter_region)
+        _save_kingdom()
+        PlayerProgression.save_data()
+        if kingdom_panel and kingdom_panel.visible:
+            _refresh_kingdom_panel()
+        if territory_panel and territory_panel.visible:
+            _refresh_territory_panel()
+        queue_redraw()
+        return
     var region_name := str(enemy_kingdom_siege.get("region", ""))
     var threat := int(enemy_kingdom_siege.get("threat", 2))
     var region_centers: Dictionary = {
@@ -1299,34 +1331,6 @@ func _resolve_enemy_siege() -> void:
     var attacker_text := "Komandan %d | Pemanah %d | Penjaga %d | Penyerbu %d" % [commander_count, archer_count, guard_count, raider_count]
     enemy_kingdom_siege.clear()
     enemy_kingdom_troops.clear()
-    if str(enemy_kingdom_siege.get("type", "")) == "counterattack":
-        var assault_power := 0
-        var assault_count := 0
-        for shadow in shadows:
-            assault_count += 1
-            assault_power += maxi(1, int(shadow.get("attack", 5)) + int(shadow.get("level", 1)) / 5 + PlayerProgression.shadow_attack_bonus)
-        var difficulty := 24 + (1 if region_name == "Lembah Orc" else 0)
-        if assault_count > 0 and assault_power >= difficulty:
-            kingdom_claims[region_name] = true
-            enemy_controlled_regions[region_name] = false
-            kingdom_region_integrity[region_name] = 3
-            var recapture_reward := 25
-            PlayerProgression.add_gold(recapture_reward)
-            var recapture_item := "orc_fang" if region_name == "Lembah Orc" else "wolf_pelt" if region_name == "Hutan Barat" else "bone_shard" if region_name == "Reruntuhan Utara" else "raider_token"
-            PlayerProgression.add_item(recapture_item, 2)
-            last_siege_report = "SERANGAN BALIK BERHASIL — %s direbut kembali! Kekuatan %d vs pertahanan musuh %d. %d Shadow dikerahkan. Hadiah +%d Gold dan 2 material." % [region_name, assault_power, difficulty, assault_count, recapture_reward]
-            _set_status("%s berhasil direbut kembali! +25 Gold dan 2 material." % region_name)
-        else:
-            last_siege_report = "SERANGAN BALIK GAGAL — %s masih dikuasai musuh. Kekuatan %d vs pertahanan %d. Tambah level atau jumlah Shadow, lalu coba lagi." % [region_name, assault_power, difficulty]
-            _set_status("Serangan balik %s gagal. Pasukan selamat; perkuat Shadow lalu coba lagi." % region_name)
-        _save_kingdom()
-        PlayerProgression.save_data()
-        if kingdom_panel and kingdom_panel.visible:
-            _refresh_kingdom_panel()
-        if territory_panel and territory_panel.visible:
-            _refresh_territory_panel()
-        queue_redraw()
-        return
     if defense >= threat:
         enemy_kingdom_raids_repulsed += 1
         var reward := randi_range(12, 20)
