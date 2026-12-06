@@ -27,7 +27,8 @@ namespace ShadowLord {
    panel.SetActive(false);
   }
   void SetFormation(ShadowArmyManager.Formation value){if(army)army.SetFormation(value);Refresh();}
-  void Toggle(){if(panel)panel.SetActive(!panel.activeSelf);Refresh();}\n  public void TogglePanel(){Toggle();}
+  void Toggle(){if(panel)panel.SetActive(!panel.activeSelf);Refresh();}
+  public void TogglePanel(){Toggle();}
   void Update(){if(!panel||!panel.activeSelf)return;refresh+=Time.unscaledDeltaTime;if(refresh<.35f)return;refresh=0;Refresh();}
   void Refresh(){
    if(!army)army=FindObjectOfType<ShadowArmyManager>();if(!army)return;
