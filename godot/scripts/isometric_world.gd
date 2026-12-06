@@ -54,12 +54,18 @@ var craft_button: Button
 var territory_button: Button
 var territory_panel: PanelContainer
 var territory_label: Label
+var kingdom_button: Button
+var kingdom_panel: PanelContainer
+var kingdom_label: Label
+var kingdom_income_timer := 0.0
+var kingdom_buildings: Dictionary = {"hall": 0, "barracks": 0, "watchtower": 0, "treasury": 0}
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     player_max_hp = PlayerProgression.max_hp
     player_hp = PlayerProgression.hp
     _load_shadows()
+    _load_kingdom()
     _build_mobile_ui()
     queue_redraw()
 
@@ -92,6 +98,7 @@ func _process(delta: float) -> void:
         if _is_walkable_cell(next_cell):
             player_cell = next_cell
     _process_shadow_squad(delta)
+    _process_kingdom_economy(delta)
     for i in range(slimes.size()):
         slime_attack_timer[i] = maxf(0.0, slime_attack_timer[i] - delta)
         var distance_to_player: float = slimes[i].distance_to(player_cell)
@@ -146,6 +153,8 @@ func _process(delta: float) -> void:
         xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Core %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, int(PlayerProgression.inventory.get("slime_core", 0)), shadows.size()]
     if territory_panel and territory_panel.visible:
         _refresh_territory_panel()
+    if kingdom_panel and kingdom_panel.visible:
+        _refresh_kingdom_panel()
     queue_redraw()
 
 func _iso(cell: Vector2) -> Vector2:
@@ -516,6 +525,12 @@ func _build_mobile_ui() -> void:
     territory_button.size = Vector2(88, 36)
     ui_layer.add_child(territory_button)
     territory_button.pressed.connect(_toggle_territory_panel)
+    kingdom_button = Button.new()
+    kingdom_button.text = "KERAJAAN"
+    kingdom_button.position = Vector2(view.x - 386, 12)
+    kingdom_button.size = Vector2(94, 36)
+    ui_layer.add_child(kingdom_button)
+    kingdom_button.pressed.connect(_toggle_kingdom_panel)
     territory_panel = PanelContainer.new()
     territory_panel.position = Vector2(view.x - 300, 56)
     territory_panel.custom_minimum_size = Vector2(286, 224)
@@ -528,6 +543,33 @@ func _build_mobile_ui() -> void:
     territory_label = Label.new()
     territory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     territory_scroll.add_child(territory_label)
+    kingdom_panel = PanelContainer.new()
+    kingdom_panel.position = Vector2(view.x - 356, 56)
+    kingdom_panel.custom_minimum_size = Vector2(340, 300)
+    kingdom_panel.size = Vector2(340, 300)
+    kingdom_panel.visible = false
+    ui_layer.add_child(kingdom_panel)
+    var kingdom_stack := VBoxContainer.new()
+    kingdom_panel.add_child(kingdom_stack)
+    kingdom_label = Label.new()
+    kingdom_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    kingdom_stack.add_child(kingdom_label)
+    var hall_build_button := Button.new()
+    hall_build_button.text = "BANGUN BALAI KERAJAAN"
+    hall_build_button.pressed.connect(_construct_kingdom_building.bind("hall"))
+    kingdom_stack.add_child(hall_build_button)
+    var barracks_build_button := Button.new()
+    barracks_build_button.text = "BANGUN BARAK SHADOW"
+    barracks_build_button.pressed.connect(_construct_kingdom_building.bind("barracks"))
+    kingdom_stack.add_child(barracks_build_button)
+    var tower_build_button := Button.new()
+    tower_build_button.text = "BANGUN MENARA PENJAGA"
+    tower_build_button.pressed.connect(_construct_kingdom_building.bind("watchtower"))
+    kingdom_stack.add_child(tower_build_button)
+    var treasury_build_button := Button.new()
+    treasury_build_button.text = "BANGUN PERBENDAHARAAN"
+    treasury_build_button.pressed.connect(_construct_kingdom_building.bind("treasury"))
+    kingdom_stack.add_child(treasury_build_button)
     army_panel = PanelContainer.new()
     army_panel.position = Vector2(view.x - 238, 56)
     army_panel.custom_minimum_size = Vector2(226, 230)
@@ -585,6 +627,8 @@ func _toggle_army_panel() -> void:
         inventory_button.text = "BAG"
         territory_panel.visible = false
         territory_button.text = "WILAYAH"
+        kingdom_panel.visible = false
+        kingdom_button.text = "KERAJAAN"
         _refresh_army_panel()
 
 func _refresh_army_panel() -> void:
@@ -619,6 +663,8 @@ func _toggle_territory_panel() -> void:
         army_button.text = "ARMY"
         inventory_panel.visible = false
         inventory_button.text = "BAG"
+        kingdom_panel.visible = false
+        kingdom_button.text = "KERAJAAN"
         _refresh_territory_panel()
 
 func _refresh_territory_panel() -> void:
@@ -682,6 +728,105 @@ func _refresh_territory_panel() -> void:
                 lines.append("  Keturunan %s: %d" % [trait_name, int(bloodlines[trait_name])])
     territory_label.text = "\n".join(lines)
 
+
+func _toggle_kingdom_panel() -> void:
+    kingdom_panel.visible = not kingdom_panel.visible
+    kingdom_button.text = "TUTUP" if kingdom_panel.visible else "KERAJAAN"
+    if kingdom_panel.visible:
+        inventory_panel.visible = false
+        inventory_button.text = "BAG"
+        army_panel.visible = false
+        army_button.text = "ARMY"
+        territory_panel.visible = false
+        territory_button.text = "WILAYAH"
+        _refresh_kingdom_panel()
+
+func _refresh_kingdom_panel() -> void:
+    if kingdom_label == null:
+        return
+    var lines: Array[String] = ["KERAJAAN ELARION", "Gold: %d | Pendapatan perbendaharaan: +%d Gold / 30 detik" % [PlayerProgression.gold, int(kingdom_buildings.get("treasury", 0))]]
+    lines.append("Balai Kerajaan Lv.%d — +10 HP maksimum pemain/level" % int(kingdom_buildings.get("hall", 0)))
+    lines.append("Barak Shadow Lv.%d — +2 serangan Shadow/level" % int(kingdom_buildings.get("barracks", 0)))
+    lines.append("Menara Penjaga Lv.%d — +5 HP maksimum Shadow/level" % int(kingdom_buildings.get("watchtower", 0)))
+    lines.append("Perbendaharaan Lv.%d — menghasilkan Gold otomatis" % int(kingdom_buildings.get("treasury", 0)))
+    lines.append("Biaya pembangunan:")
+    lines.append("Balai: 40 Gold + 3 Bone Shard")
+    lines.append("Barak: 60 Gold + 3 Raider Token")
+    lines.append("Menara: 50 Gold + 2 Orc Fang")
+    lines.append("Perbendaharaan: 30 Gold + 3 Wolf Pelt")
+    lines.append("Setiap bangunan dapat ditingkatkan hingga Lv.3.")
+    kingdom_label.text = "\n".join(lines)
+
+func _construct_kingdom_building(building_id: String) -> void:
+    var levels := int(kingdom_buildings.get(building_id, 0))
+    if levels >= 3:
+        _set_status("Bangunan ini sudah mencapai level maksimum.")
+        return
+    var costs: Dictionary = {
+        "hall": {"gold": 40, "item": "bone_shard", "amount": 3},
+        "barracks": {"gold": 60, "item": "raider_token", "amount": 3},
+        "watchtower": {"gold": 50, "item": "orc_fang", "amount": 2},
+        "treasury": {"gold": 30, "item": "wolf_pelt", "amount": 3}
+    }
+    if not costs.has(building_id):
+        return
+    var cost: Dictionary = costs[building_id]
+    var item_id := str(cost["item"])
+    var item_amount := int(cost["amount"])
+    if PlayerProgression.gold < int(cost["gold"]) or int(PlayerProgression.inventory.get(item_id, 0)) < item_amount:
+        _set_status("Material atau Gold belum cukup untuk pembangunan.")
+        return
+    PlayerProgression.gold -= int(cost["gold"])
+    PlayerProgression.inventory[item_id] = int(PlayerProgression.inventory.get(item_id, 0)) - item_amount
+    kingdom_buildings[building_id] = levels + 1
+    match building_id:
+        "hall":
+            PlayerProgression.max_hp += 10
+            PlayerProgression.hp = mini(PlayerProgression.max_hp, PlayerProgression.hp + 10)
+        "barracks":
+            PlayerProgression.shadow_attack_bonus += 2
+        "watchtower":
+            PlayerProgression.shadow_armor_bonus += 5
+            for i in range(shadows.size()):
+                var shadow: Dictionary = shadows[i]
+                shadow["max_hp"] = int(shadow.get("max_hp", 20)) + 5
+                shadow["hp"] = int(shadow.get("hp", 20)) + 5
+                shadows[i] = shadow
+            _save_shadows()
+        "treasury":
+            kingdom_income_timer = 0.0
+    PlayerProgression.save_data()
+    PlayerProgression.stats_changed.emit()
+    _save_kingdom()
+    _refresh_kingdom_panel()
+    _refresh_inventory()
+    _set_status("Pembangunan %s berhasil! Level %d." % [building_id.capitalize(), levels + 1])
+
+func _process_kingdom_economy(delta: float) -> void:
+    var treasury_level := int(kingdom_buildings.get("treasury", 0))
+    if treasury_level <= 0:
+        return
+    kingdom_income_timer += delta
+    if kingdom_income_timer >= 30.0:
+        kingdom_income_timer -= 30.0
+        PlayerProgression.add_gold(treasury_level)
+        if kingdom_panel and kingdom_panel.visible:
+            _refresh_kingdom_panel()
+        _set_status("Perbendaharaan menghasilkan +%d Gold." % treasury_level)
+
+func _save_kingdom() -> void:
+    var cfg := ConfigFile.new()
+    cfg.set_value("kingdom", "buildings", kingdom_buildings)
+    cfg.save("user://shadowlord_kingdom.cfg")
+
+func _load_kingdom() -> void:
+    var cfg := ConfigFile.new()
+    if cfg.load("user://shadowlord_kingdom.cfg") != OK:
+        return
+    var saved: Dictionary = cfg.get_value("kingdom", "buildings", {})
+    for building_id in ["hall", "barracks", "watchtower", "treasury"]:
+        kingdom_buildings[building_id] = clampi(int(saved.get(building_id, 0)), 0, 3)
+
 func _toggle_inventory() -> void:
     inventory_panel.visible = not inventory_panel.visible
     inventory_button.text = "CLOSE" if inventory_panel.visible else "BAG"
@@ -690,6 +835,8 @@ func _toggle_inventory() -> void:
         army_button.text = "ARMY"
         territory_panel.visible = false
         territory_button.text = "WILAYAH"
+        kingdom_panel.visible = false
+        kingdom_button.text = "KERAJAAN"
         _refresh_inventory()
 
 func _refresh_inventory() -> void:
