@@ -130,7 +130,7 @@ namespace ShadowLord {
   void GainHuntExperience(ShadowLordMonster prey){
    monsterKills++;huntXp+=Mathf.Max(10,prey.level*12);
    int needed=60+level*30;
-   while(huntXp>=needed){huntXp-=needed;level++;maxHp+=Mathf.Max(8,level*3);hp=Mathf.Min(maxHp,hp+maxHp/3);xpReward+=Mathf.Max(5,level*2);coinReward+=Mathf.Max(2,level);needed=60+level*30;transform.localScale*=1.025f;Debug.Log(displayName+" leveled up from hunting! Lv."+level+" | kills="+monsterKills);}
+   while(huntXp>=needed){huntXp-=needed;level++;maxHp+=Mathf.Max(8,level*3);hp=Mathf.Min(maxHp,hp+maxHp/3);xpReward+=Mathf.Max(5,level*2);coinReward+=Mathf.Max(2,level);needed=60+level*30;transform.localScale*=1.025f;if(level>=25&&ecologyRole=="alpha")ApplyEcologyRole("territory_guardian");else if(level>=10&&string.IsNullOrEmpty(ecologyRole))ApplyEcologyRole("alpha");Debug.Log(displayName+" leveled up from hunting! Lv."+level+" | kills="+monsterKills);}
   }
   void UpdateBossPhases(){
    float healthRatio=maxHp>0?(float)hp/maxHp:0f;
@@ -168,7 +168,7 @@ namespace ShadowLord {
    }
   }
   public void ApplyEcologyRole(string role){
-   if(string.IsNullOrEmpty(role)||!string.IsNullOrEmpty(ecologyRole))return;
+   if(string.IsNullOrEmpty(role)||ecologyRole==role||ecologyRole=="territory_guardian"||ecologyRole=="boss_guard"||(ecologyRole=="alpha"&&role!="territory_guardian"))return;
    ecologyRole=role;
    float hpScale=role=="territory_guardian"?2.4f:role=="boss_guard"?1.35f:1.65f;
    float damageScale=role=="territory_guardian"?1.55f:role=="boss_guard"?1.2f:1.25f;
