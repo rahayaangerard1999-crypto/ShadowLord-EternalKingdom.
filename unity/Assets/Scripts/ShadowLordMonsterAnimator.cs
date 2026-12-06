@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace ShadowLord {
  public sealed class ShadowLordMonsterAnimator : MonoBehaviour {
-  string monsterId; bool boss; Transform slimeCore, wolfTail; Transform[] wolfLegs=new Transform[4]; Transform[] skeletonArms=new Transform[2]; Vector3 coreScale; Vector3 corePosition; float phase; Vector3 rootPosition;
-  public void Configure(string id,bool isBoss) {
+  string monsterId; bool boss; bool shadowMode; Transform slimeCore, wolfTail; Transform[] wolfLegs=new Transform[4]; Transform[] skeletonArms=new Transform[2]; Vector3 coreScale; Vector3 corePosition; float phase; Vector3 rootPosition;
+  public void SetShadowMode(){shadowMode=true;}\n  public void Configure(string id,bool isBoss) {
    monsterId=id; boss=isBoss; phase=Random.value*6.28f; rootPosition=transform.position;
    foreach(Transform t in GetComponentsInChildren<Transform>(true)) {
     if(t.name=="Slime Core"){slimeCore=t;coreScale=t.localScale;corePosition=t.localPosition;}
@@ -24,7 +24,7 @@ namespace ShadowLord {
     wolfLegs[i].localRotation=Quaternion.Euler(Mathf.Sin(t*5f+(i%2)*Mathf.PI)*13f,0,0);
    for(int i=0;i<skeletonArms.Length;i++) if(skeletonArms[i]!=null)
     skeletonArms[i].localRotation=Quaternion.Euler(Mathf.Sin(t*1.8f+i*.7f)*(boss?22f:11f),0,0);
-   if(boss) transform.position=rootPosition+Vector3.up*(Mathf.Sin(t*1.5f)*.045f);
+   if(boss&&!shadowMode) transform.position=rootPosition+Vector3.up*(Mathf.Sin(t*1.5f)*.045f);
   }
  }
 }
