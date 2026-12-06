@@ -9,7 +9,10 @@ namespace ShadowLord {
   int hp; bool dying; bool monsterKill; bool playerContributed; float attackTimer; Transform target; ShadowLordMonster targetMonster; float monsterScanTimer; ShadowArmyManager.Shadow lastShadowAttacker; float poisonTimer; float habitatLeash=24f; int poisonTicks; int poisonDamage; ShadowArmyManager.Shadow poisonAttacker; int huntXp; int monsterKills; float breedingTimer; float breedingCooldown; Vector3 homePosition; Vector3 wanderTarget; float wanderTimer; float wanderPause; ShadowLordMonsterSpawner ownerSpawner; Vector3 raidTargetPosition; bool isRaiding; bool raidReached; int raidKills; bool bossEnraged; bool bossSummoned; float bossSpecialTimer=8f; float bossWarningTimer; Vector3 bossWarningPosition; GameObject bossWarning; string bossAttackKind="slam"; float bossAttackRadius=5.5f; int bossAttackDamage=36;
   public void Configure(string id,string title,int lv,int health,int xp,int coins,string drop,bool isBoss=false){monsterId=id;displayName=title;level=lv;maxHp=health;hp=health;xpReward=xp;coinReward=coins;dropId=drop;boss=isBoss;}
   void Start(){hp=maxHp;breedingTimer=Random.Range(35f,75f);homePosition=transform.position;if(boss)habitatLeash=48f;ChooseWanderTarget();var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
-  public void SetSpawner(ShadowLordMonsterSpawner spawner){ownerSpawner=spawner;}\n  public void SetRaidTarget(Vector3 destination){raidTargetPosition=destination;isRaiding=true;raidReached=false;raidKills=0;habitatLeash=100f;}\n  public bool IsRaiding=>isRaiding;\n  void RegisterRaidKill(ShadowLordMonster victim){if(!isRaiding||victim==null||victim.ownerSpawner==ownerSpawner)return;raidKills++;if(raidKills>=3){isRaiding=false;if(ownerSpawner!=null)ownerSpawner.RegisterTerritoryRaidSuccess(victim.ownerSpawner,raidKills,GetFaction());}}
+  public void SetSpawner(ShadowLordMonsterSpawner spawner){ownerSpawner=spawner;}
+public void SetRaidTarget(Vector3 destination){raidTargetPosition=destination;isRaiding=true;raidReached=false;raidKills=0;habitatLeash=100f;}
+public bool IsRaiding=>isRaiding;
+void RegisterRaidKill(ShadowLordMonster victim){if(!isRaiding||victim==null||victim.ownerSpawner==ownerSpawner)return;raidKills++;if(raidKills>=3){isRaiding=false;if(ownerSpawner!=null)ownerSpawner.RegisterTerritoryRaidSuccess(victim.ownerSpawner,raidKills,GetFaction());}}
   void ChooseWanderTarget(){Vector2 offset=Random.insideUnitCircle*9f;wanderTarget=homePosition+new Vector3(offset.x,0,offset.y);wanderTimer=Random.Range(3f,6f);}
   void FaceDirection(Vector3 direction){direction.y=0;if(direction.sqrMagnitude>.01f)transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*5f);}
   float GetAggroRange(){
@@ -27,7 +30,8 @@ namespace ShadowLord {
   float GetAttackCooldown(){if(boss)return bossEnraged?1.8f:2.5f;if(monsterId.Contains("wolf"))return 1.8f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 2.8f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 3.2f;return 3.6f;}
   int GetAttackDamage(){
    int damage=boss?(bossEnraged?27:18):monsterId.Contains("wolf")?5:monsterId.Contains("demon")||monsterId.Contains("abyss")?8:monsterId.Contains("skeleton")||monsterId.Contains("guardian")?10:6;
-   damage+=Mathf.Max(0,(level-1)/5);\n   if(IsPackLeader())damage=Mathf.RoundToInt(damage*1.12f);
+   damage+=Mathf.Max(0,(level-1)/5);
+if(IsPackLeader())damage=Mathf.RoundToInt(damage*1.12f);
    if(ecologyRole=="alpha")damage=Mathf.RoundToInt(damage*1.25f);
    if(ecologyRole=="territory_guardian")damage=Mathf.RoundToInt(damage*1.55f);if(ecologyRole=="boss_guard")damage=Mathf.RoundToInt(damage*1.2f);
    return damage;
