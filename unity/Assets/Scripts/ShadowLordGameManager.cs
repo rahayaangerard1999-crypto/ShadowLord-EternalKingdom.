@@ -45,7 +45,10 @@ namespace ShadowLord {
    else if(slot=="armor"&&id=="bone_armor"&&data.boneArmorLoot>0){data.boneArmorLoot--;data.equippedArmor=id;}
    else if(slot=="armor"&&id=="abyss_armor"&&data.abyssArmorLoot>0){data.abyssArmorLoot--;data.equippedArmor=id;}
    else if(slot=="accessory"&&id=="soul_ring"&&data.soulRingLoot>0){data.soulRingLoot--;data.equippedAccessory=id;}
-   else if(slot=="accessory"&&id=="abyss_amulet"&&data.abyssAmuletLoot>0){data.abyssAmuletLoot--;data.equippedAccessory=id;}\n   else if(slot=="weapon"&&id=="voidfang_staff"&&data.voidfangStaffLoot>0){data.voidfangStaffLoot--;data.equippedWeapon=id;}\n   else if(slot=="armor"&&id=="bone_sovereign_armor"&&data.boneSovereignArmorLoot>0){data.boneSovereignArmorLoot--;data.equippedArmor=id;}\n   else if(slot=="accessory"&&id=="infernal_crown"&&data.infernalCrownLoot>0){data.infernalCrownLoot--;data.equippedAccessory=id;}
+   else if(slot=="accessory"&&id=="abyss_amulet"&&data.abyssAmuletLoot>0){data.abyssAmuletLoot--;data.equippedAccessory=id;}
+   else if(slot=="weapon"&&id=="voidfang_staff"&&data.voidfangStaffLoot>0){data.voidfangStaffLoot--;data.equippedWeapon=id;}
+   else if(slot=="armor"&&id=="bone_sovereign_armor"&&data.boneSovereignArmorLoot>0){data.boneSovereignArmorLoot--;data.equippedArmor=id;}
+   else if(slot=="accessory"&&id=="infernal_crown"&&data.infernalCrownLoot>0){data.infernalCrownLoot--;data.equippedAccessory=id;}
    else return false;Save();return true;
   }
   public bool UpgradeEquipped(string slot){int rank=slot=="weapon"?data.weaponUpgrade:slot=="armor"?data.armorUpgrade:-1;if(rank<0||rank>=5)return false;if(slot=="weapon"&&string.IsNullOrEmpty(data.equippedWeapon))return false;if(slot=="armor"&&string.IsNullOrEmpty(data.equippedArmor))return false;int oreCost=2+rank,coinCost=100*(rank+1);if(data.ironOre<oreCost||data.coins<coinCost)return false;data.ironOre-=oreCost;data.coins-=coinCost;if(slot=="weapon")data.weaponUpgrade++;else data.armorUpgrade++;Save();return true;}
