@@ -674,6 +674,21 @@ func _attack() -> void:
                 if PlayerProgression.awakened:
                     _raise_shadow("Forest Slime")
             return
+    for i in range(wild_monsters.size()):
+        var wild: Dictionary = wild_monsters[i]
+        if player_cell.distance_to(wild["position"]) <= 1.7:
+            wild["hp"] = maxi(0, int(wild["hp"]) - (10 + PlayerProgression.weapon_damage_bonus))
+            if int(wild["hp"]) <= 0:
+                var defeated_species := str(wild["species"])
+                wild_monsters.remove_at(i)
+                _award_xp(20, defeated_species + " dikalahkan! +20 XP")
+                _grant_wild_loot(defeated_species)
+                if PlayerProgression.awakened:
+                    _raise_shadow(defeated_species)
+            else:
+                wild_monsters[i] = wild
+                _set_status("%s terkena serangan! HP %d/%d" % [str(wild["species"]), int(wild["hp"]), int(wild["max_hp"])])
+            return
     if player_cell.distance_to(Vector2(6, 7)) < 2.2 or player_cell.distance_to(Vector2(9, 7)) < 2.2 or player_cell.distance_to(Vector2(7, 9)) < 2.2:
         _set_status("Area latihan ini khusus Shadow. Perintahkan pasukan dengan TRAIN.")
     else:
@@ -684,20 +699,33 @@ func _archery() -> void:
         _set_status("Energi jiwa sedang pulih.")
         return
     var target := _nearest_slime_index(player_cell)
-    var has_monster_target := target >= 0 and player_cell.distance_to(slimes[target]) <= 5.5
-    var has_training_target := player_cell.distance_to(Vector2(10, 8)) < 4.0
-    if not has_monster_target and has_training_target:
-        _set_status("Soul Target digunakan Shadow untuk latihan. Necromancer memberi perintah TRAIN.")
-        return
-    if not has_monster_target:
+    var wild_target := _nearest_wild_monster_index(player_cell)
+    var use_wild := wild_target >= 0 and (target < 0 or player_cell.distance_to(wild_monsters[wild_target]["position"]) < player_cell.distance_to(slimes[target]))
+    var has_slime_target := target >= 0 and player_cell.distance_to(slimes[target]) <= 5.5
+    var has_wild_target := use_wild and player_cell.distance_to(wild_monsters[wild_target]["position"]) <= 5.5
+    if not has_slime_target and not has_wild_target:
         _set_status("Tidak ada monster dalam jangkauan Soul Bolt.")
         return
     if not PlayerProgression.spend_mana(12):
         _set_status("Mana tidak cukup untuk Soul Bolt.")
         return
-    if has_monster_target:
-        archery_cooldown = 1.0
-        slime_hp[target] = maxi(0, slime_hp[target] - (18 + PlayerProgression.weapon_damage_bonus))
+    archery_cooldown = 1.0
+    var damage := 18 + PlayerProgression.weapon_damage_bonus
+    if has_wild_target:
+        var wild: Dictionary = wild_monsters[wild_target]
+        wild["hp"] = maxi(0, int(wild["hp"]) - damage)
+        if int(wild["hp"]) <= 0:
+            var defeated_species := str(wild["species"])
+            wild_monsters.remove_at(wild_target)
+            _award_xp(20, "Soul Bolt menghabisi " + defeated_species + "! +20 XP")
+            _grant_wild_loot(defeated_species)
+            if PlayerProgression.awakened:
+                _raise_shadow(defeated_species)
+        else:
+            wild_monsters[wild_target] = wild
+            _set_status("Soul Bolt mengenai %s! HP %d/%d" % [str(wild["species"]), int(wild["hp"]), int(wild["max_hp"])])
+    else:
+        slime_hp[target] = maxi(0, slime_hp[target] - damage)
         if slime_hp[target] <= 0:
             _remove_slime(target)
             _award_xp(12, "Soul Bolt menghabisi Slime! +12 XP")
@@ -705,11 +733,7 @@ func _archery() -> void:
             if PlayerProgression.awakened:
                 _raise_shadow("Forest Slime")
         else:
-            _set_status("Soul Bolt mengenai monster! HP tersisa %d" % slime_hp[target])
-    else:
-        archery_cooldown = 1.0
-        _set_status("Soul Bolt: latihan sihir berhasil.")
-
+            _set_status("Soul Bolt mengenai Slime! HP tersisa %d" % slime_hp[target])
 func _award_xp(amount: int, message: String) -> void:
     local_xp += amount
     PlayerProgression.add_xp(amount)
