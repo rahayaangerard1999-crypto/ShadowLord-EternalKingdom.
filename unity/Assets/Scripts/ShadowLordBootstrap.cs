@@ -35,7 +35,7 @@ namespace ShadowLord {
             var cameraGo=new GameObject("Main Camera"); cameraGo.tag="MainCamera"; var cam=cameraGo.AddComponent<Camera>(); cam.fieldOfView=58; camGoFix(cameraGo,player.transform);
             cameraGo.AddComponent<AudioListener>();
             var game=new GameObject("ShadowLord Game Systems");
-            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordQuestManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
+            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordQuestManager>(); game.AddComponent<ShadowLordHiddenQuestManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
             var actions=new GameObject("Mobile Actions"); actions.AddComponent<ShadowLordMobileActions>().combat=combat;
             BuildHUD();
         }
