@@ -302,24 +302,118 @@ func _drop_id() -> String:
 		_: return "slime_gel"
 
 func _build_visual() -> void:
-	_body = MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.7 if not is_boss else 1.25
-	sphere.height = 1.3 if not is_boss else 2.4
-	_body.mesh = sphere
-	var mat := StandardMaterial3D.new()
+	var body_material := StandardMaterial3D.new()
+	var detail_material := StandardMaterial3D.new()
+	var glow_material := StandardMaterial3D.new()
+	body_material.roughness = 0.68
+	detail_material.roughness = 0.48
+	detail_material.metallic = 0.28
+	glow_material.emission_enabled = true
+	glow_material.emission_energy_multiplier = 1.7
 	match faction:
-		"beast": mat.albedo_color = Color(0.32, 0.38, 0.25)
-		"undead": mat.albedo_color = Color(0.68, 0.72, 0.65)
-		"demon": mat.albedo_color = Color(0.45, 0.10, 0.16)
-		_: mat.albedo_color = Color(0.12, 0.72, 0.50)
-	mat.roughness = 0.55
-	_body.material_override = mat
-	_body.position.y = 0.75 if not is_boss else 1.25
+		"beast":
+			body_material.albedo_color = Color(0.34, 0.25, 0.16)
+			detail_material.albedo_color = Color(0.15, 0.10, 0.075)
+			glow_material.albedo_color = Color(0.95, 0.55, 0.18)
+			glow_material.emission = Color(0.65, 0.20, 0.035)
+		"undead":
+			body_material.albedo_color = Color(0.47, 0.53, 0.55)
+			detail_material.albedo_color = Color(0.12, 0.14, 0.19)
+			glow_material.albedo_color = Color(0.25, 0.90, 0.75)
+			glow_material.emission = Color(0.08, 0.75, 0.62)
+		"demon":
+			body_material.albedo_color = Color(0.34, 0.055, 0.09)
+			detail_material.albedo_color = Color(0.10, 0.035, 0.055)
+			glow_material.albedo_color = Color(1.0, 0.28, 0.08)
+			glow_material.emission = Color(0.95, 0.10, 0.025)
+		_:
+			body_material.albedo_color = Color(0.08, 0.43, 0.34, 0.88)
+			body_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			detail_material.albedo_color = Color(0.035, 0.18, 0.16)
+			glow_material.albedo_color = Color(0.25, 1.0, 0.76)
+			glow_material.emission = Color(0.06, 0.95, 0.58)
+	var size_scale := 1.35 if is_boss else 1.0
+	_body = MeshInstance3D.new()
+	_body.name = "MonsterBody"
+	_body.material_override = body_material
+	_body.scale = Vector3.ONE * size_scale
 	add_child(_body)
+
+	if faction == "beast":
+		var torso := CapsuleMesh.new()
+		torso.radius = 0.43
+		torso.height = 1.55
+		_body.mesh = torso
+		_body.rotation.z = PI * 0.5
+		_body.position.y = 0.78 * size_scale
+		_add_monster_part(SphereMesh.new(), Vector3(0, 0.92, -0.66), body_material, Vector3(0.72, 0.72, 0.78))
+		_add_monster_part(ConeMesh.new(), Vector3(0, 0.88, -1.02), detail_material, Vector3(0.38, 0.38, 0.38))
+		_add_monster_part(ConeMesh.new(), Vector3(0, 0.58, 0.85), detail_material, Vector3(0.28, 0.28, 0.68))
+		for side in [-1.0, 1.0]:
+			for fore_aft in [-1.0, 1.0]:
+				var leg := CapsuleMesh.new()
+				leg.radius = 0.12
+				leg.height = 0.62
+				_add_monster_part(leg, Vector3(side * 0.29, 0.34, fore_aft * 0.42), detail_material, Vector3.ONE)
+		for side in [-1.0, 1.0]:
+			_add_monster_part(SphereMesh.new(), Vector3(side * 0.22, 1.05, -0.82), glow_material, Vector3(0.12, 0.09, 0.08))
+	elif faction == "undead":
+		var torso := CapsuleMesh.new()
+		torso.radius = 0.36
+		torso.height = 1.35
+		_body.mesh = torso
+		_body.position.y = 0.86 * size_scale
+		_add_monster_part(SphereMesh.new(), Vector3(0, 1.75, 0), body_material, Vector3(0.72, 0.72, 0.68))
+		var rib := TorusMesh.new()
+		rib.inner_radius = 0.25
+		rib.outer_radius = 0.34
+		for rib_index in range(3):
+			_add_monster_part(rib, Vector3(0, 1.12 - float(rib_index) * 0.19, -0.02), detail_material, Vector3(1.0, 0.82, 0.72))
+		for side in [-1.0, 1.0]:
+			_add_monster_part(ConeMesh.new(), Vector3(side * 0.14, 1.84, -0.19), glow_material, Vector3(0.10, 0.10, 0.10))
+			_add_monster_part(CapsuleMesh.new(), Vector3(side * 0.47, 1.02, 0), detail_material, Vector3(0.55, 0.95, 0.55))
+	elif faction == "demon":
+		var torso := CapsuleMesh.new()
+		torso.radius = 0.43
+		torso.height = 1.55
+		_body.mesh = torso
+		_body.position.y = 0.90 * size_scale
+		_add_monster_part(SphereMesh.new(), Vector3(0, 1.82, 0), body_material, Vector3(0.72, 0.80, 0.72))
+		for side in [-1.0, 1.0]:
+			var horn := ConeMesh.new()
+			horn.bottom_radius = 0.19
+			horn.height = 0.75
+			var horn_node := _add_monster_part(horn, Vector3(side * 0.25, 2.35, 0.04), detail_material, Vector3.ONE)
+			horn_node.rotation.z = side * -0.42
+			var wing := PrismMesh.new()
+			wing.size = Vector3(0.85, 1.25, 0.16)
+			var wing_node := _add_monster_part(wing, Vector3(side * 0.63, 1.35, 0.18), detail_material, Vector3.ONE)
+			wing_node.rotation.z = side * 0.32
+			_add_monster_part(SphereMesh.new(), Vector3(side * 0.13, 1.88, -0.22), glow_material, Vector3(0.13, 0.10, 0.08))
+	else:
+		var slime := SphereMesh.new()
+		slime.radius = 0.68
+		slime.height = 1.20
+		_body.mesh = slime
+		_body.position.y = 0.64 * size_scale
+		_body.scale = Vector3(1.0, 0.82, 1.0) * size_scale
+		_add_monster_part(SphereMesh.new(), Vector3(-0.23, 0.76, -0.43), glow_material, Vector3(0.14, 0.14, 0.10))
+		_add_monster_part(SphereMesh.new(), Vector3(0.23, 0.76, -0.43), glow_material, Vector3(0.14, 0.14, 0.10))
+		_add_monster_part(SphereMesh.new(), Vector3(0, 0.30, -0.48), detail_material, Vector3(0.22, 0.08, 0.10))
+
 	var label := Label3D.new()
 	label.text = "%s Lv.%d" % [species, level]
-	label.position.y = 1.8 if not is_boss else 2.8
-	label.font_size = 22
+	label.position.y = (2.35 if is_boss else 2.0)
+	label.font_size = 22 if not is_boss else 28
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(1.0, 0.88, 0.64)
 	add_child(label)
+
+func _add_monster_part(mesh: Mesh, at: Vector3, material: Material, part_scale: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = at
+	part.scale = part_scale
+	part.material_override = material
+	add_child(part)
+	return part
