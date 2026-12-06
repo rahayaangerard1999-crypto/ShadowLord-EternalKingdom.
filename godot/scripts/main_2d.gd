@@ -395,7 +395,9 @@ func _draw_lantern(p: Vector2) -> void:
 func _draw_effects() -> void:
     for p in particles:
         var alpha := clampf(float(p.life)/float(p.max_life),0.0,1.0)
-        draw_circle(Vector2(p.pos),float(p.size)*alpha,Color(Color(p.color).lerp(Color.WHITE,0.2).r, Color(Color(p.color).lerp(Color.WHITE,0.2).g, Color(Color(p.color).lerp(Color.WHITE,0.2).b, alpha))
+        var particle_color := Color(p.color).lerp(Color.WHITE,0.2)
+        particle_color.a = alpha
+        draw_circle(Vector2(p.pos),float(p.size)*alpha,particle_color)
     for d in damage_texts:
         var alpha := clampf(float(d.life),0.0,1.0)
         draw_string(ThemeDB.fallback_font,Vector2(d.pos),str(d.text),HORIZONTAL_ALIGNMENT_CENTER,-1,16,Color(Color(d.color).r, Color(d.color).g, Color(d.color).b, alpha))
