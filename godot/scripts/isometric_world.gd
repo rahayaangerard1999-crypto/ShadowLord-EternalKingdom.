@@ -730,6 +730,12 @@ func _build_mobile_ui() -> void:
     south_claim_button.text = "KLAIM LEMBAH ORC"
     south_claim_button.pressed.connect(_claim_kingdom_region.bind("Lembah Orc"))
     kingdom_stack.add_child(south_claim_button)
+    var counter_regions := ["Hutan Barat", "Reruntuhan Utara", "Perkemahan Timur", "Lembah Orc"]
+    for counter_region in counter_regions:
+        var counter_button := Button.new()
+        counter_button.text = "SERANG BALIK " + counter_region.to_upper()
+        counter_button.pressed.connect(_launch_counterattack.bind(counter_region))
+        kingdom_stack.add_child(counter_button)
     army_panel = PanelContainer.new()
     army_panel.position = Vector2(view.x - 238, 56)
     army_panel.custom_minimum_size = Vector2(226, 230)
@@ -953,7 +959,8 @@ func _refresh_kingdom_panel() -> void:
     for region_name in ["Hutan Barat", "Reruntuhan Utara", "Perkemahan Timur", "Lembah Orc"]:
         var owned := bool(kingdom_claims.get(region_name, false))
         var integrity := int(kingdom_region_integrity.get(region_name, 3))
-        var region_status := "Wilayah Elarion | Pertahanan %d/3" % integrity if owned else "Belum diklaim"
+        var enemy_owned := bool(enemy_controlled_regions.get(region_name, false))
+        var region_status := "Wilayah Elarion | Pertahanan %d/3" % integrity if owned else "Dikuasai musuh — serang balik!" if enemy_owned else "Belum diklaim"
         lines.append("%s: %s" % [region_name, region_status])
     lines.append("")
     lines.append("PERTAHANAN PERBATASAN")
@@ -967,6 +974,26 @@ func _refresh_kingdom_panel() -> void:
     else:
         lines.append("Bayangi pos dengan Shadow untuk memperkuat pertahanan.")
     kingdom_label.text = "\n".join(lines)
+
+func _launch_counterattack(region_name: String) -> void:
+    if not bool(enemy_controlled_regions.get(region_name, false)):
+        _set_status("Wilayah ini belum direbut musuh.")
+        return
+    if not enemy_kingdom_siege.is_empty():
+        _set_status("Selesaikan operasi militer yang sedang berlangsung terlebih dahulu.")
+        return
+    if shadows.is_empty():
+        _set_status("Butuh minimal 1 Shadow untuk memulai serangan balik.")
+        return
+    if int(kingdom_buildings.get("hall", 0)) < 1:
+        _set_status("Butuh Balai Kerajaan Lv.1 untuk memimpin serangan balik.")
+        return
+    enemy_kingdom_siege = {"type": "counterattack", "region": region_name, "timer": 18.0, "wave": 1, "total_waves": 1}
+    last_siege_report = "SERANGAN BALIK DIMULAI — pasukan Shadow bergerak menuju %s." % region_name
+    _save_kingdom()
+    _refresh_kingdom_panel()
+    _set_status("Serangan balik dimulai! Shadow menuju %s. Siapkan pasukan selama 18 detik." % region_name)
+    queue_redraw()
 
 func _construct_kingdom_building(building_id: String) -> void:
     var levels := int(kingdom_buildings.get(building_id, 0))
@@ -1288,6 +1315,7 @@ func _resolve_enemy_siege() -> void:
         last_siege_report = "KALAH — %s | %d gelombang | Pertahanan %d vs %d penyerbu | %d Shadow (+%d veteran) | %s | %s | Musuh: %s | Integritas pos %d/3." % [region_name, wave_count, defense, threat, stationed_shadows, veteran_bonus, role_text, support_text, attacker_text, integrity]
         if integrity <= 0:
             kingdom_claims[region_name] = false
+            enemy_controlled_regions[region_name] = true
             kingdom_region_integrity[region_name] = 3
             last_siege_report += " Wilayah direbut musuh."
             _set_status("%s jatuh ke tangan kerajaan musuh! Wilayah harus direbut kembali." % region_name)
@@ -1382,6 +1410,7 @@ func _save_kingdom() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("kingdom", "buildings", kingdom_buildings)
     cfg.set_value("kingdom", "claims", kingdom_claims)
+    cfg.set_value("kingdom", "enemy_controlled_regions", enemy_controlled_regions)
     cfg.set_value("kingdom", "region_integrity", kingdom_region_integrity)
     cfg.set_value("kingdom", "enemy_raids_repulsed", enemy_kingdom_raids_repulsed)
     cfg.set_value("kingdom", "last_siege_report", last_siege_report)
@@ -1396,8 +1425,10 @@ func _load_kingdom() -> void:
         kingdom_buildings[building_id] = clampi(int(saved.get(building_id, 0)), 0, 3)
     var saved_claims: Dictionary = cfg.get_value("kingdom", "claims", {})
     var saved_integrity: Dictionary = cfg.get_value("kingdom", "region_integrity", {})
+    var saved_enemy_regions: Dictionary = cfg.get_value("kingdom", "enemy_controlled_regions", {})
     for region_name in kingdom_claims.keys():
         kingdom_claims[region_name] = bool(saved_claims.get(region_name, false))
+        enemy_controlled_regions[region_name] = bool(saved_enemy_regions.get(region_name, false))
         kingdom_region_integrity[region_name] = clampi(int(saved_integrity.get(region_name, 3)), 0, 3)
     enemy_kingdom_raids_repulsed = int(cfg.get_value("kingdom", "enemy_raids_repulsed", 0))
     last_siege_report = str(cfg.get_value("kingdom", "last_siege_report", "Belum ada laporan pengepungan."))
