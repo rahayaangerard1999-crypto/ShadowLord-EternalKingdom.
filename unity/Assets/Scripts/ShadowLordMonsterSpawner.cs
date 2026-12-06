@@ -49,7 +49,13 @@ namespace ShadowLord {
    int lv=id=="slime"?1:wolf?Mathf.Max(3,zoneLevel):Mathf.Max(10,zoneLevel+(boss?5:0));
    int hp=id=="slime"?50:lv*(boss?300:90);
    m.Configure(id,id.Replace("_"," "),lv,hp,id=="slime"?25:lv*(boss?100:40),lv*8,id=="slime"?"slime_gel":wolf?"wolf_fang":"iron_ore",boss);
-   var animator=g.AddComponent<ShadowLordMonsterAnimator>();animator.Configure(id,boss);if(rollRareVariant&&!boss){int roll=Random.Range(0,10000);if(roll<25)m.ApplyRareVariant("prismatic");else if(roll<125)m.ApplyRareVariant("ancient");else if(roll<525)m.ApplyRareVariant("elite");}
+   var animator=g.AddComponent<ShadowLordMonsterAnimator>();animator.Configure(id,boss);
+   if(!boss){
+    int ecologyRoll=Random.Range(0,1000);
+    if(id.Contains("wolf")&&ecologyRoll<18)m.ApplyEcologyRole("alpha");
+    else if(ecologyRoll<25)m.ApplyEcologyRole("territory_guardian");
+   }
+   if(rollRareVariant&&!boss){int roll=Random.Range(0,10000);if(roll<25)m.ApplyRareVariant("prismatic");else if(roll<125)m.ApplyRareVariant("ancient");else if(roll<525)m.ApplyRareVariant("elite");}
    return m;
   }
 }
