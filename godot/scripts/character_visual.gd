@@ -108,8 +108,9 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 	match role:
 		"Mage":
 			_part(root, mantle, Vector3(0, 1.28, 0.18), dark, Vector3(1.0, 1.25, 0.8) * size)
-			var hat := ConeMesh.new()
+			var hat := CylinderMesh.new()
 			hat.height = 0.42
+			hat.top_radius = 0.0
 			hat.bottom_radius = 0.28
 			_part(root, hat, Vector3(0, 2.34, 0.01), cloth, Vector3.ONE * size)
 		"Archer":
