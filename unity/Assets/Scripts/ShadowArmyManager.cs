@@ -22,7 +22,9 @@ namespace ShadowLord {
   public void SetAutoFarm(bool enabled){autoFarm=enabled&&ShadowLordGameManager.Instance!=null&&ShadowLordGameManager.Instance.data.necromancerAwakened;SaveArmy();}
   public void SetFormation(Formation value){formation=value;if(value==Formation.Hunt)autoFarm=true;if(value==Formation.Follow)foreach(var s in army)s.target=null;SaveArmy();}
   public void SetPatrolRadius(float radius){patrolRadius=Mathf.Clamp(radius,8f,40f);SaveArmy();}
-  public void SetRole(int index,ShadowRole role){if(index<0||index>=army.Count)return;army[index].role=role;SaveArmy();}\n  public void CycleRole(int index){if(index<0||index>=army.Count)return;army[index].role=(ShadowRole)(((int)army[index].role+1)%5);SaveArmy();}\n  public void RecallAll(){foreach(var s in army){if(s.visual)s.visual.transform.position=home;if(s.target)s.target=null;s.attackTimer=0f;}SaveArmy();}
+  public void SetRole(int index,ShadowRole role){if(index<0||index>=army.Count)return;army[index].role=role;SaveArmy();}
+  public void CycleRole(int index){if(index<0||index>=army.Count)return;army[index].role=(ShadowRole)(((int)army[index].role+1)%5);SaveArmy();}
+  public void RecallAll(){foreach(var s in army){if(s.visual)s.visual.transform.position=home;if(s.target)s.target=null;s.attackTimer=0f;}SaveArmy();}
   void OnApplicationPause(bool paused){if(paused)SaveArmy();}
   void OnApplicationQuit(){SaveArmy();}
   void SaveArmy(){var gm=ShadowLordGameManager.Instance;if(gm==null||gm.data==null)return;gm.data.shadowArmy=new List<ShadowSaveData>();foreach(var s in army){if(s==null||s.dead)continue;gm.data.shadowArmy.Add(new ShadowSaveData{monsterName=s.monsterName,baseMonsterName=GetBaseName(s),monsterId=s.monsterId,level=s.level,hp=s.hp,maxHp=s.maxHp,xp=s.xp,bossShadow=s.bossShadow,rarity=(int)s.rarity,powerMultiplier=s.powerMultiplier,evolutionStage=s.evolutionStage,fusionKind=s.fusionKind,role=(int)s.role});}gm.data.shadowAutoFarm=autoFarm;gm.data.shadowFormation=(int)formation;gm.data.shadowPatrolRadius=patrolRadius;gm.Save();}
