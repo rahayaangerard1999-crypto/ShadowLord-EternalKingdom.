@@ -26,7 +26,8 @@ namespace ShadowLord {
   float GetAttackCooldown(){if(boss)return bossEnraged?1.8f:2.5f;if(monsterId.Contains("wolf"))return 1.8f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 2.8f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 3.2f;return 3.6f;}
   int GetAttackDamage(){
    int damage=boss?(bossEnraged?27:18):monsterId.Contains("wolf")?5:monsterId.Contains("demon")||monsterId.Contains("abyss")?8:monsterId.Contains("skeleton")||monsterId.Contains("guardian")?10:6;
-   damage+=Mathf.Max(0,(level-1)/5);\n   if(ecologyRole=="alpha")damage=Mathf.RoundToInt(damage*1.25f);
+   damage+=Mathf.Max(0,(level-1)/5);
+   if(ecologyRole=="alpha")damage=Mathf.RoundToInt(damage*1.25f);
    if(ecologyRole=="territory_guardian")damage=Mathf.RoundToInt(damage*1.55f);if(ecologyRole=="boss_guard")damage=Mathf.RoundToInt(damage*1.2f);
    return damage;
   }
@@ -54,7 +55,8 @@ namespace ShadowLord {
    return false;
   }
   void Update(){
-   if(boss&&worldBoss)UpdateBossPhases();\n   UpdateBreeding();
+   if(boss&&worldBoss)UpdateBossPhases();
+   UpdateBreeding();
    if(poisonTicks>0){poisonTimer+=Time.deltaTime;if(poisonTimer>=1f){poisonTimer=0;poisonTicks--;hp-=poisonDamage;if(hp<=0){lastShadowAttacker=poisonAttacker;Die();return;}}}
    monsterScanTimer-=Time.deltaTime;
    if(monsterScanTimer<=0f){monsterScanTimer=Random.Range(1.5f,2.5f);FindMonsterRival();}
