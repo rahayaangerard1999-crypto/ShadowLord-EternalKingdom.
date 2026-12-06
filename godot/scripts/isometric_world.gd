@@ -1280,6 +1280,19 @@ func _draw_enemy_siege() -> void:
     draw_line(p + Vector2(0, -4), p + Vector2(0, -34), Color("#c8c2b4"), 2.0)
     draw_colored_polygon(PackedVector2Array([p + Vector2(0, -33), p + Vector2(19, -28), p + Vector2(0, -21)]), Color("#b84a45"))
     draw_circle(p + Vector2(0, -39), 4.0 + sin(world_time * 7.0) * 1.5, Color("#f06a55"))
+    # Fixed-screen siege HUD: current wave, target region, and remaining defense time.
+    var wave := int(enemy_kingdom_siege.get("wave", 1))
+    var total_waves := int(enemy_kingdom_siege.get("total_waves", 1))
+    var remaining := maxf(0.0, float(enemy_kingdom_siege.get("timer", 0.0)))
+    var phase_duration := 8.0 if wave >= 2 else 20.0
+    var progress := clampf(remaining / phase_duration, 0.0, 1.0)
+    var hud_rect := Rect2(Vector2(14, 92), Vector2(224, 48))
+    draw_rect(hud_rect, Color(0.055, 0.065, 0.085, 0.94))
+    draw_rect(Rect2(hud_rect.position, Vector2(hud_rect.size.x, 2)), Color("#bd514c"))
+    draw_string(ThemeDB.fallback_font, Vector2(23, 109), "PENGEPU NGANAN: %s" % region_name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 205, 10, Color("#f0d8c0"))
+    draw_string(ThemeDB.fallback_font, Vector2(23, 125), "GELOMBANG %d/%d  |  %.1f dtk" % [wave, total_waves, remaining], HORIZONTAL_ALIGNMENT_LEFT, 205, 11, Color("#ffffff"))
+    draw_rect(Rect2(Vector2(23, 131), Vector2(205, 4)), Color("#392d31"))
+    draw_rect(Rect2(Vector2(23, 131), Vector2(205.0 * progress, 4)), Color("#d85c52"))
 
 func _process_kingdom_economy(delta: float) -> void:
     var treasury_level := int(kingdom_buildings.get("treasury", 0))
