@@ -75,6 +75,6 @@ namespace ShadowLord {
    var trigger=root.AddComponent<SphereCollider>();trigger.isTrigger=true;trigger.radius=3f;trigger.center=Vector3.up*.6f;
    var node=root.AddComponent<ShadowLordGatherableNode>();node.itemId=itemId;node.yieldAmount=yield;node.respawnSeconds=respawn;
   }
-  void BuildGate(string name,Vector3 position,int destination){var gate=GameObject.CreatePrimitive(PrimitiveType.Cylinder);gate.name=name;gate.transform.position=position;gate.transform.localScale=new Vector3(5,.5f,5);gate.GetComponent<Renderer>().sharedMaterial=glow;var collider=gate.GetComponent<Collider>();collider.isTrigger=true;var portal=gate.AddComponent<ShadowLordPortal>();portal.destinationIndex=destination;}
+
  }
 }
