@@ -65,6 +65,7 @@ var enemy_kingdom_timer := 55.0
 var enemy_kingdom_siege: Dictionary = {}
 var enemy_kingdom_troops: Array[Dictionary] = []
 var enemy_kingdom_raids_repulsed := 0
+var last_siege_report := "Belum ada laporan pengepungan."
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -928,6 +929,8 @@ func _refresh_kingdom_panel() -> void:
     lines.append("PERTAHANAN PERBATASAN")
     lines.append("Serangan musuh diperkirakan setiap 55–105 detik.")
     lines.append("Serangan dipukul mundur: %d" % enemy_kingdom_raids_repulsed)
+    lines.append("LAPORAN PENGEPUNGAN TERAKHIR")
+    lines.append(last_siege_report)
     if not enemy_kingdom_siege.is_empty():
         lines.append("DISERANG: %s | tersisa %d detik" % [str(enemy_kingdom_siege.get("region", "?")), ceili(float(enemy_kingdom_siege.get("timer", 0.0)))])
         lines.append("Kirim Shadow atau datang ke pos sebelum waktu habis!")
@@ -1169,13 +1172,28 @@ func _resolve_enemy_siege() -> void:
     }
     var center: Vector2 = region_centers.get(region_name, Vector2(10, 10))
     var garrison := 0
+    var stationed_shadows := 0
+    var veteran_bonus := 0
     for shadow in shadows:
         var shadow_position: Vector2 = shadow.get("position", Vector2(-100, -100))
         if shadow_position.distance_to(center) <= 5.0:
-            garrison += 1 + int(int(shadow.get("level", 1)) >= 10)
+            stationed_shadows += 1
+            var veteran := int(int(shadow.get("level", 1)) >= 10)
+            veteran_bonus += veteran
+            garrison += 1 + veteran
     var player_support := 2 if player_cell.distance_to(center) <= 4.5 else 0
     var defense := garrison + player_support + int(kingdom_buildings.get("watchtower", 0)) * 2 + int(kingdom_buildings.get("barracks", 0))
     var surviving_raiders := enemy_kingdom_troops.size()
+    var commander_count := 0
+    var archer_count := 0
+    var guard_count := 0
+    var raider_count := 0
+    for troop in enemy_kingdom_troops:
+        match str(troop.get("role", "penyerbu")):
+            "komandan": commander_count += 1
+            "pemanah": archer_count += 1
+            "penjaga": guard_count += 1
+            _: raider_count += 1
     threat = maxi(1, surviving_raiders)
     var current_wave := int(enemy_kingdom_siege.get("wave", 1))
     var total_waves := int(enemy_kingdom_siege.get("total_waves", 1))
@@ -1201,6 +1219,9 @@ func _resolve_enemy_siege() -> void:
         _set_status("GELOMBANG 2/%d! Bala bantuan musuh tiba di %s! Bertahan 8 detik lagi!" % [total_waves, region_name])
         queue_redraw()
         return
+    var wave_count := int(enemy_kingdom_siege.get("total_waves", 1))
+    var support_text := "Pemain hadir" if player_support > 0 else "Pemain tidak hadir"
+    var attacker_text := "Komandan %d | Pemanah %d | Penjaga %d | Penyerbu %d" % [commander_count, archer_count, guard_count, raider_count]
     enemy_kingdom_siege.clear()
     enemy_kingdom_troops.clear()
     if defense >= threat:
@@ -1211,13 +1232,16 @@ func _resolve_enemy_siege() -> void:
         PlayerProgression.add_item(reward_item, 1)
         PlayerProgression.save_data()
         _save_kingdom()
+        last_siege_report = "MENANG — %s | %d gelombang | Pertahanan %d vs %d penyerbu | %d Shadow (+%d veteran) | %s | Musuh: %s | Hadiah +%d Gold +1 %s." % [region_name, wave_count, defense, threat, stationed_shadows, veteran_bonus, support_text, attacker_text, reward, reward_item.replace("_", " ").capitalize()]
         _set_status("Serangan %s dipukul mundur! Pertahanan %d vs %d. +%d Gold dan +1 %s." % [region_name, defense, threat, reward, reward_item.replace("_", " ").capitalize()])
     else:
         var integrity := maxi(0, int(kingdom_region_integrity.get(region_name, 3)) - 1)
         kingdom_region_integrity[region_name] = integrity
+        last_siege_report = "KALAH — %s | %d gelombang | Pertahanan %d vs %d penyerbu | %d Shadow (+%d veteran) | %s | Musuh: %s | Integritas pos %d/3." % [region_name, wave_count, defense, threat, stationed_shadows, veteran_bonus, support_text, attacker_text, integrity]
         if integrity <= 0:
             kingdom_claims[region_name] = false
             kingdom_region_integrity[region_name] = 3
+            last_siege_report += " Wilayah direbut musuh."
             _set_status("%s jatuh ke tangan kerajaan musuh! Wilayah harus direbut kembali." % region_name)
         else:
             _set_status("Pertahanan %s ditembus! Daya tahan pos tersisa %d/3 (pertahanan %d vs ancaman %d)." % [region_name, integrity, defense, threat])
@@ -1312,6 +1336,7 @@ func _save_kingdom() -> void:
     cfg.set_value("kingdom", "claims", kingdom_claims)
     cfg.set_value("kingdom", "region_integrity", kingdom_region_integrity)
     cfg.set_value("kingdom", "enemy_raids_repulsed", enemy_kingdom_raids_repulsed)
+    cfg.set_value("kingdom", "last_siege_report", last_siege_report)
     cfg.save("user://shadowlord_kingdom.cfg")
 
 func _load_kingdom() -> void:
@@ -1327,6 +1352,7 @@ func _load_kingdom() -> void:
         kingdom_claims[region_name] = bool(saved_claims.get(region_name, false))
         kingdom_region_integrity[region_name] = clampi(int(saved_integrity.get(region_name, 3)), 0, 3)
     enemy_kingdom_raids_repulsed = int(cfg.get_value("kingdom", "enemy_raids_repulsed", 0))
+    last_siege_report = str(cfg.get_value("kingdom", "last_siege_report", "Belum ada laporan pengepungan."))
 
 func _toggle_inventory() -> void:
     inventory_panel.visible = not inventory_panel.visible
