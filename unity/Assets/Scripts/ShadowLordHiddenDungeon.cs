@@ -6,7 +6,6 @@ namespace ShadowLord {
   public Vector3 returnPoint=new Vector3(160,0,35);
   public Vector3 roomPoint=new Vector3(600,0,600);
   public int requiredLevel=30;
-  public string requiredQuest="";
   public float cooldownMinutes=30f;
   static ShadowLordMonsterSpawner dungeonSpawner;
   static int activeWave;
