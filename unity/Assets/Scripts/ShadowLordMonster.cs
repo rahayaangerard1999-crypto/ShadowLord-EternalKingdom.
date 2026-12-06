@@ -6,7 +6,8 @@ namespace ShadowLord {
   public void Configure(string id,string title,int lv,int health,int xp,int coins,string drop,bool isBoss=false){monsterId=id;displayName=title;level=lv;maxHp=health;hp=health;xpReward=xp;coinReward=coins;dropId=drop;boss=isBoss;}
   void Start(){hp=maxHp;var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
   void Update(){if(!target)return;float d=Vector3.Distance(transform.position,target.position);if(d<2.2f){attackTimer+=Time.deltaTime;if(attackTimer>2.5f){attackTimer=0;var army=FindObjectOfType<ShadowArmyManager>();bool hitShadow=army&&army.DamageNearestShadow(transform.position,boss?30:12);if(!hitShadow){var gm=ShadowLordGameManager.Instance;if(gm!=null){gm.data.hp=Mathf.Max(0,gm.data.hp-(boss?18:5));gm.Save();}}}}else if(d<12f)transform.position=Vector3.MoveTowards(transform.position,target.position,1.1f*Time.deltaTime);}
-  public void TakeDamage(int damage){TakeDamage(damage,null);}\n  public void TakeDamage(int damage,ShadowArmyManager.Shadow attacker){if(attacker!=null)lastShadowAttacker=attacker;hp-=Mathf.Max(1,damage);if(hp<=0)Die();}
+  public void TakeDamage(int damage){TakeDamage(damage,null);}
+  public void TakeDamage(int damage,ShadowArmyManager.Shadow attacker){if(attacker!=null)lastShadowAttacker=attacker;hp-=Mathf.Max(1,damage);if(hp<=0)Die();}
   void Die(){var army=FindObjectOfType<ShadowArmyManager>();if(army&&lastShadowAttacker!=null)army.AwardShadowXp(lastShadowAttacker,xpReward);var gm=ShadowLordGameManager.Instance;if(gm){gm.AddXp(xpReward);gm.AddCoins(coinReward);gm.AddItem(dropId,dropAmount);}var q=FindObjectOfType<ShadowLordQuestManager>();if(q)q.OnMonsterKilled(monsterId);Destroy(gameObject);}
  }
 }
