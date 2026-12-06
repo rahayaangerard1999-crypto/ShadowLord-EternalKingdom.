@@ -818,20 +818,47 @@ func _process_shadow_squad(delta: float) -> void:
                     _set_status("%s mendapat +6 XP latihan." % str(shadow["species"]))
         elif shadow_formation == "hunt":
             var prey_index := _nearest_slime_index(shadow["position"])
-            if prey_index >= 0:
+            var wild_index := _nearest_wild_monster_index(shadow["position"])
+            var hunt_wild := wild_index >= 0 and (prey_index < 0 or shadow["position"].distance_to(wild_monsters[wild_index]["position"]) < shadow["position"].distance_to(slimes[prey_index]))
+            if hunt_wild:
+                var wild: Dictionary = wild_monsters[wild_index]
+                destination = wild["position"]
+                if shadow["position"].distance_to(destination) < 1.1 and float(shadow["cooldown"]) <= 0.0:
+                    shadow["cooldown"] = 1.2
+                    var strike_damage := int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus
+                    if float(shadow.get("skill_cooldown", 0.0)) <= 0.0:
+                        strike_damage += int(shadow.get("skill_damage", 4))
+                        shadow["skill_cooldown"] = 6.0
+                        _set_status("%s menggunakan %s!" % [str(shadow["species"]), str(shadow.get("skill_name", "Shadow Skill"))])
+                    wild["hp"] = maxi(0, int(wild["hp"]) - strike_damage)
+                    if int(wild["hp"]) <= 0:
+                        var defeated_species := str(wild["species"])
+                        wild_monsters.remove_at(wild_index)
+                        shadow["xp"] = int(shadow.get("xp", 0)) + 16
+                        shadow["farm_kills"] = int(shadow.get("farm_kills", 0)) + 1
+                        shadows[i] = shadow
+                        _level_shadow(i)
+                        shadow = shadows[i]
+                        _try_evolve_shadow(i)
+                        shadow = shadows[i]
+                        _save_shadows()
+                        _grant_wild_loot(defeated_species)
+                        _set_status("%s mengalahkan %s! Kill #%d, +16 XP" % [str(shadow["species"]), defeated_species, int(shadow["farm_kills"])])
+                    else:
+                        wild_monsters[wild_index] = wild
+            elif prey_index >= 0:
                 destination = slimes[prey_index]
                 if shadow["position"].distance_to(destination) < 1.1 and float(shadow["cooldown"]) <= 0.0:
                     shadow["cooldown"] = 1.2
                     var strike_damage := int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus
-                    var skill_used := float(shadow.get("skill_cooldown", 0.0)) <= 0.0
-                    if skill_used:
+                    if float(shadow.get("skill_cooldown", 0.0)) <= 0.0:
                         strike_damage += int(shadow.get("skill_damage", 4))
                         shadow["skill_cooldown"] = 6.0
                         _set_status("%s menggunakan %s!" % [str(shadow["species"]), str(shadow.get("skill_name", "Shadow Skill"))])
                     slime_hp[prey_index] = maxi(0, slime_hp[prey_index] - strike_damage)
                     if slime_hp[prey_index] <= 0:
                         _remove_slime(prey_index)
-                        shadow["xp"] = int(shadow["xp"]) + 8
+                        shadow["xp"] = int(shadow.get("xp", 0)) + 8
                         shadow["farm_kills"] = int(shadow.get("farm_kills", 0)) + 1
                         shadows[i] = shadow
                         _level_shadow(i)
