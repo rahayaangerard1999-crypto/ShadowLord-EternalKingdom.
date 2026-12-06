@@ -146,7 +146,7 @@ func _update_hunter_companions(delta: float) -> void:
 		var companion := companion_nodes[index]
 		if not is_instance_valid(companion):
 			continue
-		var target := player.global_position + player.global_transform.basis * offsets[index]
+		var target: Vector3 = player.global_position + player.global_transform.basis * offsets[index]
 		target.y = 0.0
 		companion.global_position = companion.global_position.lerp(target, clampf(delta * 4.0, 0.0, 1.0))
 
