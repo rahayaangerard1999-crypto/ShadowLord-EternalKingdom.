@@ -15,6 +15,7 @@ var awakened := false
 var specialization := ""
 var inventory: Dictionary = {}
 var weapon_damage_bonus := 0
+var crafted_shadow_fang := false
 
 func _ready() -> void:
 	load_data()
@@ -91,6 +92,8 @@ func save_data() -> void:
 	cfg.set_value("player", "awakened", awakened)
 	cfg.set_value("player", "specialization", specialization)
 	cfg.set_value("player", "inventory", inventory)
+	cfg.set_value("player", "weapon_damage_bonus", weapon_damage_bonus)
+	cfg.set_value("player", "crafted_shadow_fang", crafted_shadow_fang)
 	cfg.save(SAVE_PATH)
 
 func load_data() -> void:
@@ -108,3 +111,5 @@ func load_data() -> void:
 	awakened = bool(cfg.get_value("player", "awakened", false))
 	specialization = str(cfg.get_value("player", "specialization", ""))
 	inventory = cfg.get_value("player", "inventory", {})
+	weapon_damage_bonus = int(cfg.get_value("player", "weapon_damage_bonus", 0))
+	crafted_shadow_fang = bool(cfg.get_value("player", "crafted_shadow_fang", false))
