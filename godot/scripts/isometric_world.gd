@@ -604,7 +604,7 @@ func _raise_shadow(species: String) -> void:
     if shadows.size() >= max_slots:
         _set_status("Kapasitas Shadow penuh (%d/%d)." % [shadows.size(), max_slots])
         return
-    shadows.append({"species": species, "level": 1, "hp": 20, "max_hp": 20, "attack": 5, "xp": 0, "position": player_cell + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), "cooldown": 0.0})
+    shadows.append({"species": species, "level": 1, "hp": 20, "max_hp": 20, "attack": 5, "xp": 0, "farm_kills": 0, "position": player_cell + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), "cooldown": 0.0})
     _save_shadows()
     _set_status("%s berhasil dibangkitkan sebagai Shadow! (%d)" % [species, shadows.size()])
 
@@ -640,11 +640,13 @@ func _process_shadow_squad(delta: float) -> void:
                     if slime_hp[prey_index] <= 0:
                         _remove_slime(prey_index)
                         shadow["xp"] = int(shadow["xp"]) + 8
+                        shadow["farm_kills"] = int(shadow.get("farm_kills", 0)) + 1
                         shadows[i] = shadow
                         _level_shadow(i)
                         shadow = shadows[i]
                         _save_shadows()
-                        _set_status("Shadow mengalahkan monster saat Hunt.")
+                        _grant_monster_loot()
+                        _set_status("%s mendapat kill #%d: +8 XP Shadow, loot masuk inventaris." % [str(shadow["species"]), int(shadow["farm_kills"])])
         var current_position: Vector2 = shadow["position"]
         shadow["position"] = current_position.lerp(destination, clampf(delta * 3.0, 0.0, 1.0))
         shadows[i] = shadow
@@ -701,6 +703,8 @@ func _load_shadows() -> void:
     for entry in saved:
         if entry is Dictionary and entry.has("species") and entry.has("position"):
             entry["cooldown"] = 0.0
+            entry["farm_kills"] = int(entry.get("farm_kills", 0))
+            entry["training_timer"] = float(entry.get("training_timer", 0.0))
             shadows.append(entry)
     shadow_formation = str(cfg.get_value("army", "formation", "follow"))
 
