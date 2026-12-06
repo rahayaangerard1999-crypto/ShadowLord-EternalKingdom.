@@ -47,6 +47,9 @@ var movement_phase := 0.0
 var shadow_formation := "follow"
 var shadows: Array[Dictionary] = []
 var ui_layer: CanvasLayer
+var hud_panel: PanelContainer
+var ui_action_buttons: Dictionary = {}
+var ui_move_buttons: Dictionary = {}
 var xp_label: Label
 var status_label: Label
 var startup_loading_layer: CanvasLayer
@@ -791,6 +794,7 @@ func _build_mobile_ui() -> void:
     ui_layer = CanvasLayer.new()
     add_child(ui_layer)
     var panel := PanelContainer.new()
+    hud_panel = panel
     panel.position = Vector2(12, 12)
     panel.size = Vector2(245, 70)
     ui_layer.add_child(panel)
@@ -802,6 +806,7 @@ func _build_mobile_ui() -> void:
     stack.add_child(title)
     xp_label = Label.new()
     xp_label.text = "Lv. 1   XP 0"
+    xp_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     stack.add_child(xp_label)
     status_label = Label.new()
     status_label.text = status_text
@@ -833,6 +838,8 @@ func _build_mobile_ui() -> void:
     kingdom_button.size = Vector2(94, 36)
     ui_layer.add_child(kingdom_button)
     kingdom_button.pressed.connect(_toggle_kingdom_panel)
+    for top_button in [inventory_button, army_button, territory_button, kingdom_button]:
+        top_button.add_to_group("responsive_top_buttons")
     territory_panel = PanelContainer.new()
     territory_panel.position = Vector2(view.x - 300, 56)
     territory_panel.custom_minimum_size = Vector2(286, 224)
@@ -949,6 +956,8 @@ func _build_mobile_ui() -> void:
     _add_action_button("HUNT", Vector2(view.x - 96, bottom + 50), Vector2(82, 34), _hunt)
     _add_action_button("AWAKEN", Vector2(view.x - 190, bottom + 50), Vector2(88, 34), _awaken)
     _add_action_button("TRAIN", Vector2(view.x - 190, bottom + 90), Vector2(88, 34), _train)
+    get_viewport().size_changed.connect(_apply_responsive_ui_layout)
+    _apply_responsive_ui_layout()
 
 func _toggle_army_panel() -> void:
     army_panel.visible = not army_panel.visible
@@ -1739,6 +1748,73 @@ func _craft_shadow_armor() -> void:
     _refresh_inventory()
     _set_status("Shadow Armor selesai! Seluruh Shadow mendapat +20 HP maksimum.")
 
+func _apply_responsive_ui_layout() -> void:
+    if not is_instance_valid(ui_layer):
+        return
+    var view := get_viewport_rect().size
+    if view.x <= 0.0 or view.y <= 0.0:
+        return
+    var margin := clampf(view.x * 0.018, 8.0, 16.0)
+    var top_button_width := clampf(view.x * 0.105, 54.0, 94.0)
+    var top_button_height := clampf(view.y * 0.075, 34.0, 42.0)
+    var top_gap := clampf(view.x * 0.008, 4.0, 8.0)
+    var top_buttons: Array = [kingdom_button, territory_button, army_button, inventory_button]
+    var top_right := view.x - margin
+    for button in top_buttons:
+        if is_instance_valid(button):
+            button.size = Vector2(top_button_width, top_button_height)
+            top_right -= top_button_width
+            button.position = Vector2(top_right, margin)
+            top_right -= top_gap
+    var hud_width := clampf(view.x * 0.36, 190.0, 340.0)
+    hud_panel.position = Vector2(margin, margin)
+    hud_panel.size = Vector2(hud_width, 76.0)
+    hud_panel.custom_minimum_size = Vector2(hud_width, 0.0)
+    status_label.position = Vector2(margin + hud_width + 10.0, margin + 8.0)
+    status_label.size = Vector2(maxf(80.0, top_right - status_label.position.x), 48.0)
+    status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    var panel_width := clampf(view.x * 0.43, 210.0, 340.0)
+    var panel_height := clampf(view.y * 0.62, 150.0, 340.0)
+    for panel in [territory_panel, kingdom_panel, army_panel, inventory_panel]:
+        if is_instance_valid(panel):
+            panel.position = Vector2(view.x - panel_width - margin, margin + top_button_height + 8.0)
+            panel.size = Vector2(panel_width, minf(panel_height, view.y - top_button_height - margin * 3.0))
+            panel.custom_minimum_size = panel.size
+    var move_size := clampf(view.x * 0.055, 40.0, 52.0)
+    var move_center := Vector2(margin + move_size * 1.55, view.y - margin - move_size * 1.55)
+    var move_positions := {
+        "up": move_center + Vector2(0.0, -move_size * 0.82),
+        "down": move_center + Vector2(0.0, move_size * 0.82),
+        "left": move_center + Vector2(-move_size * 1.12, 0.0),
+        "right": move_center + Vector2(move_size * 1.12, 0.0)
+    }
+    for direction in move_positions:
+        var move_button: Button = ui_move_buttons.get(direction)
+        if is_instance_valid(move_button):
+            move_button.position = move_positions[direction] - Vector2(move_size * 0.5, move_size * 0.5)
+            move_button.size = Vector2(move_size, move_size)
+    var action_width := clampf(view.x * 0.105, 64.0, 92.0)
+    var action_height := clampf(view.y * 0.072, 32.0, 40.0)
+    var action_gap := 5.0
+    var action_left := view.x - margin - action_width * 2.0 - action_gap
+    var action_top := view.y - margin - action_height * 4.0 - action_gap * 3.0
+    var action_rows := [
+        ["ATTACK", "SOUL"],
+        ["FOLLOW", "GUARD"],
+        ["TRAIN", "HUNT"],
+        ["AWAKEN", ""]
+    ]
+    for row_index in range(action_rows.size()):
+        for col_index in range(2):
+            var caption: String = action_rows[row_index][col_index]
+            if caption.is_empty():
+                continue
+            var action_button: Button = ui_action_buttons.get(caption)
+            if is_instance_valid(action_button):
+                action_button.position = Vector2(action_left + col_index * (action_width + action_gap), action_top + row_index * (action_height + action_gap))
+                action_button.size = Vector2(action_width, action_height)
+
+
 func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
     var button := Button.new()
     button.text = caption
@@ -1746,6 +1822,7 @@ func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
     button.size = Vector2(48, 48)
     button.modulate = Color(0.82, 0.86, 0.9, 0.88)
     ui_layer.add_child(button)
+    ui_move_buttons[direction] = button
     button.button_down.connect(func(): held[direction] = true)
     button.button_up.connect(func(): held[direction] = false)
 
@@ -1755,6 +1832,7 @@ func _add_action_button(caption: String, pos: Vector2, button_size: Vector2, act
     button.position = pos
     button.size = button_size
     ui_layer.add_child(button)
+    ui_action_buttons[caption] = button
     button.pressed.connect(action)
 
 func _attack() -> void:
