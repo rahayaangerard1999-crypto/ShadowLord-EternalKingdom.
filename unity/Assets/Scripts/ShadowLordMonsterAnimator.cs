@@ -3,7 +3,8 @@ using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordMonsterAnimator : MonoBehaviour {
   string monsterId; bool boss; bool shadowMode; Transform slimeCore, wolfTail; Transform[] wolfLegs=new Transform[4]; Transform[] skeletonArms=new Transform[2]; Vector3 coreScale; Vector3 corePosition; float phase; Vector3 rootPosition;
-  public void SetShadowMode(){shadowMode=true;}\n  public void Configure(string id,bool isBoss) {
+  public void SetShadowMode(){shadowMode=true;}
+  public void Configure(string id,bool isBoss) {
    monsterId=id; boss=isBoss; phase=Random.value*6.28f; rootPosition=transform.position;
    foreach(Transform t in GetComponentsInChildren<Transform>(true)) {
     if(t.name=="Slime Core"){slimeCore=t;coreScale=t.localScale;corePosition=t.localPosition;}
