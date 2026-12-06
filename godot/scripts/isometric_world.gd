@@ -1024,10 +1024,25 @@ func _process_enemy_kingdom(delta: float) -> void:
         }
         var target_region := str(enemy_kingdom_siege.get("region", ""))
         var target_center: Vector2 = region_centers.get(target_region, Vector2(10, 10))
-        for troop_index in range(enemy_kingdom_troops.size()):
+        for troop_index in range(enemy_kingdom_troops.size() - 1, -1, -1):
             var troop: Dictionary = enemy_kingdom_troops[troop_index]
             troop["cooldown"] = maxf(0.0, float(troop.get("cooldown", 0.0)) - delta)
             var troop_position: Vector2 = troop.get("position", target_center)
+            var defeated_by_shadow := false
+            for shadow_index in range(shadows.size()):
+                var attacking_shadow: Dictionary = shadows[shadow_index]
+                if troop_position.distance_to(attacking_shadow.get("position", Vector2(-100, -100))) <= 1.15 and float(attacking_shadow.get("cooldown", 0.0)) <= 0.0:
+                    attacking_shadow["cooldown"] = 1.2
+                    var shadow_damage := int(attacking_shadow.get("attack", 5)) + PlayerProgression.shadow_attack_bonus
+                    troop["hp"] = maxi(0, int(troop.get("hp", 1)) - shadow_damage)
+                    shadows[shadow_index] = attacking_shadow
+                    if int(troop["hp"]) <= 0:
+                        defeated_by_shadow = true
+                        _set_status("%s mengalahkan prajurit kerajaan musuh!" % str(attacking_shadow.get("species", "Shadow")))
+                        break
+            if defeated_by_shadow:
+                enemy_kingdom_troops.remove_at(troop_index)
+                continue
             var nearest_shadow := -1
             var nearest_distance := 4.5
             for shadow_index in range(shadows.size()):
