@@ -37,3 +37,10 @@ Open the project in Unity 6, allow scripts to compile, then use the available Sh
 - Save data uses local PlayerPrefs and is not secure for online play.
 - The game is not yet a real online shared-world MMORPG.
 - Audio, launcher icon, final art, networking, anti-cheat, persistence backend and mobile performance testing still need production work.
+
+### Persistent habitat ecology
+- Each habitat tracks its own monster population and a 0–100 ecology health value.
+- Low populations degrade habitat health and slow natural respawns; healthy populations recover habitat health.
+- Habitats can become depleted and, if their local population reaches zero after prolonged decline, enter temporary extinction.
+- Extinct habitats pause normal spawning, then recover through slime recolonization after a recovery period.
+- Habitat health, faction control, level, population cap, and extinction state persist locally with PlayerPrefs. This is local-device persistence, not shared server-authoritative world state.
