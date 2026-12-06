@@ -1289,7 +1289,7 @@ func _draw_enemy_siege() -> void:
     var hud_rect := Rect2(Vector2(14, 92), Vector2(224, 48))
     draw_rect(hud_rect, Color(0.055, 0.065, 0.085, 0.94))
     draw_rect(Rect2(hud_rect.position, Vector2(hud_rect.size.x, 2)), Color("#bd514c"))
-    draw_string(ThemeDB.fallback_font, Vector2(23, 109), "PENGEPU NGANAN: %s" % region_name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 205, 10, Color("#f0d8c0"))
+    draw_string(ThemeDB.fallback_font, Vector2(23, 109), "PENGEPUNGAN: %s" % region_name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 205, 10, Color("#f0d8c0"))
     draw_string(ThemeDB.fallback_font, Vector2(23, 125), "GELOMBANG %d/%d  |  %.1f dtk" % [wave, total_waves, remaining], HORIZONTAL_ALIGNMENT_LEFT, 205, 11, Color("#ffffff"))
     draw_rect(Rect2(Vector2(23, 131), Vector2(205, 4)), Color("#392d31"))
     draw_rect(Rect2(Vector2(23, 131), Vector2(205.0 * progress, 4)), Color("#d85c52"))
