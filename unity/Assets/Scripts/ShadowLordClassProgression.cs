@@ -11,7 +11,7 @@ namespace ShadowLord {
   readonly List<GameObject> specializationButtons=new List<GameObject>();
   float refresh;
   void Start(){canvas=FindObjectOfType<Canvas>();BuildPanel();}
-  public bool CanAwaken(){var gm=ShadowLordGameManager.Instance;return gm!=null&&!gm.data.necromancerAwakened&&gm.data.level>=10&&gm.data.completedQuests.Contains("first_hunt");}
+  public bool CanAwaken(){var gm=ShadowLordGameManager.Instance;return gm!=null&&!gm.data.necromancerAwakened&&gm.data.level>=10;}
   public bool AwakenNecromancer(){
    var gm=ShadowLordGameManager.Instance;if(!CanAwaken())return false;
    gm.data.necromancerAwakened=true;gm.data.playerName="Necromancer";gm.data.necromancerSpecialization="";gm.Save();
@@ -41,7 +41,7 @@ namespace ShadowLord {
    if(awakenButton)awakenButton.SetActive(CanAwaken());
    bool canChoose=gm.data.necromancerAwakened&&gm.data.level>=20&&string.IsNullOrEmpty(gm.data.necromancerSpecialization);
    foreach(var button in specializationButtons)if(button)button.SetActive(canChoose);
-   if(!gm.data.necromancerAwakened)status.text=gm.data.level<10?"CLASS: ADVENTURER | AWAKEN AT LV.10":"CLASS: ADVENTURER | COMPLETE FIRST HUNT";
+   if(!gm.data.necromancerAwakened)status.text=gm.data.level<10?"CLASS: ADVENTURER | AWAKEN AT LV.10":"CLASS: ADVENTURER | AWAKEN AVAILABLE";
    else if(gm.data.level<20)status.text="CLASS: NECROMANCER | SPECIALIZATION AT LV.20";
    else status.text=string.IsNullOrEmpty(gm.data.necromancerSpecialization)?"NECROMANCER | CHOOSE SPECIALIZATION":"NECROMANCER | "+gm.data.necromancerSpecialization.ToUpperInvariant();
   }
