@@ -12,7 +12,7 @@ namespace ShadowLord {
     else if(i==4){Cube("Forgotten Kingdom Pillar",p+Vector3.up*3,new Vector3(2,6,2),stone);}
     else {var rock=GameObject.CreatePrimitive(PrimitiveType.Sphere);rock.name="Demon Realm Obsidian";rock.transform.position=p+Vector3.up*1.5f;rock.transform.localScale=new Vector3(3,3,3);rock.GetComponent<Renderer>().sharedMaterial=glow;}
    }
-   BuildGate(wm.zones[i].name+" Return Gate",c+new Vector3(0,1,-42),Mathf.Max(0,i-1));if(i<wm.zones.Length-1)BuildGate(wm.zones[i].name+" Advance Gate",c+new Vector3(0,1,42),i+1);
+   // Regions are connected by roads; no portal gates or zone teleport triggers.
    var spawner=new GameObject(wm.zones[i].name+" Monster Spawner");spawner.transform.position=c;var spawn=spawner.AddComponent<ShadowLordMonsterSpawner>();spawn.maxMonsters=6;spawn.zoneLevel=wm.zones[i].monsterLevel;spawn.bossId=i==1?"wolf_boss":i==2?"skeleton_guardian":i==3?"abyss_demon":i==4?"kingdom_guardian":"demon_king";
   }
 
