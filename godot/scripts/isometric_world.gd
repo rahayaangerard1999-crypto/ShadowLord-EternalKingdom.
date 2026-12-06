@@ -498,6 +498,10 @@ func _build_mobile_ui() -> void:
     craft_button.text = "CRAFT SHADOW FANG"
     craft_button.pressed.connect(_craft_shadow_fang)
     inventory_stack.add_child(craft_button)
+    var armor_button := Button.new()
+    armor_button.text = "CRAFT SHADOW ARMOR"
+    armor_button.pressed.connect(_craft_shadow_armor)
+    inventory_stack.add_child(armor_button)
     _refresh_inventory()
     var bottom := view.y - 150.0
     _add_hold_button("▲", Vector2(82, bottom - 38), "up")
@@ -531,6 +535,8 @@ func _refresh_inventory() -> void:
             var item_name := "Slime Core" if str(item_id) == "slime_core" else str(item_id).replace("_", " ").capitalize()
             lines.append("%s: %d" % [item_name, int(PlayerProgression.inventory[item_id])])
     lines.append("Material dari perburuan dapat dipakai untuk crafting.")
+    lines.append("Shadow Fang: %s" % ("Dibuat (+3 damage)" if PlayerProgression.crafted_shadow_fang else "Belum dibuat"))
+    lines.append("Shadow Armor: %s" % ("Dibuat (+20 HP Shadow)" if PlayerProgression.crafted_shadow_armor else "Belum dibuat"))
     inventory_label.text = " | ".join(lines)
 
 func _craft_shadow_fang() -> void:
@@ -549,6 +555,23 @@ func _craft_shadow_fang() -> void:
     PlayerProgression.stats_changed.emit()
     _refresh_inventory()
     _set_status("Shadow Fang berhasil dibuat! Serangan Necromancer +3 damage.")
+
+func _craft_shadow_armor() -> void:
+    if PlayerProgression.crafted_shadow_armor:
+        _set_status("Shadow Armor sudah dibuat.")
+        return
+    var cores := int(PlayerProgression.inventory.get("slime_core", 0))
+    if cores < 5 or PlayerProgression.gold < 25:
+        _set_status("Butuh 5 Slime Core dan 25 Gold untuk Shadow Armor.")
+        return
+    PlayerProgression.inventory["slime_core"] = cores - 5
+    PlayerProgression.gold -= 25
+    PlayerProgression.shadow_armor_bonus = 20
+    PlayerProgression.crafted_shadow_armor = true
+    PlayerProgression.save_data()
+    PlayerProgression.stats_changed.emit()
+    _refresh_inventory()
+    _set_status("Shadow Armor selesai! Seluruh Shadow mendapat +20 HP maksimum.")
 
 func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
     var button := Button.new()
@@ -672,7 +695,7 @@ func _raise_shadow(species: String) -> void:
     if shadows.size() >= max_slots:
         _set_status("Kapasitas Shadow penuh (%d/%d)." % [shadows.size(), max_slots])
         return
-    shadows.append({"species": species, "level": 1, "hp": 20, "max_hp": 20, "attack": 5, "xp": 0, "farm_kills": 0, "position": player_cell + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), "cooldown": 0.0})
+    shadows.append({"species": species, "level": 1, "hp": 20 + PlayerProgression.shadow_armor_bonus, "max_hp": 20 + PlayerProgression.shadow_armor_bonus, "attack": 5, "xp": 0, "farm_kills": 0, "position": player_cell + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), "cooldown": 0.0})
     _save_shadows()
     _set_status("%s berhasil dibangkitkan sebagai Shadow! (%d)" % [species, shadows.size()])
 
@@ -704,7 +727,7 @@ func _process_shadow_squad(delta: float) -> void:
                 destination = slimes[prey_index]
                 if shadow["position"].distance_to(destination) < 1.1 and float(shadow["cooldown"]) <= 0.0:
                     shadow["cooldown"] = 1.2
-                    slime_hp[prey_index] = maxi(0, slime_hp[prey_index] - int(shadow["attack"]))
+                    slime_hp[prey_index] = maxi(0, slime_hp[prey_index] - (int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus))
                     if slime_hp[prey_index] <= 0:
                         _remove_slime(prey_index)
                         shadow["xp"] = int(shadow["xp"]) + 8
