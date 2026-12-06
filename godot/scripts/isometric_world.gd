@@ -312,7 +312,7 @@ func _process_slime_reproduction(delta: float) -> void:
             if slime_growth[j] < 1.2 or slime_hunger[j] >= 30.0:
                 continue
             if slimes[i].distance_to(slimes[j]) <= 2.5:
-                var nest := (slimes[i] + slimes[j]) * 0.5
+                var nest: Vector2 = (slimes[i] as Vector2 + slimes[j] as Vector2) * 0.5
                 nest += Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35))
                 slimes.append(nest)
                 slime_wander.append(0.0)
