@@ -20,6 +20,8 @@ var breed_clock := 0.0
 var poison_clock := 0.0
 var poison_damage := 0
 var poison_source: Node
+var poison_remaining := 0.0
+var hunt_xp := 0
 var _body: MeshInstance3D
 
 func _ready() -> void:
@@ -33,10 +35,15 @@ func _process(delta: float) -> void:
 	attack_clock = maxf(0.0, attack_clock - delta)
 	think_clock -= delta
 	hunger = maxf(0.0, hunger - delta * 0.12)
-	poison_clock -= delta
-	if poison_clock <= 0.0 and poison_damage > 0:
-		take_damage(poison_damage, poison_source)
-		poison_clock = 1.0
+	if poison_damage > 0:
+		poison_remaining -= delta
+		poison_clock -= delta
+		if poison_clock <= 0.0:
+			take_damage(poison_damage, poison_source)
+			poison_clock = 1.0
+		if poison_remaining <= 0.0:
+			poison_damage = 0
+			poison_source = null
 	if think_clock <= 0.0:
 		think_clock = 0.7
 		_choose_target()
@@ -133,6 +140,7 @@ func apply_poison(source: Node, damage: int, duration: float) -> void:
 	poison_source = source
 	poison_damage = maxi(1, damage)
 	poison_clock = 1.0
+	poison_remaining = maxf(0.0, duration)
 
 func _die(source: Node) -> void:
 	if source != null and source.is_in_group("players"):
