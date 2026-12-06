@@ -86,6 +86,12 @@ func _choose_target() -> void:
 		if food != null:
 			target = food
 			best = global_position.distance_to(food.global_position)
+	# Nearby allies share the enemy they are already engaging, creating pack fights.
+	if hunger >= 60.0:
+		var pack_target := _nearby_pack_target()
+		if pack_target != null:
+			target = pack_target
+			best = global_position.distance_to(pack_target.global_position)
 	for candidate in get_tree().get_nodes_in_group("monsters"):
 		if candidate == self or not is_instance_valid(candidate):
 			continue
@@ -108,6 +114,24 @@ func _choose_target() -> void:
 		var player := get_tree().get_first_node_in_group("players") as Node3D
 		if is_instance_valid(player) and global_position.distance_to(player.global_position) < best + 4.0:
 			target = player
+
+func _nearby_pack_target() -> Node3D:
+	var shared_target: Node3D
+	var best := 14.0
+	for ally in get_tree().get_nodes_in_group("monsters"):
+		if ally == self or not is_instance_valid(ally) or str(ally.get("faction")) != faction:
+			continue
+		var ally_node := ally as Node3D
+		if ally_node == null or global_position.distance_to(ally_node.global_position) > 12.0:
+			continue
+		var ally_target := ally_node.get("target") as Node3D
+		if not is_instance_valid(ally_target) or str(ally_target.get("faction")) == faction:
+			continue
+		var distance := global_position.distance_to(ally_target.global_position)
+		if distance < best:
+			best = distance
+			shared_target = ally_target
+	return shared_target
 
 func _ecology(delta: float) -> void:
 	if hunger <= 0.0:
@@ -146,6 +170,10 @@ func _reproduce() -> void:
 	child.attack_damage = maxi(2, int(attack_damage * 0.7))
 	child.xp_reward = xp_reward
 	child.coin_reward = coin_reward
+	child.evolution_stage = evolution_stage
+	child.hunger = 75.0
+	if not is_instance_valid(get_parent()):
+		return
 	get_parent().add_child(child)
 	child.global_position = global_position + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
 	hunger -= 25.0
