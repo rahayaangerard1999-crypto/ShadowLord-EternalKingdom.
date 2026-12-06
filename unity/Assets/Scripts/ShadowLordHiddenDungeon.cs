@@ -50,7 +50,7 @@ namespace ShadowLord {
    if(dungeonSpawner==null)return;
    if(wave==1){int count=activeTier==3?6:activeTier==2?5:4;for(int i=0;i<count;i++)dungeonSpawner.Spawn(i%2==0?"skeleton":"abyss_demon");}
    else if(wave==2){int count=activeTier==3?7:activeTier==2?6:5;for(int i=0;i<count;i++)dungeonSpawner.Spawn(i%2==0?"abyss_demon":"skeleton_guardian");}
-   else {var finalBoss=dungeonSpawner.Spawn("demon_king");if(activeTier==3&&Random.value<0.20f){finalBoss.MakeSecretBoss();Debug.Log("SECRET BOSS: Abyssal Sovereign has appeared!");}int adds=activeTier==3?4:activeTier==2?3:2;for(int i=0;i<adds;i++)dungeonSpawner.Spawn("abyss_demon");}
+   else {var finalBoss=dungeonSpawner.Spawn("demon_king");if(finalBoss)finalBoss.SetWorldBoss(activeTier+1);if(activeTier==3&&Random.value<0.20f){finalBoss.MakeSecretBoss();Debug.Log("SECRET BOSS: Abyssal Sovereign has appeared!");}int adds=activeTier==3?4:activeTier==2?3:2;for(int i=0;i<adds;i++)dungeonSpawner.Spawn("abyss_demon");}
    Debug.Log("Hidden Dungeon "+activeTierName+" wave "+wave+"/3");
   }
  }
