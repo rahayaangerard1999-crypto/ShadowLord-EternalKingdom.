@@ -65,9 +65,7 @@ namespace ShadowLord {
                 Primitive(PrimitiveType.Sphere,name+" Eye",p+new Vector3(side*.12f,2.0f,.39f),new Vector3(.07f,.06f,.035f),trim,root.transform);
             }
             Primitive(PrimitiveType.Cube,name+" Shoulder Mantle",p+new Vector3(0,1.52f,0),new Vector3(1.35f,.25f,.75f),trim,root.transform);
-            return root;
-        }
-        void BuildHUD() {
+            foreach(var col in root.GetComponentsInChildren<Collider>()) Destroy(col);\n            return root;\n        }\n        void BuildHUD() {
             var canvasGo=new GameObject("Mobile MMORPG HUD"); var canvas=canvasGo.AddComponent<Canvas>(); canvas.renderMode=RenderMode.ScreenSpaceOverlay; canvasGo.AddComponent<CanvasScaler>().uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize; canvasGo.GetComponent<CanvasScaler>().referenceResolution=new Vector2(1080,1920); canvasGo.AddComponent<GraphicRaycaster>();
             if(!FindObjectOfType<EventSystem>()) new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
             TextLabel(canvas.transform,"SHADOWLORD  •  ETERNAL KINGDOM",new Vector2(0,.94f),new Vector2(1,.99f),30);
