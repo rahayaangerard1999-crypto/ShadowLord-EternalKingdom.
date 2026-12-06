@@ -10,7 +10,8 @@ namespace ShadowLord {
   public int ArmorReduction=>data.equippedArmor=="bone_armor"?3:data.equippedArmor=="abyss_armor"?7:0;
   public int AccessoryHpBonus=>data.equippedAccessory=="soul_ring"?30:data.equippedAccessory=="abyss_amulet"?60:0;
   public int AccessoryManaBonus=>data.equippedAccessory=="soul_ring"?25:data.equippedAccessory=="abyss_amulet"?50:0;
-  public int EffectiveMaxHp=>data.maxHp+AccessoryHpBonus; public int EffectiveMaxMana=>data.maxMana+AccessoryManaBonus+data.soulMagicRank*10;\n  public float DarkMagicMultiplier=>1f+data.darkMagicRank*.12f; public int SoulBoltCost=>Mathf.Max(5,15-data.soulMagicRank*2); public int DarkNovaCost=>Mathf.Max(12,35-data.soulMagicRank*3); public int MaxShadowSlots=>12+data.shadowSummoningRank; public float ShadowPowerMultiplier=>1f+data.shadowSummoningRank*.10f;
+  public int EffectiveMaxHp=>data.maxHp+AccessoryHpBonus; public int EffectiveMaxMana=>data.maxMana+AccessoryManaBonus+data.soulMagicRank*10;
+  public float DarkMagicMultiplier=>1f+data.darkMagicRank*.12f; public int SoulBoltCost=>Mathf.Max(5,15-data.soulMagicRank*2); public int DarkNovaCost=>Mathf.Max(12,35-data.soulMagicRank*3); public int MaxShadowSlots=>12+data.shadowSummoningRank; public float ShadowPowerMultiplier=>1f+data.shadowSummoningRank*.10f;
   void Awake(){if(Instance!=null&&Instance!=this){Destroy(gameObject);return;}Instance=this;Load();}
   void Update(){if(data.hp<=0){data.hp=data.maxHp/2;data.mana=data.maxMana/2;data.coins=Mathf.Max(0,data.coins-data.coins/10);var player=GameObject.FindGameObjectWithTag("Player");if(player)player.transform.position=new Vector3(0,0,5);Save();}}
   public void AddXp(int amount){data.xp+=Mathf.Max(0,amount);while(data.xp>=XpToNext){data.xp-=XpToNext;data.level++;data.skillPoints++;data.maxHp+=15;data.hp=data.maxHp;Debug.Log("Level up! "+data.level+" | Skill point +1");}Save();}
