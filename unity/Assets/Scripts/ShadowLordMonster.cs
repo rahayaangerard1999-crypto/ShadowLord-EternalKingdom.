@@ -6,7 +6,7 @@ namespace ShadowLord {
   void OnEnable(){if(!activeMonsters.Contains(this))activeMonsters.Add(this);}
   void OnDisable(){activeMonsters.Remove(this);}
   public string monsterId="slime"; public string displayName="Forest Slime"; public int level=1,maxHp=50,xpReward=25,coinReward=8; public string dropId="slime_gel"; public int dropAmount=1; public bool boss=false; public bool secretBoss=false; public bool worldBoss=false; public int worldBossTier=0; public string variantId=""; public string ecologyRole=""; public int CurrentHp=>hp; public bool CanBeExtracted=>!boss||hp<=Mathf.CeilToInt(maxHp*.25f);
-  int hp; bool dying; bool monsterKill; bool playerContributed; float attackTimer; Transform target; ShadowLordMonster targetMonster; float monsterScanTimer; ShadowArmyManager.Shadow lastShadowAttacker; float poisonTimer; float habitatLeash=24f; int poisonTicks; int poisonDamage; ShadowArmyManager.Shadow poisonAttacker; Vector3 homePosition; Vector3 wanderTarget; float wanderTimer; float wanderPause; ShadowLordMonsterSpawner ownerSpawner; bool bossEnraged; bool bossSummoned; float bossSpecialTimer=8f; float bossWarningTimer; Vector3 bossWarningPosition; GameObject bossWarning;
+  int hp; bool dying; bool monsterKill; bool playerContributed; float attackTimer; Transform target; ShadowLordMonster targetMonster; float monsterScanTimer; ShadowArmyManager.Shadow lastShadowAttacker; float poisonTimer; float habitatLeash=24f; int poisonTicks; int poisonDamage; ShadowArmyManager.Shadow poisonAttacker; Vector3 homePosition; Vector3 wanderTarget; float wanderTimer; float wanderPause; ShadowLordMonsterSpawner ownerSpawner; bool bossEnraged; bool bossSummoned; float bossSpecialTimer=8f; float bossWarningTimer; Vector3 bossWarningPosition; GameObject bossWarning; string bossAttackKind="slam"; float bossAttackRadius=5.5f; int bossAttackDamage=36;
   public void Configure(string id,string title,int lv,int health,int xp,int coins,string drop,bool isBoss=false){monsterId=id;displayName=title;level=lv;maxHp=health;hp=health;xpReward=xp;coinReward=coins;dropId=drop;boss=isBoss;}
   void Start(){hp=maxHp;homePosition=transform.position;if(boss)habitatLeash=48f;ChooseWanderTarget();var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
   public void SetSpawner(ShadowLordMonsterSpawner spawner){ownerSpawner=spawner;}
@@ -118,17 +118,27 @@ namespace ShadowLord {
     bossWarningTimer-=Time.deltaTime;
     if(bossWarningTimer<=0f){
      if(bossWarning!=null)Destroy(bossWarning);bossWarning=null;
-     var army=FindObjectOfType<ShadowArmyManager>();bool hitShadow=army&&army.DamageNearestShadow(bossWarningPosition,32);
-     if(!hitShadow&&target!=null&&Vector3.Distance(target.position,bossWarningPosition)<=5.5f){var gm=ShadowLordGameManager.Instance;if(gm!=null){gm.data.hp=Mathf.Max(0,gm.data.hp-Mathf.Max(1,GetAttackDamage()*2-gm.ArmorReduction));gm.Save();}}
-     Debug.Log(displayName+" unleashes a territory slam!");
+     bool hit=false;
+     if(bossAttackKind=="wolf_pounce"&&target!=null){
+      Vector3 dash=target.position-transform.position;dash.y=0;transform.position+=dash.normalized*3.5f;hit=Vector3.Distance(target.position,transform.position)<=3.4f;
+     }else if(target!=null){hit=Vector3.Distance(target.position,bossWarningPosition)<=bossAttackRadius;}
+     if(hit){var army=FindObjectOfType<ShadowArmyManager>();bool hitShadow=army&&army.DamageNearestShadow(bossWarningPosition,bossAttackDamage);if(!hitShadow&&target!=null&&Vector3.Distance(target.position,bossWarningPosition)<=bossAttackRadius){var gm=ShadowLordGameManager.Instance;if(gm!=null){gm.data.hp=Mathf.Max(0,gm.data.hp-Mathf.Max(1,bossAttackDamage-gm.ArmorReduction));gm.Save();}}}
+     Debug.Log(displayName+" uses "+bossAttackKind+"!");
     }
     return;
    }
    bossSpecialTimer-=Time.deltaTime;
-   if(bossSpecialTimer<=0f&&target!=null&&Vector3.Distance(transform.position,target.position)<=9f){
-    bossSpecialTimer=bossEnraged?7f:11f;bossWarningPosition=target.position;
-    bossWarning=GameObject.CreatePrimitive(PrimitiveType.Cylinder);bossWarning.name="Boss Slam Warning";bossWarning.transform.position=bossWarningPosition+Vector3.up*.08f;bossWarning.transform.localScale=new Vector3(11f,.08f,11f);
-    var renderer=bossWarning.GetComponent<Renderer>();var warningMat=new Material(Shader.Find("Standard"));warningMat.color=new Color(1f,.12f,.025f);warningMat.EnableKeyword("_EMISSION");warningMat.SetColor("_EmissionColor",new Color(1f,.04f,.01f)*2f);renderer.sharedMaterial=warningMat;Destroy(bossWarning.GetComponent<Collider>());bossWarningTimer=.9f;
+   if(bossSpecialTimer<=0f&&target!=null&&Vector3.Distance(transform.position,target.position)<=12f){
+    bossSpecialTimer=bossEnraged?7f:11f;bossWarningPosition=target.position;bossAttackKind="territory_slam";bossAttackRadius=5.5f;bossAttackDamage=bossEnraged?54:36;
+    if(monsterId.Contains("wolf")){bossAttackKind="wolf_pounce";bossAttackRadius=3.4f;bossAttackDamage=bossEnraged?66:44;}
+    else if(monsterId.Contains("skeleton")||monsterId.Contains("guardian")){bossAttackKind="bone_wave";bossAttackRadius=4.2f;bossAttackDamage=bossEnraged?60:40;}
+    else if(monsterId.Contains("demon")||monsterId.Contains("abyss")||monsterId.Contains("king")){bossAttackKind="abyss_fireburst";bossAttackRadius=7f;bossAttackDamage=bossEnraged?72:48;}
+    bossWarning=GameObject.CreatePrimitive(PrimitiveType.Cylinder);bossWarning.name="Boss "+bossAttackKind+" Warning";bossWarning.transform.position=bossWarningPosition+Vector3.up*.08f;
+    bossWarning.transform.localScale=bossAttackKind=="wolf_pounce"?new Vector3(2.8f,.08f,9f):new Vector3(bossAttackRadius*2f,.08f,bossAttackRadius*2f);
+    if(bossAttackKind=="wolf_pounce"){Vector3 direction=bossWarningPosition-transform.position;direction.y=0;if(direction.sqrMagnitude>.01f)bossWarning.transform.rotation=Quaternion.LookRotation(direction);}
+    var renderer=bossWarning.GetComponent<Renderer>();var warningMat=new Material(Shader.Find("Standard"));
+    Color warningColor=bossAttackKind=="wolf_pounce"?new Color(1f,.65f,.05f):bossAttackKind=="bone_wave"?new Color(.75f,.9f,1f):bossAttackKind=="abyss_fireburst"?new Color(1f,.12f,.015f):new Color(.8f,.08f,.7f);
+    warningMat.color=warningColor;warningMat.EnableKeyword("_EMISSION");warningMat.SetColor("_EmissionColor",warningColor*2f);renderer.sharedMaterial=warningMat;Destroy(bossWarning.GetComponent<Collider>());bossWarningTimer=bossAttackKind=="wolf_pounce"?.65f:bossAttackKind=="bone_wave"?.85f:1f;
    }
   }
   public void ApplyEcologyRole(string role){
