@@ -61,6 +61,7 @@ var kingdom_label: Label
 var kingdom_income_timer := 0.0
 var kingdom_buildings: Dictionary = {"hall": 0, "barracks": 0, "watchtower": 0, "treasury": 0}
 var kingdom_claims: Dictionary = {"Hutan Barat": false, "Reruntuhan Utara": false, "Perkemahan Timur": false, "Lembah Orc": false}
+var enemy_controlled_regions: Dictionary = {"Hutan Barat": false, "Reruntuhan Utara": false, "Perkemahan Timur": false, "Lembah Orc": false}
 var kingdom_region_integrity: Dictionary = {"Hutan Barat": 3, "Reruntuhan Utara": 3, "Perkemahan Timur": 3, "Lembah Orc": 3}
 var enemy_kingdom_timer := 55.0
 var enemy_kingdom_siege: Dictionary = {}
