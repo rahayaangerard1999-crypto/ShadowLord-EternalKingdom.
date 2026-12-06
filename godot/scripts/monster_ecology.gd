@@ -136,6 +136,8 @@ func _nearby_pack_target() -> Node3D:
 		var ally_node := ally as Node3D
 		if ally_node == null or global_position.distance_to(ally_node.global_position) > 12.0:
 			continue
+		if home_position.distance_to(ally_node.global_position) > territory_radius:
+			continue
 		var ally_target := ally_node.get("target") as Node3D
 		if not is_instance_valid(ally_target) or str(ally_target.get("faction")) == faction:
 			continue
@@ -179,6 +181,8 @@ func _nearest_other_monster() -> Node3D:
 			continue
 		var node := candidate as Node3D
 		if node == null or str(node.get("faction")) == faction:
+			continue
+		if home_position.distance_to(node.global_position) > territory_radius:
 			continue
 		var distance := global_position.distance_to(node.global_position)
 		if distance < best:
