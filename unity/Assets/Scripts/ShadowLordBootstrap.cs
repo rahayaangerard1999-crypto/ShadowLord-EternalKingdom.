@@ -113,7 +113,7 @@ namespace ShadowLord {
             TextLabel(canvas.transform,"ADVENTURER  Lv. 1     HP 100%     CLASS NOT AWAKENED",new Vector2(.02f,.87f),new Vector2(.98f,.93f),22);
             TextLabel(canvas.transform,"GUILD: Visit the Guild Hall",new Vector2(.02f,.59f),new Vector2(.98f,.64f),16);
             TextLabel(canvas.transform,"DESA PEMUTIH  |  Whispering Forest [EXPLORE BY ROAD]",new Vector2(.1f,.04f),new Vector2(.9f,.10f),20);
-            TextLabel(canvas.transform,"AUTO HUNT     SHADOW ARMY     INVENTORY     QUESTS",new Vector2(.03f,.12f),new Vector2(.97f,.18f),18);
+            TextLabel(canvas.transform,"AUTO HUNT     SHADOW ARMY     INVENTORY     TRADE",new Vector2(.03f,.12f),new Vector2(.97f,.18f),18);
         }
         static void TextLabel(Transform parent,string value,Vector2 min,Vector2 max,int size) { var go=new GameObject("HUD "+value); go.transform.SetParent(parent,false); var rt=go.AddComponent<RectTransform>(); rt.anchorMin=min;rt.anchorMax=max;rt.offsetMin=Vector2.zero;rt.offsetMax=Vector2.zero;var t=go.AddComponent<Text>();t.text=value;t.font=Resources.GetBuiltinResource<Font>("Arial.ttf");t.fontSize=size;t.alignment=TextAnchor.MiddleCenter;t.color=new Color(.96f,.84f,.61f); }
     }
