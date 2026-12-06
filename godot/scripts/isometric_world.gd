@@ -71,12 +71,78 @@ var last_siege_report := "Belum ada laporan pengepungan."
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    var loading_screen := _show_loading_screen()
+    await get_tree().process_frame
     player_max_hp = PlayerProgression.max_hp
     player_hp = PlayerProgression.hp
     _load_shadows()
     _load_kingdom()
     _build_mobile_ui()
     queue_redraw()
+    await _finish_loading_screen(loading_screen)
+
+func _show_loading_screen() -> CanvasLayer:
+    var layer := CanvasLayer.new()
+    layer.name = "IsometricStartupLoading"
+    layer.layer = 100
+    add_child(layer)
+    var backdrop := ColorRect.new()
+    backdrop.color = Color("#080d19")
+    backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    layer.add_child(backdrop)
+    var title := Label.new()
+    title.text = "SHADOW LORD"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    title.offset_left = -190
+    title.offset_right = 190
+    title.offset_top = -58
+    title.offset_bottom = -18
+    title.add_theme_font_size_override("font_size",  thirty_two())
+    title.add_theme_color_override("font_color", Color("#e7c987"))
+    backdrop.add_child(title)
+    var subtitle := Label.new()
+    subtitle.text = "ETERNAL KINGDOM  •  MEMUAT DUNIA..."
+    subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    subtitle.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+    subtitle.offset_left = -190
+    subtitle.offset_right = 190
+    subtitle.offset_top = 2
+    subtitle.offset_bottom = 28
+    subtitle.add_theme_font_size_override("font_size", 12)
+    subtitle.add_theme_color_override("font_color", Color("#9eabc2"))
+    backdrop.add_child(subtitle)
+    var progress := ProgressBar.new()
+    progress.min_value = 0
+    progress.max_value = 100
+    progress.value = 12
+    progress.show_percentage = false
+    progress.set_anchors_preset(Control.PRESET_CENTER)
+    progress.offset_left = -135
+    progress.offset_right = 135
+    progress.offset_top = 48
+    progress.offset_bottom = 62
+    layer.add_child(progress)
+    var pulse := create_tween().set_loops()
+    pulse.tween_property(progress, "value", 88.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    pulse.tween_property(progress, "value", 42.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    return layer
+
+func thirty_two() -> int:
+    return 32
+
+func _finish_loading_screen(layer: CanvasLayer) -> void:
+    if not is_instance_valid(layer):
+        return
+    var progress := layer.get_node_or_null("ProgressBar") as ProgressBar
+    if progress != null:
+        progress.value = 100
+    var fade := create_tween()
+    fade.tween_property(layer, "modulate:a", 0.0, 0.35)
+    await fade.finished
+    if is_instance_valid(layer):
+        layer.queue_free()
 
 func _process(delta: float) -> void:
     world_time += delta
@@ -1556,6 +1622,7 @@ func _attack() -> void:
     if player_attack_cooldown > 0.0:
         return
     player_attack_cooldown = 0.55
+    AudioManager.play_combat()
     for i in range(slimes.size()):
         if slimes[i].distance_to(player_cell) <= 1.7:
             slime_hp[i] = maxi(0, slime_hp[i] - (10 + PlayerProgression.weapon_damage_bonus))
@@ -1604,6 +1671,7 @@ func _archery() -> void:
         _set_status("Mana tidak cukup untuk Soul Bolt.")
         return
     archery_cooldown = 1.0
+    AudioManager.play_combat()
     var damage := 18 + PlayerProgression.weapon_damage_bonus
     if has_wild_target:
         var wild: Dictionary = wild_monsters[wild_target]
