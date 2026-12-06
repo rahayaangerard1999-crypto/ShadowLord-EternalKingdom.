@@ -1065,7 +1065,29 @@ func _launch_counterattack(region_name: String) -> void:
         _set_status("Butuh Balai Kerajaan Lv.1 untuk memimpin serangan balik.")
         return
     enemy_kingdom_siege = {"type": "counterattack", "region": region_name, "timer": 18.0, "wave": 1, "total_waves": 1}
-    last_siege_report = "SERANGAN BALIK DIMULAI — pasukan Shadow bergerak menuju %s." % region_name
+    var region_centers: Dictionary = {
+        "Hutan Barat": Vector2(2.0, 13.0),
+        "Reruntuhan Utara": Vector2(17.0, 5.0),
+        "Perkemahan Timur": Vector2(17.0, 16.0),
+        "Lembah Orc": Vector2(2.0, 17.0)
+    }
+    var center: Vector2 = region_centers.get(region_name, Vector2(10.0, 10.0))
+    enemy_kingdom_troops.clear()
+    for defender_index in range(3):
+        var defender_role := "penjaga" if defender_index == 0 else "pemanah" if defender_index == 1 else "penyerbu"
+        var defender_offset := Vector2(-0.8, 0.0) if defender_index == 0 else Vector2(0.8, -0.8) if defender_index == 1 else Vector2(0.0, 0.9)
+        var defender_hp := 34 if defender_role == "penjaga" else 22 if defender_role == "pemanah" else 26
+        enemy_kingdom_troops.append({
+            "position": center + defender_offset,
+            "role": defender_role,
+            "formation_offset": defender_offset,
+            "hp": defender_hp,
+            "max_hp": defender_hp,
+            "attack": 5 if defender_role == "penjaga" else 4,
+            "speed": 0.48 if defender_role == "pemanah" else 0.58,
+            "cooldown": 0.8
+        })
+    last_siege_report = "SERANGAN BALIK DIMULAI — pasukan Shadow bergerak menuju %s dan menghadapi tiga penjaga musuh." % region_name
     _save_kingdom()
     _refresh_kingdom_panel()
     _set_status("Serangan balik dimulai! Shadow menuju %s. Siapkan pasukan selama 18 detik." % region_name)
@@ -1299,15 +1321,21 @@ func _resolve_enemy_siege() -> void:
     # before clearing the operation dictionary.
     if str(enemy_kingdom_siege.get("type", "")) == "counterattack":
         var counter_region := str(enemy_kingdom_siege.get("region", ""))
+        var counter_centers: Dictionary = {"Hutan Barat": Vector2(2.0, 13.0), "Reruntuhan Utara": Vector2(17.0, 5.0), "Perkemahan Timur": Vector2(17.0, 16.0), "Lembah Orc": Vector2(2.0, 17.0)}
+        var counter_center: Vector2 = counter_centers.get(counter_region, Vector2(10.0, 10.0))
         var assault_power := 0
         var assault_count := 0
         for shadow in shadows:
+            var shadow_position: Vector2 = shadow.get("position", Vector2(-100.0, -100.0))
+            if shadow_position.distance_to(counter_center) > 3.0:
+                continue
             assault_count += 1
             assault_power += maxi(1, int(shadow.get("attack", 5)) + int(shadow.get("level", 1)) / 5 + PlayerProgression.shadow_attack_bonus)
         var difficulty := 24 + (1 if counter_region == "Lembah Orc" else 0)
+        var defenders_defeated := enemy_kingdom_troops.is_empty()
         enemy_kingdom_siege.clear()
         enemy_kingdom_troops.clear()
-        if assault_count > 0 and assault_power >= difficulty:
+        if defenders_defeated and assault_count > 0 and assault_power >= difficulty:
             kingdom_claims[counter_region] = true
             enemy_controlled_regions[counter_region] = false
             kingdom_region_integrity[counter_region] = 3
@@ -1774,7 +1802,11 @@ func _process_shadow_squad(delta: float) -> void:
         shadow["training_timer"] = maxf(0.0, float(shadow.get("training_timer", 0.0)) - delta)
         var destination: Vector2 = player_cell + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 1.25
         var assigned_region := str(shadow.get("garrison_region", ""))
-        if assigned_region != "":
+        if not enemy_kingdom_siege.is_empty() and str(enemy_kingdom_siege.get("type", "")) == "counterattack":
+            var counter_centers: Dictionary = {"Hutan Barat": Vector2(2.0, 13.0), "Reruntuhan Utara": Vector2(17.0, 5.0), "Perkemahan Timur": Vector2(17.0, 16.0), "Lembah Orc": Vector2(2.0, 17.0)}
+            var counter_center: Vector2 = counter_centers.get(str(enemy_kingdom_siege.get("region", "")), player_cell)
+            destination = counter_center + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 0.8
+        elif assigned_region != "":
             var garrison_centers: Dictionary = {"Hutan Barat": Vector2(2.0, 13.0), "Reruntuhan Utara": Vector2(17.0, 5.0), "Perkemahan Timur": Vector2(17.0, 16.0), "Lembah Orc": Vector2(2.0, 17.0)}
             var garrison_center: Vector2 = garrison_centers.get(assigned_region, player_cell)
             destination = garrison_center + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 1.1
