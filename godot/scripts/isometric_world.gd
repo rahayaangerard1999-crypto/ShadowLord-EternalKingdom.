@@ -825,12 +825,12 @@ func _process_shadow_squad(delta: float) -> void:
                 destination = wild["position"]
                 if shadow["position"].distance_to(destination) < 1.1 and float(shadow["cooldown"]) <= 0.0:
                     shadow["cooldown"] = 1.2
-                    var strike_damage := int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus
+                    var wild_strike_damage := int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus
                     if float(shadow.get("skill_cooldown", 0.0)) <= 0.0:
-                        strike_damage += int(shadow.get("skill_damage", 4))
+                        wild_strike_damage += int(shadow.get("skill_damage", 4))
                         shadow["skill_cooldown"] = 6.0
                         _set_status("%s menggunakan %s!" % [str(shadow["species"]), str(shadow.get("skill_name", "Shadow Skill"))])
-                    wild["hp"] = maxi(0, int(wild["hp"]) - strike_damage)
+                    wild["hp"] = maxi(0, int(wild["hp"]) - wild_strike_damage)
                     if int(wild["hp"]) <= 0:
                         var defeated_species := str(wild["species"])
                         wild_monsters.remove_at(wild_index)
@@ -850,12 +850,12 @@ func _process_shadow_squad(delta: float) -> void:
                 destination = slimes[prey_index]
                 if shadow["position"].distance_to(destination) < 1.1 and float(shadow["cooldown"]) <= 0.0:
                     shadow["cooldown"] = 1.2
-                    var strike_damage := int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus
+                    var slime_strike_damage := int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus
                     if float(shadow.get("skill_cooldown", 0.0)) <= 0.0:
-                        strike_damage += int(shadow.get("skill_damage", 4))
+                        slime_strike_damage += int(shadow.get("skill_damage", 4))
                         shadow["skill_cooldown"] = 6.0
                         _set_status("%s menggunakan %s!" % [str(shadow["species"]), str(shadow.get("skill_name", "Shadow Skill"))])
-                    slime_hp[prey_index] = maxi(0, slime_hp[prey_index] - strike_damage)
+                    slime_hp[prey_index] = maxi(0, slime_hp[prey_index] - slime_strike_damage)
                     if slime_hp[prey_index] <= 0:
                         _remove_slime(prey_index)
                         shadow["xp"] = int(shadow.get("xp", 0)) + 8
