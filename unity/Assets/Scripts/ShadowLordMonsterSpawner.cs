@@ -36,13 +36,14 @@ namespace ShadowLord {
    Part(root,PrimitiveType.Capsule,"Spine",new Vector3(0,1.05f*k,-.08f),new Vector3(.16f,.95f,.16f)*k,bone);
    Part(root,PrimitiveType.Cube,"Rusty Chest Armor",new Vector3(0,1.15f*k,.12f),new Vector3(.55f,.32f,.16f)*k,Make(new Color(.24f,.22f,.25f)));
   }
+  void BuildDemon(Transform root,bool boss){float k=boss?1.45f:1f;var flesh=Make(new Color(.20f,.045f,.075f));var horn=Make(new Color(.10f,.075f,.085f));var flame=Make(new Color(.75f,.12f,.035f));flame.EnableKeyword("_EMISSION");flame.SetColor("_EmissionColor",new Color(1f,.08f,.015f)*2f);Part(root,PrimitiveType.Capsule,"Demon Torso",new Vector3(0,1.05f,0),new Vector3(.95f,1.25f,.62f)*k,flesh);Part(root,PrimitiveType.Sphere,"Demon Skull",new Vector3(0,1.95f,.05f),new Vector3(.78f,.72f,.68f)*k,flesh);Part(root,PrimitiveType.Cube,"Demon Jaw",new Vector3(0,1.68f,.36f),new Vector3(.52f,.22f,.25f)*k,horn);for(int side=-1;side<=1;side+=2){var h=Part(root,PrimitiveType.Capsule,"Demon Horn",new Vector3(side*.27f,2.48f,-.02f),new Vector3(.16f,.58f,.16f)*k,horn);h.transform.localRotation=Quaternion.Euler(0,0,-side*28f);Part(root,PrimitiveType.Sphere,"Demon Eye",new Vector3(side*.19f,2.02f,.37f),new Vector3(.13f,.09f,.07f)*k,flame);Part(root,PrimitiveType.Capsule,"Demon Arm",new Vector3(side*.62f,1.18f,.02f),new Vector3(.24f,.9f,.25f)*k,flesh);Part(root,PrimitiveType.Capsule,"Demon Leg",new Vector3(side*.25f,.42f,-.02f),new Vector3(.25f,.78f,.28f)*k,horn);var wing=Part(root,PrimitiveType.Cube,"Demon Wing",new Vector3(side*.78f,1.55f,-.35f),new Vector3(.12f,1.15f,.85f)*k,horn);wing.transform.localRotation=Quaternion.Euler(0,0,side*28f);}Part(root,PrimitiveType.Sphere,"Demon Core",new Vector3(0,1.28f,.34f),new Vector3(.26f,.30f,.12f)*k,flame);}
   public ShadowLordMonster Spawn(string id){
    Vector2 r=Random.insideUnitCircle*22f;Vector3 pos=transform.position+new Vector3(r.x,0,r.y);
    bool boss=id.Contains("boss")||id.Contains("guardian")||id=="abyss_demon"||id=="demon_king";
-   bool wolf=id=="wolf"||id=="wolf_boss";bool skeleton=id=="skeleton"||id.Contains("guardian");
+   bool wolf=id=="wolf"||id=="wolf_boss";bool skeleton=id=="skeleton"||id.Contains("guardian");bool demon=id.Contains("demon")||id.Contains("king")||id.Contains("abyss");
    GameObject g=GameObject.CreatePrimitive(PrimitiveType.Capsule);g.name=id;g.transform.position=pos;g.transform.localScale=Vector3.one;
    g.GetComponent<Renderer>().sharedMaterial=wolf?wolfMat:skeleton?Make(new Color(.78f,.72f,.58f)):boss?bossMat:slimeMat;
-   if(wolf)BuildWolf(g.transform,boss);else if(skeleton)BuildSkeleton(g.transform,boss);else BuildSlime(g.transform);
+   if(wolf)BuildWolf(g.transform,boss);else if(skeleton)BuildSkeleton(g.transform,boss);else if(demon)BuildDemon(g.transform,boss);else BuildSlime(g.transform);
    foreach(var c in g.GetComponentsInChildren<Collider>())if(c.gameObject!=g)Destroy(c);
    var m=g.AddComponent<ShadowLordMonster>();
    int lv=id=="slime"?1:wolf?Mathf.Max(3,zoneLevel):Mathf.Max(10,zoneLevel+(boss?5:0));
