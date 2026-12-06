@@ -10,6 +10,7 @@ var _spawn_timer := 0.0
 
 func _ready() -> void:
 	for i in range(spawn_points.size()):
+		_build_den(i)
 		_spawn_monster(i)
 	_spawn_timer = 15.0
 
@@ -22,8 +23,35 @@ func _process(delta: float) -> void:
 	if count < 12:
 		_spawn_monster(randi_range(0, spawn_points.size() - 1))
 
+func _build_den(index: int) -> void:
+	var den := Node3D.new()
+	den.name = "MonsterDen_%02d" % index
+	den.add_to_group("monster_dens")
+	den.set_meta("den_faction", ["slime", "beast", "undead", "demon"][index % 4])
+	den.position = spawn_points[index]
+	var mound := MeshInstance3D.new()
+	var mound_mesh := SphereMesh.new()
+	mound_mesh.radius = 1.35
+	mound_mesh.height = 0.8
+	mound.mesh = mound_mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.22, 0.20, 0.16)
+	material.roughness = 1.0
+	mound.material_override = material
+	mound.position.y = 0.2
+	den.add_child(mound)
+	var marker := Label3D.new()
+	marker.text = "MONSTER DEN"
+	marker.font_size = 18
+	marker.position.y = 1.1
+	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	den.add_child(marker)
+	add_child(den)
+
 func _spawn_monster(index: int) -> void:
 	var monster := MonsterScript.new()
+	monster.territory_origin = spawn_points[index]
+	monster.has_territory_origin = true
 	var kind := index % 4
 	match kind:
 		0:
