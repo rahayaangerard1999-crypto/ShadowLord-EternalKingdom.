@@ -33,6 +33,9 @@ var shadows: Array[Dictionary] = []
 var ui_layer: CanvasLayer
 var xp_label: Label
 var status_label: Label
+var inventory_panel: PanelContainer
+var inventory_label: Label
+var inventory_button: Button
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -469,6 +472,28 @@ func _build_mobile_ui() -> void:
     status_label.add_theme_font_size_override("font_size", 14)
     ui_layer.add_child(status_label)
     var view := get_viewport_rect().size
+    inventory_button = Button.new()
+    inventory_button.text = "BAG"
+    inventory_button.position = Vector2(view.x - 94, 12)
+    inventory_button.size = Vector2(82, 36)
+    ui_layer.add_child(inventory_button)
+    inventory_button.pressed.connect(_toggle_inventory)
+    inventory_panel = PanelContainer.new()
+    inventory_panel.position = Vector2(view.x - 238, 56)
+    inventory_panel.custom_minimum_size = Vector2(226, 190)
+    inventory_panel.size = Vector2(226, 190)
+    inventory_panel.visible = false
+    ui_layer.add_child(inventory_panel)
+    var inventory_stack := VBoxContainer.new()
+    inventory_panel.add_child(inventory_stack)
+    var inventory_title := Label.new()
+    inventory_title.text = "INVENTARIS"
+    inventory_title.add_theme_font_size_override("font_size", 16)
+    inventory_stack.add_child(inventory_title)
+    inventory_label = Label.new()
+    inventory_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    inventory_stack.add_child(inventory_label)
+    _refresh_inventory()
     var bottom := view.y - 150.0
     _add_hold_button("▲", Vector2(82, bottom - 38), "up")
     _add_hold_button("▼", Vector2(82, bottom + 38), "down")
@@ -481,6 +506,27 @@ func _build_mobile_ui() -> void:
     _add_action_button("HUNT", Vector2(view.x - 96, bottom + 50), Vector2(82, 34), _hunt)
     _add_action_button("AWAKEN", Vector2(view.x - 190, bottom + 50), Vector2(88, 34), _awaken)
     _add_action_button("TRAIN", Vector2(view.x - 190, bottom + 90), Vector2(88, 34), _train)
+
+func _toggle_inventory() -> void:
+    inventory_panel.visible = not inventory_panel.visible
+    inventory_button.text = "CLOSE" if inventory_panel.visible else "BAG"
+    if inventory_panel.visible:
+        _refresh_inventory()
+
+func _refresh_inventory() -> void:
+    if inventory_label == null:
+        return
+    var lines := ["Gold: %d" % PlayerProgression.gold]
+    var item_ids: Array = PlayerProgression.inventory.keys()
+    item_ids.sort()
+    if item_ids.is_empty():
+        lines.append("Belum ada material.")
+    else:
+        for item_id in item_ids:
+            var item_name := "Slime Core" if str(item_id) == "slime_core" else str(item_id).replace("_", " ").capitalize()
+            lines.append("%s: %d" % [item_name, int(PlayerProgression.inventory[item_id])])
+    lines.append("Material dari perburuan dapat dipakai untuk crafting.")
+    inventory_label.text = " | ".join(lines)
 
 func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
     var button := Button.new()
