@@ -33,6 +33,7 @@ var market_listing_id_input: LineEdit
 var market_log: RichTextLabel
 var shadow_army: ShadowArmy
 var monster_spawner: Node3D
+var invasion_controller: Node3D
 var progression_label: Label
 
 func _ready() -> void:
@@ -98,6 +99,12 @@ func _setup_gameplay() -> void:
         monster_spawner.name = "MonsterEcologySpawner"
         monster_spawner.set_script(preload("res://scripts/monster_spawner.gd"))
         add_child(monster_spawner)
+    if invasion_controller == null:
+        invasion_controller = Node3D.new()
+        invasion_controller.name = "KingdomInvasion"
+        invasion_controller.set_script(preload("res://scripts/kingdom_invasion.gd"))
+        add_child(invasion_controller)
+    _spawn_gatherables()
     PlayerProgression.stats_changed.connect(_refresh_progression_hud)
     _refresh_progression_hud()
 
@@ -141,6 +148,36 @@ func _combat_action(action: String) -> void:
             var combat := local_player.get_node_or_null("NecromancerCombat")
             if combat != null:
                 combat.cast_specialization(local_player)
+        "gather":
+            var nearest: Node3D
+            var best := 4.5
+            for node in get_tree().get_nodes_in_group("gatherables"):
+                if not is_instance_valid(node):
+                    continue
+                var distance := local_player.global_position.distance_to(node.global_position)
+                if distance < best:
+                    best = distance
+                    nearest = node
+            if nearest != null and nearest.harvest():
+                _set_status("Berhasil mengumpulkan bahan: %s" % nearest.display_name)
+            else:
+                _set_status("Dekati sumber daya untuk mengumpulkan bahan.")
+
+func _spawn_gatherables() -> void:
+    if not get_tree().get_nodes_in_group("gatherables").is_empty():
+        return
+    var resource_script = preload("res://scripts/gatherable_node.gd")
+    var points = [
+        Vector3(-15, 0, 25), Vector3(-19, 0, 31), Vector3(15, 0, 26),
+        Vector3(20, 0, 34), Vector3(-12, 0, 44), Vector3(13, 0, 46),
+        Vector3(-24, 0, 49), Vector3(24, 0, 48)
+    ]
+    for i in range(points.size()):
+        var resource = resource_script.new()
+        resource.resource_id = "moon_herb" if i % 2 == 0 else "mana_crystal"
+        resource.display_name = "Moon Herb" if i % 2 == 0 else "Mana Crystal"
+        add_child(resource)
+        resource.global_position = points[i]
 
 func _build_world() -> void:
     var environment := WorldEnvironment.new()
@@ -783,6 +820,8 @@ func _build_touch_controls(layer: CanvasLayer) -> void:
     _add_combat_button(layer, "FOLLOW", Vector2(-112, -112), "follow")
     _add_combat_button(layer, "GUARD", Vector2(-222, -112), "guard")
     _add_combat_button(layer, "HUNT", Vector2(-332, -112), "hunt")
+    _add_combat_button(layer, "GATHER", Vector2(-112, -226), "gather")
+    _add_combat_button(layer, "SPECIAL", Vector2(-222, -226), "special")
 
 func _add_combat_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String) -> void:
     var button := Button.new()
