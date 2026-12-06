@@ -24,6 +24,9 @@ var poison_remaining := 0.0
 var hunt_xp := 0
 var evolution_stage := 0
 var starvation_clock := 0.0
+@export var territory_radius := 18.0
+var patrol_target := Vector3.ZERO
+var patrol_clock := 0.0
 var _body: MeshInstance3D
 
 func _ready() -> void:
@@ -53,6 +56,8 @@ func _process(delta: float) -> void:
 		think_clock = 0.7
 		_choose_target()
 	_ecology(delta)
+	if not is_instance_valid(target):
+		_patrol_territory(delta)
 	if is_instance_valid(target):
 		var distance := global_position.distance_to(target.global_position)
 		if distance > 1.7:
@@ -101,6 +106,8 @@ func _choose_target() -> void:
 		var other := candidate as Node3D
 		if other == null or str(other.get("faction")) == faction:
 			continue
+		if home_position.distance_to(other.global_position) > territory_radius:
+			continue
 		var distance := global_position.distance_to(other.global_position)
 		if distance < best and (target == null or hunger >= 60.0):
 			target = other
@@ -110,12 +117,14 @@ func _choose_target() -> void:
 			if not is_instance_valid(shadow):
 				continue
 			var shadow_node := shadow as Node3D
+			if home_position.distance_to(shadow_node.global_position) > territory_radius:
+				continue
 			var shadow_distance := global_position.distance_to(shadow_node.global_position)
 			if shadow_distance < best:
 				target = shadow_node
 				best = shadow_distance
 		var player := get_tree().get_first_node_in_group("players") as Node3D
-		if is_instance_valid(player) and global_position.distance_to(player.global_position) < best + 4.0:
+		if is_instance_valid(player) and home_position.distance_to(player.global_position) <= territory_radius and global_position.distance_to(player.global_position) < best + 4.0:
 			target = player
 
 func _nearby_pack_target() -> Node3D:
@@ -135,6 +144,19 @@ func _nearby_pack_target() -> Node3D:
 			best = distance
 			shared_target = ally_target
 	return shared_target
+
+func _patrol_territory(delta: float) -> void:
+	patrol_clock -= delta
+	if patrol_clock <= 0.0 or global_position.distance_to(patrol_target) < 1.0:
+		patrol_clock = randf_range(3.0, 7.0)
+		var angle := randf_range(0.0, TAU)
+		var radius := randf_range(2.0, territory_radius * 0.8)
+		patrol_target = home_position + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+	var direction := patrol_target - global_position
+	direction.y = 0.0
+	if direction.length() > 0.2:
+		global_position += direction.normalized() * 0.65 * delta
+		look_at(Vector3(patrol_target.x, global_position.y, patrol_target.z))
 
 func _ecology(delta: float) -> void:
 	if hunger <= 0.0:
@@ -174,11 +196,12 @@ func _reproduce() -> void:
 	child.xp_reward = xp_reward
 	child.coin_reward = coin_reward
 	child.evolution_stage = evolution_stage
+	child.territory_radius = territory_radius
 	child.hunger = 75.0
 	if not is_instance_valid(get_parent()):
 		return
-	get_parent().add_child(child)
 	child.global_position = global_position + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
+	get_parent().add_child(child)
 	hunger -= 25.0
 
 func _evolve_if_ready() -> void:
