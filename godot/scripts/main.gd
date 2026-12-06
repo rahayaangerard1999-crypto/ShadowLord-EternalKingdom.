@@ -145,9 +145,9 @@ func _combat_action(action: String) -> void:
             if PlayerProgression.choose_specialization("Plague Necromancer"):
                 _set_status("Spesialisasi: Plague Necromancer")
         "special":
-            var combat := local_player.get_node_or_null("NecromancerCombat")
-            if combat != null:
-                combat.cast_specialization(local_player)
+            var special_combat := local_player.get_node_or_null("NecromancerCombat")
+            if special_combat != null:
+                special_combat.cast_specialization(local_player)
         "gather":
             var nearest: Node3D
             var best := 4.5
