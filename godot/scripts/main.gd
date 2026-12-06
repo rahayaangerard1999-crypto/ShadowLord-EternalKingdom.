@@ -37,6 +37,7 @@ var monster_spawner: Node3D
 var invasion_controller: Node3D
 var progression_label: Label
 var training_xp_cooldown: float = 0.0
+var archery_xp_cooldown: float = 0.0
 
 func _ready() -> void:
     _show_loading_screen()
@@ -124,6 +125,9 @@ func _combat_action(action: String) -> void:
     if action == "attack" and _try_training_dummy_hit():
         local_player.trigger_attack()
         return
+    if action == "bolt" and _try_archery_practice():
+        local_player.trigger_attack()
+        return
     var combat_controller := local_player.get_node_or_null("NecromancerCombat")
     if combat_controller == null:
         return
@@ -187,11 +191,49 @@ func _try_training_dummy_hit() -> bool:
     training_xp_cooldown = 1.5
     PlayerProgression.add_xp(5)
     _set_status("Pukulan latihan berhasil! +5 XP")
+    _show_training_feedback(nearest.global_position + Vector3(0, 3.2, 0), "HIT  +5 XP", Color(1.0, 0.78, 0.30))
     return true
 
+func _try_archery_practice() -> bool:
+    var nearest: Node3D
+    var best_distance := 18.0
+    for target in get_tree().get_nodes_in_group("training_targets"):
+        if not is_instance_valid(target):
+            continue
+        var distance := local_player.global_position.distance_to(target.global_position)
+        if distance < best_distance:
+            best_distance = distance
+            nearest = target
+    if nearest == null:
+        return false
+    if archery_xp_cooldown > 0.0:
+        _set_status("Tarik napas dan bidik kembali.")
+        return true
+    archery_xp_cooldown = 2.5
+    PlayerProgression.add_xp(8)
+    _set_status("Latihan panahan mengenai sasaran! +8 XP")
+    _show_training_feedback(nearest.global_position + Vector3(0, 2.8, 0), "BULLSEYE  +8 XP", Color(0.55, 0.88, 1.0))
+    return true
+
+func _show_training_feedback(world_position: Vector3, message: String, tint: Color) -> void:
+    var label := Label3D.new()
+    label.text = message
+    label.font_size = 30
+    label.pixel_size = 0.012
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.modulate = tint
+    label.outline_size = 8
+    label.position = world_position
+    add_child(label)
+    var tween := create_tween()
+    tween.set_parallel(true)
+    tween.tween_property(label, "position:y", world_position.y + 1.25, 0.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+    tween.tween_property(label, "modulate:a", 0.0, 0.8).set_delay(0.25)
+    tween.chain().tween_callback(label.queue_free)
 
 func _process(delta: float) -> void:
     training_xp_cooldown = maxf(0.0, training_xp_cooldown - delta)
+    archery_xp_cooldown = maxf(0.0, archery_xp_cooldown - delta)
 
 func _spawn_gatherables() -> void:
     if not get_tree().get_nodes_in_group("gatherables").is_empty():
@@ -440,6 +482,11 @@ func _build_starter_training_ground() -> void:
 
     # Two layered archery targets facing the entrance, with dark outer rims and rings.
     for x in [-9.0, 9.0]:
+        var target_anchor := Node3D.new()
+        target_anchor.name = "ArcheryTarget_%d" % int(x)
+        target_anchor.position = Vector3(x, 0.0, 37.82)
+        target_anchor.add_to_group("training_targets")
+        add_child(target_anchor)
         var target_post := _add_starter_box(Vector3(x, 1.35, 38.0), Vector3(0.18, 2.7, 0.18), Color.WHITE)
         target_post.material_override = timber
         var target := MeshInstance3D.new()
