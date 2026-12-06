@@ -41,6 +41,16 @@ var save_timer := 0.0
 var joystick_vector := Vector2.ZERO
 var joystick_touch := -1
 var move_buttons: Dictionary = {}
+var weapon_level := 0
+var armor_level := 0
+var dungeon_floor := 1
+var dungeon_wave := 0
+var dungeon_active := false
+var paused_by_menu := false
+var menu_root: Control
+var menu_body: Label
+var menu_title: Label
+var menu_page := "status"
 
 func _ready() -> void:
     _load_progress()
@@ -77,6 +87,7 @@ func _build_mobile_controls() -> void:
     _make_action_button(root, "✦", Vector2(-194, -100), _cast_skill, Color("#4a9ee8"))
     _make_action_button(root, "⚔", Vector2(-104, -116), _attack, Color("#a83f55"))
     _make_action_button(root, "✚", Vector2(-194, -188), _use_potion, Color("#3d9b70"))
+    _build_game_menu(root)
 
 func _make_hold_button(parent: Control, caption: String, offset: Vector2, action: String) -> void:
     var b := Button.new()
@@ -129,6 +140,13 @@ func _button_style(tint: Color) -> StyleBoxFlat:
     return s
 
 func _process(delta: float) -> void:
+    if paused_by_menu:
+        save_timer += delta
+        if save_timer >= 12.0:
+            save_timer = 0.0
+            _save_progress()
+        queue_redraw()
+        return
     elapsed += delta
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     attack_time = maxf(0.0, attack_time - delta)
@@ -147,6 +165,7 @@ func _process(delta: float) -> void:
     summon = summon.lerp(hero + Vector2(-0.72, 0.88), clampf(delta * 4.8, 0.0, 1.0))
     camera_offset = _iso(hero)
     _update_enemies(delta)
+    _update_dungeon()
     _update_summon_combat()
     _update_loot(delta)
     _update_particles(delta)
@@ -160,6 +179,8 @@ func _update_enemies(delta: float) -> void:
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) <= 0.0:
+            if bool(e.get("dungeon", false)):
+                continue
             if str(e.kind) == "boss":
                 continue
             e.respawn = maxf(0.0, float(e.respawn) - delta)
@@ -177,8 +198,9 @@ func _update_enemies(delta: float) -> void:
         e.attack = maxf(0.0, float(e.attack) - delta)
         if distance < 1.25 and float(e.attack) <= 0.0:
             e.attack = 1.4
-            hp = maxf(0.0, hp - float(e.damage))
-            _spawn_text(_screen(hero) + Vector2(0, -70), "-%d" % int(e.damage), Color("#ff6b76"))
+            var incoming_damage := maxf(1.0, float(e.damage) * (1.0 - minf(0.45, float(armor_level) * 0.045)))
+            hp = maxf(0.0, hp - incoming_damage)
+            _spawn_text(_screen(hero) + Vector2(0, -70), "-%d" % int(round(incoming_damage)), Color("#ff6b76"))
             _spawn_burst(_screen(hero), Color("#ff6878"), 7)
             if hp <= 0.0:
                 hp = max_hp
@@ -200,7 +222,7 @@ func _update_summon_combat() -> void:
                 target_index = i
     if target_index >= 0:
         var target: Dictionary = enemies[target_index]
-        target.hp = maxf(0.0, float(target.hp) - 12.0)
+        target.hp = maxf(0.0, float(target.hp) - (12.0 + float(weapon_level) * 2.0))
         enemies[target_index] = target
         summon_attack_cooldown = 1.1
         _spawn_burst(_screen(Vector2(target.pos)) + Vector2(0,-24), Color("#65dfff"), 5)
@@ -237,10 +259,11 @@ func _attack() -> void:
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) > 0.0 and Vector2(e.pos).distance_to(hero) < 2.25:
-            e.hp = maxf(0.0, float(e.hp) - 42.0)
+            var hit_damage := 42.0 + float(weapon_level) * 9.0
+            e.hp = maxf(0.0, float(e.hp) - hit_damage)
             enemies[i] = e
             var hit_pos := _screen(Vector2(e.pos)) + Vector2(0, -52)
-            _spawn_text(hit_pos, "42", Color("#fff0a0"))
+            _spawn_text(hit_pos, str(int(hit_damage)), Color("#fff0a0"))
             _spawn_burst(_screen(Vector2(e.pos)), Color("#ffe29a"), 12)
             hit = true
             if float(e.hp) <= 0.0:
@@ -262,9 +285,10 @@ func _cast_skill() -> void:
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) > 0.0 and Vector2(e.pos).distance_to(hero) < 3.6:
-            e.hp = maxf(0.0, float(e.hp) - 65.0)
+            var skill_damage := 65.0 + float(weapon_level) * 14.0
+            e.hp = maxf(0.0, float(e.hp) - skill_damage)
             enemies[i] = e
-            _spawn_text(_screen(Vector2(e.pos)) + Vector2(0, -60), "65", Color("#9ceeff"))
+            _spawn_text(_screen(Vector2(e.pos)) + Vector2(0, -60), str(int(skill_damage)), Color("#9ceeff"))
             if float(e.hp) <= 0.0:
                 e.respawn = 7.0
                 enemies[i] = e
@@ -445,17 +469,17 @@ func _draw_enemy(p: Vector2, e: Dictionary) -> void:
         "wolf":
             tex=WOLF_TEX
             size=Vector2(122,96)
-        "boss":
+        "boss", "dungeon_elite":
             tex=BOSS_TEX
             size=Vector2(166,186)
     var bob := sin(elapsed*4.0+float(e.pos.x))*2.0
     draw_ellipse(p+Vector2(0,8),Vector2(size.x*0.31,8),Color(0,0,0,0.4))
-    var boss_tint := Color("#d8a4ff") if str(e.kind) == "boss" else Color.WHITE
-    if str(e.kind) == "boss":
+    var boss_tint := Color("#d8a4ff") if str(e.kind) == "boss" or str(e.kind) == "dungeon_elite" else Color.WHITE
+    if str(e.kind) == "boss" or str(e.kind) == "dungeon_elite":
         draw_circle(p+Vector2(0,-78),92.0+sin(elapsed*3.0)*5.0,Color("#9c4bd4",0.13))
     draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false,boss_tint)
     var ratio := clampf(float(e.hp)/float(e.max_hp),0.0,1.0)
-    var bar_width := 92.0 if str(e.kind) == "boss" else 62.0
+    var bar_width := 92.0 if str(e.kind) == "boss" or str(e.kind) == "dungeon_elite" else 62.0
     draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width,7)),Color("#251b28"),true,3.0)
     draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width*ratio,7)),Color("#b85ce6") if str(e.kind) == "boss" else Color("#e65c69"),true,3.0)
     draw_string(ThemeDB.fallback_font,p+Vector2(-54,-size.y-16),str(e.name),HORIZONTAL_ALIGNMENT_CENTER,108,10,Color("#f2e8d3"))
@@ -538,10 +562,214 @@ func _draw_hud(view: Vector2) -> void:
     draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w,7),Color("#263244"),true,4.0)
     draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w*float(xp)/float(maxi(1,level*120)),7),Color("#e4bd68"),true,4.0)
     draw_string(ThemeDB.fallback_font,Vector2(view.x*0.5-40,view.y-29),"LEVEL %d  •  XP" % [level],HORIZONTAL_ALIGNMENT_CENTER,100,9,Color("#f2dfb8"))
+    draw_string(ThemeDB.fallback_font,Vector2(view.x*0.5-105,view.y-43),"WEAPON +%d   ARMOR +%d" % [weapon_level,armor_level],HORIZONTAL_ALIGNMENT_CENTER,210,9,Color("#d8c49b"))
+    if dungeon_active:
+        draw_string(ThemeDB.fallback_font,Vector2(view.x*0.5-95,view.y*0.18),"DUNGEON FLOOR %d  •  WAVE %d / 3" % [dungeon_floor,dungeon_wave],HORIZONTAL_ALIGNMENT_CENTER,190,12,Color("#d9b2ff"))
 
 func _draw_bar(pos: Vector2, width: float, height: float, value: float, tint: Color) -> void:
     draw_rect(Rect2(pos,Vector2(width,height)),Color("#283040"),true,4.0)
     draw_rect(Rect2(pos,Vector2(width*clampf(value,0.0,1.0),height)),tint,true,4.0)
+
+func _build_game_menu(root: Control) -> void:
+    var trigger := Button.new()
+    trigger.text = "≡"
+    trigger.custom_minimum_size = Vector2(48, 44)
+    trigger.anchor_left = 0.5
+    trigger.anchor_right = 0.5
+    trigger.offset_left = -24
+    trigger.offset_right = 24
+    trigger.offset_top = 14
+    trigger.offset_bottom = 58
+    trigger.add_theme_font_size_override("font_size", 25)
+    trigger.add_theme_color_override("font_color", Color("#f8e7c5"))
+    trigger.add_theme_stylebox_override("normal", _button_style(Color("#8d6a39")))
+    trigger.pressed.connect(_toggle_menu)
+    root.add_child(trigger)
+    menu_root = Control.new()
+    menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    menu_root.visible = false
+    menu_root.mouse_filter = Control.MOUSE_FILTER_STOP
+    root.add_child(menu_root)
+    var shade := ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.015, 0.025, 0.045, 0.84)
+    menu_root.add_child(shade)
+    var panel := PanelContainer.new()
+    panel.anchor_left = 0.07
+    panel.anchor_top = 0.08
+    panel.anchor_right = 0.93
+    panel.anchor_bottom = 0.92
+    var panel_style := StyleBoxFlat.new()
+    panel_style.bg_color = Color("#111c2d")
+    panel_style.border_color = Color("#c49a58")
+    panel_style.set_border_width_all(2)
+    panel_style.set_corner_radius_all(14)
+    panel.add_theme_stylebox_override("panel", panel_style)
+    menu_root.add_child(panel)
+    var layout := VBoxContainer.new()
+    layout.add_theme_constant_override("separation", 5)
+    panel.add_child(layout)
+    menu_title = Label.new()
+    menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    menu_title.add_theme_font_size_override("font_size", 18)
+    menu_title.add_theme_color_override("font_color", Color("#f2d69d"))
+    layout.add_child(menu_title)
+    menu_body = Label.new()
+    menu_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    menu_body.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    menu_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    menu_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    menu_body.add_theme_font_size_override("font_size", 11)
+    menu_body.add_theme_color_override("font_color", Color("#e2e8ef"))
+    layout.add_child(menu_body)
+    var grid := GridContainer.new()
+    grid.columns = 2
+    grid.add_theme_constant_override("h_separation", 6)
+    grid.add_theme_constant_override("v_separation", 4)
+    layout.add_child(grid)
+    _add_menu_option(grid, "INVENTORY", func(): _show_menu("inventory"))
+    _add_menu_option(grid, "EQUIPMENT", func(): _show_menu("equipment"))
+    _add_menu_option(grid, "UPGRADE WEAPON", _upgrade_weapon)
+    _add_menu_option(grid, "UPGRADE ARMOR", _upgrade_armor)
+    _add_menu_option(grid, "ENTER DUNGEON", _enter_dungeon)
+    _add_menu_option(grid, "AUDIO SETTINGS", func(): _show_menu("audio"))
+    _add_menu_option(grid, "TOGGLE MUSIC", _toggle_music_setting)
+    _add_menu_option(grid, "TOGGLE SFX", _toggle_sfx_setting)
+    _add_menu_option(grid, "SAVE GAME", _save_progress)
+    _add_menu_option(grid, "RESUME", _resume_game)
+    _refresh_menu()
+
+func _add_menu_option(parent: GridContainer, caption: String, callback: Callable) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(0, 30)
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.add_theme_font_size_override("font_size", 10)
+    button.add_theme_color_override("font_color", Color("#f6e8ca"))
+    button.add_theme_stylebox_override("normal", _button_style(Color("#53677f")))
+    button.add_theme_stylebox_override("hover", _button_style(Color("#7189a5")))
+    button.add_theme_stylebox_override("pressed", _button_style(Color("#35485f")))
+    button.pressed.connect(callback)
+    parent.add_child(button)
+
+func _toggle_menu() -> void:
+    if menu_root == null:
+        return
+    if menu_root.visible:
+        _resume_game()
+    else:
+        _show_menu("status")
+
+func _show_menu(page: String) -> void:
+    menu_page = page
+    paused_by_menu = true
+    if menu_root != null:
+        menu_root.visible = true
+    _refresh_menu()
+
+func _refresh_menu() -> void:
+    if menu_body == null or menu_title == null:
+        return
+    match menu_page:
+        "inventory":
+            menu_title.text = "KINGDOM INVENTORY"
+            menu_body.text = "Gold: %d     Potions: %d\nShadow Crystals: %d\nLoot is collected automatically when you approach it." % [gold, potions, crystals]
+        "equipment":
+            menu_title.text = "FORGE & EQUIPMENT"
+            menu_body.text = "Weapon +%d  •  Attack: %d\nArmor +%d  •  Damage reduction: %d%%\nNext weapon upgrade: %d gold\nNext armor upgrade: %d gold\nMaximum upgrade level: +10" % [weapon_level,42+weapon_level*9,armor_level,int(minf(45.0,float(armor_level)*4.5)),180*(weapon_level+1),160*(armor_level+1)]
+        "audio":
+            menu_title.text = "AUDIO SETTINGS"
+            menu_body.text = "Background music: %s\nSound effects: %s\nUse the toggle buttons below." % ["ON" if AudioManager.music_enabled else "OFF","ON" if AudioManager.sfx_enabled else "OFF"]
+        _:
+            menu_title.text = "SHADOW LORD: ETERNAL KINGDOM"
+            menu_body.text = "Level %d   •   XP %d   •   Kills %d\nGold %d   •   Potions %d   •   Crystals %d\nWeapon +%d   •   Armor +%d\nDungeon floor %d   •   Boss %s" % [level,xp,kills,gold,potions,crystals,weapon_level,armor_level,dungeon_floor,"DEFEATED" if boss_defeated else ("AWAKENED" if boss_spawned else "DORMANT")]
+
+func _upgrade_weapon() -> void:
+    var cost := 180 * (weapon_level + 1)
+    if weapon_level >= 10 or gold < cost:
+        _show_menu("equipment")
+        return
+    gold -= cost
+    weapon_level += 1
+    _spawn_text(_screen(hero) + Vector2(0,-88), "WEAPON UPGRADED!", Color("#ffe39a"))
+    _spawn_burst(_screen(hero), Color("#e7bd6b"), 24)
+    _save_progress()
+    _show_menu("equipment")
+
+func _upgrade_armor() -> void:
+    var cost := 160 * (armor_level + 1)
+    if armor_level >= 10 or gold < cost:
+        _show_menu("equipment")
+        return
+    gold -= cost
+    armor_level += 1
+    _spawn_text(_screen(hero) + Vector2(0,-88), "ARMOR UPGRADED!", Color("#9bdcff"))
+    _spawn_burst(_screen(hero), Color("#74bce5"), 24)
+    _save_progress()
+    _show_menu("equipment")
+
+func _enter_dungeon() -> void:
+    if dungeon_active:
+        return
+    dungeon_active = true
+    dungeon_wave = 1
+    enemies.clear()
+    _spawn_dungeon_wave()
+    _resume_game()
+    _save_progress()
+
+func _spawn_dungeon_wave() -> void:
+    var count := 2 + dungeon_wave
+    for i in range(count):
+        var elite := dungeon_wave == 3 and i == 0
+        var kinds := ["slime", "goblin", "wolf"]
+        var kind := "dungeon_elite" if elite else kinds[(i + dungeon_wave) % kinds.size()]
+        var spawn_pos := hero + Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0))
+        spawn_pos.x = clampf(spawn_pos.x, 2.0, MAP_SIZE - 3.0)
+        spawn_pos.y = clampf(spawn_pos.y, 2.0, MAP_SIZE - 3.0)
+        var base_hp := 420.0 if elite else 105.0 + float(dungeon_wave) * 25.0
+        var hp_scale := 1.0 + float(dungeon_floor - 1) * 0.22
+        var enemy_name := "ABYSSAL KNIGHT" if elite else "Dungeon " + kind.capitalize()
+        enemies.append({"name":enemy_name,"kind":kind,"pos":spawn_pos,"spawn_pos":spawn_pos,"hp":base_hp*hp_scale,"max_hp":base_hp*hp_scale,"speed":0.27 if elite else 0.24+float(dungeon_wave)*0.035,"damage":12.0+float(dungeon_floor)*1.8,"attack":0.5,"respawn":-1.0,"dungeon":true})
+    _spawn_text(_screen(hero) + Vector2(0,-110), "DUNGEON WAVE %d" % dungeon_wave, Color("#d9a5ff"))
+    _spawn_burst(_screen(hero), Color("#a65bdb"), 30)
+
+func _update_dungeon() -> void:
+    if not dungeon_active:
+        return
+    var living := 0
+    for enemy in enemies:
+        if bool(enemy.get("dungeon", false)) and float(enemy.hp) > 0.0:
+            living += 1
+    if living > 0:
+        return
+    if dungeon_wave < 3:
+        dungeon_wave += 1
+        _spawn_dungeon_wave()
+    else:
+        dungeon_active = false
+        dungeon_wave = 0
+        dungeon_floor += 1
+        var reward := 250 + dungeon_floor * 75
+        gold += reward
+        crystals += 1
+        _spawn_text(_screen(hero) + Vector2(0,-115), "DUNGEON CLEARED! +%d GOLD" % reward, Color("#ffe39a"))
+        _spawn_burst(_screen(hero), Color("#d4a1ff"), 55)
+        _make_enemies()
+        _save_progress()
+
+func _toggle_music_setting() -> void:
+    AudioManager.set_music_enabled(not AudioManager.music_enabled)
+    _show_menu("audio")
+
+func _toggle_sfx_setting() -> void:
+    AudioManager.set_sfx_enabled(not AudioManager.sfx_enabled)
+    _show_menu("audio")
+
+func _resume_game() -> void:
+    paused_by_menu = false
+    if menu_root != null:
+        menu_root.visible = false
 
 func _save_progress() -> void:
     var cfg := ConfigFile.new()
@@ -556,7 +784,14 @@ func _save_progress() -> void:
     cfg.set_value("player","crystals",crystals)
     cfg.set_value("player","boss_spawned",boss_spawned)
     cfg.set_value("player","boss_defeated",boss_defeated)
-    cfg.save("user://shadow_lord_save.cfg")
+    cfg.set_value("player","weapon_level",weapon_level)
+    cfg.set_value("player","armor_level",armor_level)
+    cfg.set_value("player","dungeon_floor",dungeon_floor)
+    cfg.set_value("player","hero_x",hero.x)
+    cfg.set_value("player","hero_y",hero.y)
+    var save_error := cfg.save("user://shadow_lord_save.cfg")
+    if save_error != OK:
+        push_warning("Shadow Lord save failed: %s" % error_string(save_error))
 
 func _load_progress() -> void:
     var cfg := ConfigFile.new()
@@ -572,6 +807,12 @@ func _load_progress() -> void:
         crystals = int(cfg.get_value("player","crystals",0))
         boss_spawned = bool(cfg.get_value("player","boss_spawned",false))
         boss_defeated = bool(cfg.get_value("player","boss_defeated",false))
+        weapon_level = clampi(int(cfg.get_value("player","weapon_level",0)),0,10)
+        armor_level = clampi(int(cfg.get_value("player","armor_level",0)),0,10)
+        dungeon_floor = clampi(int(cfg.get_value("player","dungeon_floor",1)),1,100)
+        hero = Vector2(float(cfg.get_value("player","hero_x",11.0)),float(cfg.get_value("player","hero_y",11.0)))
+        hero.x = clampf(hero.x,1.0,MAP_SIZE-2.0)
+        hero.y = clampf(hero.y,1.0,MAP_SIZE-2.0)
         max_hp = 100.0+float(maxi(0,level-1))*12.0
         max_mana = 80.0+float(maxi(0,level-1))*6.0
         hp = clampf(hp,1.0,max_hp)
