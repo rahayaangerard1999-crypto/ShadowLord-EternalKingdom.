@@ -12,7 +12,7 @@ namespace ShadowLord {
   public void TakeDamage(int damage){TakeDamage(damage,null);}
   public void TakeDamage(int damage,ShadowArmyManager.Shadow attacker){if(attacker!=null)lastShadowAttacker=attacker;hp-=Mathf.Max(1,damage);if(hp<=0)Die();}
   void Die(){var army=FindObjectOfType<ShadowArmyManager>();if(army&&lastShadowAttacker!=null)army.AwardShadowXp(lastShadowAttacker,xpReward);var gm=ShadowLordGameManager.Instance;if(gm){gm.AddXp(xpReward);gm.AddCoins(coinReward);gm.AddItem(dropId,dropAmount);if(secretBoss){gm.AddItem("abyss_sigil",2);Debug.Log("Abyssal Sovereign dropped 2 Abyss Sigils!");}else if(boss&&Random.value<0.35f){gm.AddItem("abyss_sigil",1);}
-    if(Random.value<(boss?.45f:.035f)){string gear=level>=40?(Random.value<.5f?"abyss_staff":"abyss_armor"):level>=15?(Random.value<.5f?"shadow_staff":"bone_armor"):(Random.value<.5f?"shadow_staff":"bone_armor");gm.AddItem(gear,1);Debug.Log("Equipment loot: "+gear);}
+    if(Random.value<(boss ? 0.45f : 0.035f)){string gear=level>=40?(Random.value<.5f?"abyss_staff":"abyss_armor"):level>=15?(Random.value<.5f?"shadow_staff":"bone_armor"):(Random.value<.5f?"shadow_staff":"bone_armor");gm.AddItem(gear,1);Debug.Log("Equipment loot: "+gear);}
     if(boss&&Random.value<.20f)gm.AddItem(level>=40?"abyss_amulet":"soul_ring",1);if(Random.value<.08f)gm.AddItem("healing_herb",1);}var invasion=FindObjectOfType<ShadowLordInvasionManager>();if(invasion)invasion.OnMonsterKilled(monsterId);var guild=FindObjectOfType<ShadowLordGuildManager>();if(guild)guild.OnMonsterKilled(monsterId);Destroy(gameObject);}
  }
 }
