@@ -200,6 +200,7 @@ func _draw() -> void:
     _draw_training_walls()
     _draw_training_hall()
     _draw_training_props()
+    _draw_kingdom_buildings()
     _draw_forest_edges()
     _draw_food_patches()
     # Simple roaming monsters are deliberately separate from the training props.
@@ -277,6 +278,98 @@ func _draw_training_hall() -> void:
     draw_rect(Rect2(p + Vector2(19, -25), Vector2(8, 8)), Color("#d5a85c"))
     draw_rect(Rect2(p + Vector2(-13, 1), Vector2(26, 5)), Color("#4a4540"))
     draw_rect(Rect2(p + Vector2(-2, -18), Vector2(4, 4)), Color("#d9b56b"))
+
+func _draw_kingdom_buildings() -> void:
+    # Kingdom structures are placed outside the Shadow training yard.
+    _draw_kingdom_structure(Vector2(14, 3), "hall", int(kingdom_buildings.get("hall", 0)))
+    _draw_kingdom_structure(Vector2(15, 9), "barracks", int(kingdom_buildings.get("barracks", 0)))
+    _draw_kingdom_structure(Vector2(3, 14), "watchtower", int(kingdom_buildings.get("watchtower", 0)))
+    _draw_kingdom_structure(Vector2(14, 15), "treasury", int(kingdom_buildings.get("treasury", 0)))
+
+func _draw_kingdom_structure(cell: Vector2, building_id: String, level: int) -> void:
+    if level <= 0:
+        return
+    var p := _iso(cell)
+    var foundation := Color("#77766c")
+    var wall := Color("#806b55")
+    var roof := Color("#563d48")
+    var roof_light := Color("#95616a")
+    match building_id:
+        "hall":
+            wall = Color("#8a765c")
+            roof = Color("#49333a")
+            roof_light = Color("#a45d69")
+        "barracks":
+            wall = Color("#625b50")
+            roof = Color("#394b59")
+            roof_light = Color("#64849a")
+        "watchtower":
+            wall = Color("#777b7b")
+            roof = Color("#4c5660")
+            roof_light = Color("#a5b0b5")
+        "treasury":
+            wall = Color("#8c794d")
+            roof = Color("#66502e")
+            roof_light = Color("#c49a4d")
+    var width := 24.0 + float(level) * 3.0
+    var height := 18.0 + float(level) * 4.0
+    _draw_ground_ellipse(p + Vector2(0, 5), Vector2(width + 7.0, 8.0), Color("#17201d"))
+    _diamond(p + Vector2(0, 3), foundation, Color("#3d4543"))
+    # Front and side walls create a compact isometric footprint.
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(-width, -height * 0.45),
+        p + Vector2(0, -height * 0.45 + 13),
+        p + Vector2(0, 13),
+        p + Vector2(-width, 0)
+    ]), wall)
+    draw_colored_polygon(PackedVector2Array([
+        p + Vector2(0, -height * 0.45 + 13),
+        p + Vector2(width, -height * 0.45),
+        p + Vector2(width, 0),
+        p + Vector2(0, 13)
+    ]), wall.darkened(0.28))
+    if building_id == "watchtower":
+        draw_colored_polygon(PackedVector2Array([
+            p + Vector2(-width * 0.72, -height * 0.45),
+            p + Vector2(-width * 0.72, -height - 15.0 - level * 3.0),
+            p + Vector2(width * 0.72, -height - 15.0 - level * 3.0),
+            p + Vector2(width * 0.72, -height * 0.45)
+        ]), wall.lightened(0.12))
+        draw_colored_polygon(PackedVector2Array([
+            p + Vector2(-width, -height - 13.0 - level * 3.0),
+            p + Vector2(0, -height - 29.0 - level * 3.0),
+            p + Vector2(width, -height - 13.0 - level * 3.0),
+            p + Vector2(0, -height * 0.45 - 3.0)
+        ]), roof)
+        draw_line(p + Vector2(0, -height - 29.0 - level * 3.0), p + Vector2(0, -height - 40.0 - level * 3.0), roof_light, 2.0)
+        draw_colored_polygon(PackedVector2Array([
+            p + Vector2(0, -height - 40.0 - level * 3.0),
+            p + Vector2(9, -height - 35.0 - level * 3.0),
+            p + Vector2(0, -height - 30.0 - level * 3.0),
+            p + Vector2(-9, -height - 35.0 - level * 3.0)
+        ]), roof_light)
+    else:
+        draw_colored_polygon(PackedVector2Array([
+            p + Vector2(-width - 3.0, -height * 0.45),
+            p + Vector2(0, -height - 17.0 - level * 3.0),
+            p + Vector2(width + 3.0, -height * 0.45),
+            p + Vector2(0, 8)
+        ]), roof)
+        draw_colored_polygon(PackedVector2Array([
+            p + Vector2(-width * 0.72, -height * 0.45 - 2.0),
+            p + Vector2(0, -height - 9.0 - level * 3.0),
+            p + Vector2(width * 0.72, -height * 0.45 - 2.0),
+            p + Vector2(0, 2)
+        ]), roof_light)
+    # Entrance and warm windows make each completed structure readable at phone scale.
+    draw_rect(Rect2(p + Vector2(-5, -12), Vector2(10, 15)), Color("#30252a"))
+    draw_rect(Rect2(p + Vector2(-3, -9), Vector2(6, 11)), Color("#b28a52"))
+    if building_id != "watchtower":
+        draw_rect(Rect2(p + Vector2(-width * 0.62, -height * 0.42), Vector2(6, 6)), Color("#e2bd70"))
+        draw_rect(Rect2(p + Vector2(width * 0.42, -height * 0.42), Vector2(6, 6)), Color("#e2bd70"))
+    # Each upgrade adds a visible crest marker above the roof.
+    for crest in range(level):
+        draw_rect(Rect2(p + Vector2(-2.0 + crest * 5.0, -height - 8.0 - level * 3.0), Vector2(3, 5)), roof_light)
 
 func _draw_training_props() -> void:
     # The yard belongs to summoned Shadows: targets are soul-bound effigies, not human dummies.
@@ -800,6 +893,7 @@ func _construct_kingdom_building(building_id: String) -> void:
     _save_kingdom()
     _refresh_kingdom_panel()
     _refresh_inventory()
+    queue_redraw()
     _set_status("Pembangunan %s berhasil! Level %d." % [building_id.capitalize(), levels + 1])
 
 func _process_kingdom_economy(delta: float) -> void:
