@@ -9,6 +9,10 @@ const FOOD_PATCHES: Array[Vector2] = [Vector2(3, 8), Vector2(15, 7), Vector2(13,
 
 var player_cell := Vector2(8.0, 8.0)
 var move_axis := Vector2.ZERO
+var joystick_active := false
+var joystick_vector := Vector2.ZERO
+var joystick_center := Vector2.ZERO
+const JOYSTICK_RADIUS := 58.0
 var held := {"up": false, "down": false, "left": false, "right": false}
 var training_cooldown := 0.0
 var archery_cooldown := 0.0
@@ -209,14 +213,15 @@ func _process(delta: float) -> void:
         if PlayerProgression.mana < PlayerProgression.max_mana:
             PlayerProgression.mana = mini(PlayerProgression.max_mana, PlayerProgression.mana + 3)
             PlayerProgression.save_data()
-    move_axis = Vector2(
+    var keyboard_axis := Vector2(
         float(held["right"]) - float(held["left"]),
         float(held["down"]) - float(held["up"])
     )
+    move_axis = (keyboard_axis + joystick_vector).limit_length(1.0)
     if move_axis.length_squared() > 0.0:
         # Screen-space directions are converted into isometric grid movement.
         var grid_direction := Vector2(move_axis.x + move_axis.y, move_axis.y - move_axis.x).normalized()
-        var next_cell := player_cell + grid_direction * 2.8 * delta
+        var next_cell := player_cell + grid_direction * 4.0 * delta
         next_cell.x = clampf(next_cell.x, 0.5, MAP_SIZE - 0.5)
         next_cell.y = clampf(next_cell.y, 0.5, MAP_SIZE - 0.5)
         if _is_walkable_cell(next_cell):
@@ -337,7 +342,8 @@ func _iso(cell: Vector2) -> Vector2:
     var map_center := Vector2(0.0, (MAP_SIZE - 1) * TILE_H * 0.5)
     var map_scale := minf(viewport_size.x / 720.0, viewport_size.y / 660.0)
     var iso_position := Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
-    return viewport_size * 0.5 + (iso_position - map_center) * map_scale
+    var camera_cell := Vector2((player_cell.x - player_cell.y) * TILE_W * 0.5, (player_cell.x + player_cell.y) * TILE_H * 0.5)
+    return viewport_size * 0.5 + (iso_position - camera_cell) * map_scale
 
 func _is_walkable_cell(cell: Vector2) -> bool:
     # True means the destination is clear; false means it overlaps a wall segment.
@@ -390,6 +396,7 @@ func _draw() -> void:
         _draw_shadow(_iso(shadow["position"]))
     _draw_player(_iso(player_cell))
     _draw_title_marks()
+    _draw_virtual_joystick()
 
 func _draw_ground_details() -> void:
     # Deterministic tufts, pebbles and moss break up the flat ground without noisy randomness.
@@ -945,10 +952,7 @@ func _build_mobile_ui() -> void:
     inventory_stack.add_child(armor_button)
     _refresh_inventory()
     var bottom := view.y - 150.0
-    _add_hold_button("▲", Vector2(82, bottom - 38), "up")
-    _add_hold_button("▼", Vector2(82, bottom + 38), "down")
-    _add_hold_button("◀", Vector2(28, bottom), "left")
-    _add_hold_button("▶", Vector2(136, bottom), "right")
+    joystick_center = Vector2(92.0, view.y - 112.0)
     _add_action_button("ATTACK", Vector2(view.x - 190, bottom - 38), Vector2(88, 42), _attack)
     _add_action_button("SOUL", Vector2(view.x - 96, bottom - 38), Vector2(82, 42), _archery)
     _add_action_button("FOLLOW", Vector2(view.x - 190, bottom + 10), Vector2(88, 34), _follow)
@@ -2741,6 +2745,42 @@ func _set_status(message: String) -> void:
     status_text = message
     if status_label:
         status_label.text = message
+
+func _input(event: InputEvent) -> void:
+    var view := get_viewport_rect().size
+    joystick_center = Vector2(92.0, view.y - 112.0)
+    if event is InputEventScreenTouch:
+        var touch := event as InputEventScreenTouch
+        if touch.pressed and touch.position.distance_to(joystick_center) <= JOYSTICK_RADIUS + 28.0:
+            joystick_active = true
+            _update_virtual_joystick(touch.position)
+            get_viewport().set_input_as_handled()
+        elif not touch.pressed and joystick_active:
+            joystick_active = false
+            joystick_vector = Vector2.ZERO
+            get_viewport().set_input_as_handled()
+    elif event is InputEventScreenDrag and joystick_active:
+        _update_virtual_joystick((event as InputEventScreenDrag).position)
+        get_viewport().set_input_as_handled()
+
+func _update_virtual_joystick(touch_position: Vector2) -> void:
+    var offset := touch_position - joystick_center
+    joystick_vector = (offset / JOYSTICK_RADIUS).limit_length(1.0)
+    if joystick_vector.length() < 0.16:
+        joystick_vector = Vector2.ZERO
+    queue_redraw()
+
+func _draw_virtual_joystick() -> void:
+    var view := get_viewport_rect().size
+    joystick_center = Vector2(92.0, view.y - 112.0)
+    var base_color := Color(0.12, 0.10, 0.19, 0.62)
+    var rim_color := Color(0.68, 0.53, 0.91, 0.72)
+    draw_circle(joystick_center, JOYSTICK_RADIUS + 5.0, Color(0.02, 0.025, 0.05, 0.42))
+    draw_circle(joystick_center, JOYSTICK_RADIUS, base_color)
+    draw_arc(joystick_center, JOYSTICK_RADIUS, 0.0, TAU, 48, rim_color, 2.0, true)
+    var knob_position := joystick_center + joystick_vector * (JOYSTICK_RADIUS * 0.62)
+    draw_circle(knob_position, 25.0, Color(0.47, 0.32, 0.70, 0.88))
+    draw_arc(knob_position, 25.0, 0.0, TAU, 32, Color(0.88, 0.79, 1.0, 0.9), 2.0, true)
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey:
