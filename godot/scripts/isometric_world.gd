@@ -834,6 +834,12 @@ func _draw_title_marks() -> void:
     draw_rect(Rect2(gate + Vector2(-14, -22), Vector2(28, 3)), Color("#a77a45"))
     draw_string(ThemeDB.fallback_font, _iso(Vector2(8, 3)) + Vector2(-46, -35), "SHADOW TRAINING GROUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e6d6a8"))
 
+func _apply_ui_theme_recursive(node: Node, theme: Theme) -> void:
+    if node is Control:
+        (node as Control).theme = theme
+    for child in node.get_children():
+        _apply_ui_theme_recursive(child, theme)
+
 func _build_dark_fantasy_theme() -> Theme:
     var theme := Theme.new()
     var panel := StyleBoxFlat.new()
@@ -1038,7 +1044,7 @@ func _build_mobile_ui() -> void:
     _add_action_button("HUNT", Vector2(view.x - 96, bottom + 50), Vector2(82, 34), _hunt)
     _add_action_button("AWAKEN", Vector2(view.x - 190, bottom + 50), Vector2(88, 34), _awaken)
     _add_action_button("TRAIN", Vector2(view.x - 190, bottom + 90), Vector2(88, 34), _train)
-    _apply_theme_recursive(ui_layer, _build_dark_fantasy_theme())
+    _apply_ui_theme_recursive(ui_layer, _build_dark_fantasy_theme())
     get_viewport().size_changed.connect(_apply_responsive_ui_layout)
     _apply_responsive_ui_layout()
 
