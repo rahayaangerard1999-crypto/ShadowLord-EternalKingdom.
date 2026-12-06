@@ -1,0 +1,262 @@
+extends Node2D
+## First 2D isometric migration slice for Shadow Lord: Eternal Kingdom.
+## The original 3D implementation remains on the godot-migration branch.
+
+const TILE_W := 64.0
+const TILE_H := 32.0
+const MAP_SIZE := 20
+const MAP_ORIGIN := Vector2(480.0, 12.0)
+
+var player_cell := Vector2(8.0, 8.0)
+var move_axis := Vector2.ZERO
+var held := {"up": false, "down": false, "left": false, "right": false}
+var training_cooldown := 0.0
+var archery_cooldown := 0.0
+var status_text := "Desa Elarion — tempat latihan"
+var local_xp := 0
+var slimes := [Vector2(3.0, 5.0), Vector2(16.0, 12.0), Vector2(14.0, 4.0)]
+var slime_wander := [0.0, 1.2, 2.4]
+var shadow_follow := true
+var ui_layer: CanvasLayer
+var xp_label: Label
+var status_label: Label
+
+func _ready() -> void:
+    texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    _build_mobile_ui()
+    queue_redraw()
+
+func _process(delta: float) -> void:
+    training_cooldown = maxf(0.0, training_cooldown - delta)
+    archery_cooldown = maxf(0.0, archery_cooldown - delta)
+    move_axis = Vector2(
+        float(held["right"]) - float(held["left"]),
+        float(held["down"]) - float(held["up"])
+    )
+    if move_axis.length_squared() > 0.0:
+        # Screen-space directions are converted into isometric grid movement.
+        var grid_direction := Vector2(move_axis.x + move_axis.y, move_axis.y - move_axis.x).normalized()
+        player_cell += grid_direction * 2.8 * delta
+        player_cell.x = clampf(player_cell.x, 0.5, MAP_SIZE - 0.5)
+        player_cell.y = clampf(player_cell.y, 0.5, MAP_SIZE - 0.5)
+    for i in range(slimes.size()):
+        slime_wander[i] += delta
+        if slime_wander[i] >= 2.8 + float(i) * 0.4:
+            slime_wander[i] = 0.0
+            var drift := Vector2(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8))
+            slimes[i] += drift
+            slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
+            slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
+    if xp_label:
+        xp_label.text = "Lv. 1   XP %d" % local_xp
+    queue_redraw()
+
+func _iso(cell: Vector2) -> Vector2:
+    return MAP_ORIGIN + Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
+
+func _diamond(center: Vector2, color: Color, outline: Color = Color(0.10, 0.12, 0.13)) -> void:
+    var points := PackedVector2Array([
+        center + Vector2(0, -TILE_H * 0.5),
+        center + Vector2(TILE_W * 0.5, 0),
+        center + Vector2(0, TILE_H * 0.5),
+        center + Vector2(-TILE_W * 0.5, 0)
+    ])
+    draw_colored_polygon(points, color)
+    draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), outline, 1.0, false)
+
+func _draw() -> void:
+    draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color("#111923"))
+    # Ground tiles with deterministic color variation for a crisp pixel-art look.
+    for y in range(MAP_SIZE):
+        for x in range(MAP_SIZE):
+            var variation := ((x * 13 + y * 7) % 5)
+            var grass := [Color("#344b3d"), Color("#38513f"), Color("#3b5542"), Color("#30483a"), Color("#405743")][variation]
+            _diamond(_iso(Vector2(x, y)), grass, Color("#24372f"))
+    _draw_stone_path()
+    _draw_training_walls()
+    _draw_training_hall()
+    _draw_training_props()
+    _draw_forest_edges()
+    # Simple roaming monsters are deliberately separate from the training props.
+    for slime in slimes:
+        _draw_slime(_iso(slime))
+    _draw_player(_iso(player_cell))
+    _draw_title_marks()
+
+func _draw_stone_path() -> void:
+    for i in range(5, 12):
+        _diamond(_iso(Vector2(8, i)), Color("#77756c"), Color("#454943"))
+
+func _draw_training_walls() -> void:
+    # A single enclosed training yard, with one double gate on the south side.
+    for x in range(5, 12):
+        _draw_wall_segment(Vector2(x, 4), Vector2(0, -1))
+        _draw_wall_segment(Vector2(x, 10), Vector2(0, 1), x not in [7, 8, 9])
+    for y in range(5, 10):
+        _draw_wall_segment(Vector2(5, y), Vector2(-1, 0))
+        _draw_wall_segment(Vector2(11, y), Vector2(1, 0))
+
+func _draw_wall_segment(cell: Vector2, facing: Vector2, visible := true) -> void:
+    if not visible:
+        return
+    var p := _iso(cell)
+    var top := p + Vector2(0, -15)
+    var side := Vector2(facing.x * 11.0 - facing.y * 7.0, 8.0)
+    var points := PackedVector2Array([top + Vector2(-16, 0), top + Vector2(16, 0), top + Vector2(16, 15), top + Vector2(-16, 15)])
+    draw_colored_polygon(points, Color("#777b7b"))
+    draw_colored_polygon(PackedVector2Array([points[1], points[2], points[2] + side, points[1] + side]), Color("#414b50"))
+    draw_line(points[0], points[1], Color("#a7a49a"), 2.0)
+
+func _draw_training_hall() -> void:
+    var p := _iso(Vector2(8, 5))
+    # Roof, timber front, stone foundation: intentionally the only building in the starter yard.
+    draw_colored_polygon(PackedVector2Array([p + Vector2(-48, -35), p + Vector2(0, -62), p + Vector2(48, -35), p + Vector2(0, -8)]), Color("#49333a"))
+    draw_colored_polygon(PackedVector2Array([p + Vector2(-38, -34), p + Vector2(0, -55), p + Vector2(38, -34), p + Vector2(0, -15)]), Color("#75434a"))
+    draw_colored_polygon(PackedVector2Array([p + Vector2(-34, -15), p + Vector2(0, 2), p + Vector2(34, -15), p + Vector2(0, -34)]), Color("#76583f"))
+    draw_rect(Rect2(p + Vector2(-7, -27), Vector2(14, 25)), Color("#30252a"))
+    draw_rect(Rect2(p + Vector2(-3, -23), Vector2(6, 21)), Color("#b28a52"))
+    draw_line(p + Vector2(-40, -15), p + Vector2(0, 4), Color("#b58a55"), 2.0)
+    draw_line(p + Vector2(0, 4), p + Vector2(40, -15), Color("#b58a55"), 2.0)
+
+func _draw_training_props() -> void:
+    _draw_dummy(_iso(Vector2(6, 7)))
+    _draw_dummy(_iso(Vector2(9, 7)))
+    _draw_dummy(_iso(Vector2(7, 9)))
+    _draw_archery_target(_iso(Vector2(10, 8)))
+
+func _draw_dummy(p: Vector2) -> void:
+    draw_line(p + Vector2(0, -2), p + Vector2(0, 16), Color("#76502f"), 4.0)
+    draw_rect(Rect2(p + Vector2(-9, -22), Vector2(18, 22)), Color("#a47a49"))
+    draw_rect(Rect2(p + Vector2(-6, -18), Vector2(12, 14)), Color("#c19a60"))
+    draw_rect(Rect2(p + Vector2(-3, -15), Vector2(6, 7)), Color("#704b36"))
+    draw_line(p + Vector2(-13, -15), p + Vector2(13, -15), Color("#69462f"), 3.0)
+
+func _draw_archery_target(p: Vector2) -> void:
+    draw_line(p + Vector2(0, -4), p + Vector2(0, 19), Color("#76502f"), 3.0)
+    draw_rect(Rect2(p + Vector2(-13, -30), Vector2(26, 27)), Color("#7b5639"))
+    draw_rect(Rect2(p + Vector2(-10, -27), Vector2(20, 21)), Color("#e1d5b3"))
+    draw_rect(Rect2(p + Vector2(-6, -23), Vector2(12, 13)), Color("#a7433d"))
+    draw_rect(Rect2(p + Vector2(-2, -19), Vector2(4, 5)), Color("#e6c66d"))
+
+func _draw_forest_edges() -> void:
+    for cell in [Vector2(2, 3), Vector2(3, 14), Vector2(16, 3), Vector2(17, 15), Vector2(2, 17), Vector2(15, 18), Vector2(18, 7)]:
+        var p := _iso(cell)
+        draw_rect(Rect2(p + Vector2(-3, -3), Vector2(6, 20)), Color("#4c382c"))
+        draw_rect(Rect2(p + Vector2(-13, -25), Vector2(26, 23)), Color("#244333"))
+        draw_rect(Rect2(p + Vector2(-9, -31), Vector2(18, 12)), Color("#315b3e"))
+        draw_rect(Rect2(p + Vector2(-4, -27), Vector2(7, 8)), Color("#47734a"))
+
+func _draw_slime(p: Vector2) -> void:
+    draw_rect(Rect2(p + Vector2(-9, -8), Vector2(18, 10)), Color("#263c35"))
+    draw_rect(Rect2(p + Vector2(-8, -14), Vector2(16, 12)), Color("#6d9c63"))
+    draw_rect(Rect2(p + Vector2(-5, -17), Vector2(10, 5)), Color("#8bbd70"))
+    draw_rect(Rect2(p + Vector2(-4, -10), Vector2(2, 3)), Color("#18251f"))
+    draw_rect(Rect2(p + Vector2(3, -10), Vector2(2, 3)), Color("#18251f"))
+
+func _draw_player(p: Vector2) -> void:
+    draw_rect(Rect2(p + Vector2(-8, -2), Vector2(16, 8)), Color("#171b22"))
+    draw_rect(Rect2(p + Vector2(-6, -19), Vector2(12, 18)), Color("#302b42"))
+    draw_rect(Rect2(p + Vector2(-5, -25), Vector2(10, 8)), Color("#c7a17d"))
+    draw_rect(Rect2(p + Vector2(-6, -28), Vector2(12, 5)), Color("#252331"))
+    draw_rect(Rect2(p + Vector2(-7, -15), Vector2(3, 11)), Color("#69519a"))
+    draw_rect(Rect2(p + Vector2(4, -15), Vector2(3, 11)), Color("#69519a"))
+    draw_rect(Rect2(p + Vector2(-2, -22), Vector2(2, 2)), Color("#e2c66f"))
+
+func _draw_title_marks() -> void:
+    var gate := _iso(Vector2(8, 10))
+    draw_rect(Rect2(gate + Vector2(-18, -24), Vector2(36, 7)), Color("#60432e"))
+    draw_rect(Rect2(gate + Vector2(-14, -22), Vector2(28, 3)), Color("#a77a45"))
+    draw_string(ThemeDB.fallback_font, _iso(Vector2(8, 3)) + Vector2(-46, -35), "ELARION TRAINING", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e6d6a8"))
+
+func _build_mobile_ui() -> void:
+    ui_layer = CanvasLayer.new()
+    add_child(ui_layer)
+    var panel := PanelContainer.new()
+    panel.position = Vector2(12, 12)
+    panel.size = Vector2(245, 70)
+    ui_layer.add_child(panel)
+    var stack := VBoxContainer.new()
+    panel.add_child(stack)
+    var title := Label.new()
+    title.text = "SHADOW LORD: ETERNAL KINGDOM"
+    title.add_theme_font_size_override("font_size", 12)
+    stack.add_child(title)
+    xp_label = Label.new()
+    xp_label.text = "Lv. 1   XP 0"
+    stack.add_child(xp_label)
+    status_label = Label.new()
+    status_label.text = status_text
+    status_label.position = Vector2(300, 16)
+    status_label.add_theme_font_size_override("font_size", 14)
+    ui_layer.add_child(status_label)
+    _add_hold_button("▲", Vector2(82, 390), "up")
+    _add_hold_button("▼", Vector2(82, 468), "down")
+    _add_hold_button("◀", Vector2(28, 430), "left")
+    _add_hold_button("▶", Vector2(136, 430), "right")
+    _add_action_button("ATTACK", Vector2(770, 390), Vector2(88, 42), _attack)
+    _add_action_button("SOUL", Vector2(862, 390), Vector2(82, 42), _archery)
+    _add_action_button("FOLLOW", Vector2(770, 438), Vector2(88, 34), _follow)
+    _add_action_button("HUNT", Vector2(862, 438), Vector2(82, 34), _hunt)
+
+func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.position = pos
+    button.size = Vector2(48, 48)
+    button.modulate = Color(0.82, 0.86, 0.9, 0.88)
+    ui_layer.add_child(button)
+    button.button_down.connect(func(): held[direction] = true)
+    button.button_up.connect(func(): held[direction] = false)
+
+func _add_action_button(caption: String, pos: Vector2, button_size: Vector2, action: Callable) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.position = pos
+    button.size = button_size
+    ui_layer.add_child(button)
+    button.pressed.connect(action)
+
+func _attack() -> void:
+    if player_cell.distance_to(Vector2(6, 7)) < 2.2 or player_cell.distance_to(Vector2(9, 7)) < 2.2 or player_cell.distance_to(Vector2(7, 9)) < 2.2:
+        if training_cooldown <= 0.0:
+            training_cooldown = 1.5
+            _award_xp(5, "Latihan berhasil! +5 XP")
+        else:
+            _set_status("Tunggu sebentar sebelum latihan lagi.")
+    else:
+        _set_status("Dekati boneka latihan untuk menyerang.")
+
+func _archery() -> void:
+    if player_cell.distance_to(Vector2(10, 8)) < 4.0:
+        if archery_cooldown <= 0.0:
+            archery_cooldown = 2.5
+            _award_xp(8, "Bullseye! +8 XP")
+        else:
+            _set_status("Bidik kembali sebentar lagi.")
+    else:
+        _set_status("Dekati target panahan.")
+
+func _award_xp(amount: int, message: String) -> void:
+    local_xp += amount
+    _set_status(message)
+
+func _follow() -> void:
+    shadow_follow = true
+    _set_status("Perintah Shadow: Follow")
+
+func _hunt() -> void:
+    shadow_follow = false
+    _set_status("Perintah Shadow: Hunt — sistem pasukan akan diintegrasikan.")
+
+func _set_status(message: String) -> void:
+    status_text = message
+    if status_label:
+        status_label.text = message
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventKey:
+        var key := event as InputEventKey
+        if key.keycode == KEY_W: held["up"] = key.pressed
+        elif key.keycode == KEY_S: held["down"] = key.pressed
+        elif key.keycode == KEY_A: held["left"] = key.pressed
+        elif key.keycode == KEY_D: held["right"] = key.pressed
