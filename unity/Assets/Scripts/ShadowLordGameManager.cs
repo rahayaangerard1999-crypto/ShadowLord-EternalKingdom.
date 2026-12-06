@@ -30,7 +30,10 @@ namespace ShadowLord {
    data.coins+=price*amount;Save();return true;
   }
   public bool SellAllLoot(string id){
-   int amount=0;switch(id){case "slime_gel":amount=data.slimeGel;break;case "wolf_fang":amount=data.wolfFang;break;case "iron_ore":amount=data.ironOre;break;case "healing_herb":amount=data.herbs;break;case "abyss_sigil":amount=data.abyssSigils;break;}
+   int amount=0;switch(id){
+    case "slime_gel":amount=data.slimeGel;break;case "wolf_fang":amount=data.wolfFang;break;case "iron_ore":amount=data.ironOre;break;case "healing_herb":amount=data.herbs;break;case "abyss_sigil":amount=data.abyssSigils;break;
+    case "shadow_staff":amount=data.shadowStaffLoot;break;case "bone_armor":amount=data.boneArmorLoot;break;case "soul_ring":amount=data.soulRingLoot;break;case "abyss_staff":amount=data.abyssStaffLoot;break;case "abyss_armor":amount=data.abyssArmorLoot;break;case "abyss_amulet":amount=data.abyssAmuletLoot;break;
+   }
    return amount>0&&SellLoot(id,amount);
   }
   public bool EquipLoot(string slot,string id){
