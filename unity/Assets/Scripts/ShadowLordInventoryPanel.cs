@@ -18,8 +18,11 @@ namespace ShadowLord {
    MakeButton(panel.transform,"EQUIP ABYSS STAFF",new Vector2(.52f,.27f),new Vector2(.95f,.35f),()=>Equip("weapon","abyss_staff"));
    MakeButton(panel.transform,"EQUIP ABYSS ARMOR",new Vector2(.05f,.17f),new Vector2(.47f,.25f),()=>Equip("armor","abyss_armor"));
    MakeButton(panel.transform,"EQUIP ABYSS AMULET",new Vector2(.52f,.17f),new Vector2(.95f,.25f),()=>Equip("accessory","abyss_amulet"));
-   MakeButton(panel.transform,"USE HERB +45 HP",new Vector2(.05f,.07f),new Vector2(.47f,.15f),UseHerb);
-   MakeButton(panel.transform,"CLOSE",new Vector2(.52f,.07f),new Vector2(.95f,.15f),Toggle);
+   MakeButton(panel.transform,"MYTHIC VOIDFANG",new Vector2(.05f,.07f),new Vector2(.35f,.14f),()=>Equip("weapon","voidfang_staff"));
+   MakeButton(panel.transform,"MYTHIC BONE ARMOR",new Vector2(.36f,.07f),new Vector2(.66f,.14f),()=>Equip("armor","bone_sovereign_armor"));
+   MakeButton(panel.transform,"INFERNAL CROWN",new Vector2(.67f,.07f),new Vector2(.95f,.14f),()=>Equip("accessory","infernal_crown"));
+   MakeButton(panel.transform,"USE HERB",new Vector2(.05f,.01f),new Vector2(.47f,.06f),UseHerb);
+   MakeButton(panel.transform,"CLOSE",new Vector2(.52f,.01f),new Vector2(.95f,.06f),Toggle);
    panel.SetActive(false);
   }
   void Toggle(){if(panel)panel.SetActive(!panel.activeSelf);Refresh();}
