@@ -27,14 +27,14 @@ namespace ShadowLord {
    panel.SetActive(false);
   }
   void SetFormation(ShadowArmyManager.Formation value){if(army)army.SetFormation(value);Refresh();}
-  void Toggle(){if(panel)panel.SetActive(!panel.activeSelf);Refresh();}
+  void Toggle(){if(panel)panel.SetActive(!panel.activeSelf);Refresh();}\n  public void TogglePanel(){Toggle();}
   void Update(){if(!panel||!panel.activeSelf)return;refresh+=Time.unscaledDeltaTime;if(refresh<.35f)return;refresh=0;Refresh();}
   void Refresh(){
    if(!army)army=FindObjectOfType<ShadowArmyManager>();if(!army)return;
-   summary.text="RECRUITED  "+army.army.Count+" / 12     PATROL  "+army.patrolRadius.ToString("0")+"m";
+   var gm=ShadowLordGameManager.Instance;int capacity=gm?gm.MaxShadowSlots:12;summary.text="RECRUITED  "+army.army.Count+" / "+capacity+"     PATROL  "+army.patrolRadius.ToString("0")+"m";
    farmLabel.text="FARM: "+(army.autoFarm?"ON":"OFF");
    modeLabel.text="FORMATION: "+army.formation.ToString().ToUpperInvariant();
-   if(army.army.Count==0){roster.text="No shadows recruited yet.\nDefeat a monster, then use EXTRACT.";return;}
+   if(army.army.Count==0){roster.text="No shadows recruited yet.\nDefeat monsters to automatically raise their shadows.";return;}
    var lines="";
    for(int i=0;i<army.army.Count;i++){var s=army.army[i];lines+=(i+1)+". "+(s.bossShadow?"[BOSS] ":"")+"["+army.GetRarityLabel(s)+"] "+s.monsterName+"  Lv."+s.level+"  HP "+Mathf.Max(0,s.hp)+"\n   "+army.GetEvolutionLabel(s)+" | SKILL: "+army.GetShadowSkill(s)+"\n   XP "+s.xp+"/"+(s.level*60)+"\n";}
    roster.text=lines;
