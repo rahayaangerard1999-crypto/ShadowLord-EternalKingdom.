@@ -568,6 +568,12 @@ func _craft_shadow_armor() -> void:
     PlayerProgression.gold -= 25
     PlayerProgression.shadow_armor_bonus = 20
     PlayerProgression.crafted_shadow_armor = true
+    for i in range(shadows.size()):
+        var shadow: Dictionary = shadows[i]
+        shadow["max_hp"] = int(shadow.get("max_hp", 20)) + 20
+        shadow["hp"] = int(shadow.get("hp", 20)) + 20
+        shadows[i] = shadow
+    _save_shadows()
     PlayerProgression.save_data()
     PlayerProgression.stats_changed.emit()
     _refresh_inventory()
