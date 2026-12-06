@@ -1,6 +1,10 @@
+using System.Collections.Generic;
 using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordMonster:MonoBehaviour {
+  static readonly List<ShadowLordMonster> activeMonsters=new List<ShadowLordMonster>();
+  void OnEnable(){if(!activeMonsters.Contains(this))activeMonsters.Add(this);}
+  void OnDisable(){activeMonsters.Remove(this);}
   public string monsterId="slime"; public string displayName="Forest Slime"; public int level=1,maxHp=50,xpReward=25,coinReward=8; public string dropId="slime_gel"; public int dropAmount=1; public bool boss=false; public bool secretBoss=false; public bool worldBoss=false; public int worldBossTier=0; public string variantId=""; public int CurrentHp=>hp; public bool CanBeExtracted=>!boss||hp<=Mathf.CeilToInt(maxHp*.25f);
   int hp; bool dying; bool monsterKill; bool playerContributed; float attackTimer; Transform target; ShadowLordMonster targetMonster; float monsterScanTimer; ShadowArmyManager.Shadow lastShadowAttacker; float poisonTimer; int poisonTicks; int poisonDamage; ShadowArmyManager.Shadow poisonAttacker; Vector3 homePosition; Vector3 wanderTarget; float wanderTimer; float wanderPause;
   public void Configure(string id,string title,int lv,int health,int xp,int coins,string drop,bool isBoss=false){monsterId=id;displayName=title;level=lv;maxHp=health;hp=health;xpReward=xp;coinReward=coins;dropId=drop;boss=isBoss;}
@@ -21,7 +25,7 @@ namespace ShadowLord {
   bool IsHostileTo(ShadowLordMonster other){return other!=null&&other!=this&&GetFaction()!=other.GetFaction();}
   void FindMonsterRival(){
    targetMonster=null;float best=10f;
-   foreach(var other in FindObjectsOfType<ShadowLordMonster>()){
+   foreach(var other in activeMonsters){
     if(!IsHostileTo(other)||other.dying)continue;
     float d=(other.transform.position-transform.position).sqrMagnitude;
     if(d<best*best){best=Mathf.Sqrt(d);targetMonster=other;}
@@ -30,7 +34,7 @@ namespace ShadowLord {
   void Update(){
    if(poisonTicks>0){poisonTimer+=Time.deltaTime;if(poisonTimer>=1f){poisonTimer=0;poisonTicks--;hp-=poisonDamage;if(hp<=0){lastShadowAttacker=poisonAttacker;Die();return;}}}
    monsterScanTimer-=Time.deltaTime;
-   if(monsterScanTimer<=0f){monsterScanTimer=Random.Range(.8f,1.4f);FindMonsterRival();}
+   if(monsterScanTimer<=0f){monsterScanTimer=Random.Range(1.5f,2.5f);FindMonsterRival();}
    if(target==null){var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
    float playerDistance=target?Vector3.Distance(transform.position,target.position):999f;
    float rivalDistance=targetMonster?Vector3.Distance(transform.position,targetMonster.transform.position):999f;
