@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowArmyManager:MonoBehaviour {
+  public enum Formation { Follow, Guard, Hunt }
   [System.Serializable] public class Shadow { public string monsterName; public int level=1; public int hp=100; public int xp; public bool dead; public GameObject visual; [System.NonSerialized] public float attackTimer; [System.NonSerialized] public ShadowLordMonster target; }
-  public List<Shadow> army=new List<Shadow>(); public bool autoFarm=true; public float patrolRadius=24f; public int materials; Vector3 home; Transform player;
+  public List<Shadow> army=new List<Shadow>(); public bool autoFarm=true; public Formation formation=Formation.Hunt; public float patrolRadius=24f; public int materials; Vector3 home; Transform player;
   void Start(){var p=GameObject.FindGameObjectWithTag("Player");player=p?p.transform:transform;home=player.position;}
   public bool ExtractMonster(string monsterName,int level=1){if(army.Count>=12)return false;var s=new Shadow{monsterName=monsterName,level=level,hp=80+level*12};s.visual=ShadowLordBootstrap.BuildHumanoid("Undead "+monsterName,home+Random.insideUnitSphere*2f,false);Tint(s.visual);army.Add(s);return true;}
   public bool ExtractMonster(ShadowLordMonster source){if(source==null||army.Count>=12)return false;var clone=Instantiate(source.gameObject,source.transform.position,source.transform.rotation);clone.name="Shadow "+source.displayName;var ai=clone.GetComponent<ShadowLordMonster>();if(ai)Destroy(ai);foreach(var col in clone.GetComponentsInChildren<Collider>())Destroy(col);Tint(clone);var s=new Shadow{monsterName=source.displayName,level=source.level,hp=source.maxHp,visual=clone};army.Add(s);return true;}
@@ -11,29 +12,43 @@ namespace ShadowLord {
   public bool DamageNearestShadow(Vector3 position,int damage){int nearest=-1;float best=2.8f;for(int i=0;i<army.Count;i++){var s=army[i];if(s.dead||!s.visual)continue;float d=Vector3.Distance(position,s.visual.transform.position);if(d<best){best=d;nearest=i;}}if(nearest<0)return false;army[nearest].hp-=damage;if(army[nearest].hp<=0)ShadowKilled(nearest);return true;}
   public void ShadowKilled(int index){if(index<0||index>=army.Count)return;var s=army[index];s.dead=true;if(s.visual)Destroy(s.visual);army.RemoveAt(index);}
   public void SetAutoFarm(bool enabled){autoFarm=enabled;}
+  public void SetFormation(Formation value){formation=value;if(value==Formation.Hunt)autoFarm=true;if(value==Formation.Follow)foreach(var s in army)s.target=null;}
   public void SetPatrolRadius(float radius){patrolRadius=Mathf.Clamp(radius,8f,40f);}
   public void RecallAll(){foreach(var s in army){if(s.visual)s.visual.transform.position=home;if(s.target)s.target=null;s.attackTimer=0f;}}
   void Update(){
    home=player?player.position:home;
-   if(!autoFarm||army.Count==0)return;
-   foreach(var s in army){
-    if(s.dead||!s.visual)continue;
-    if(Vector3.Distance(s.visual.transform.position,home)>patrolRadius){
+   if(army.Count==0)return;
+   for(int i=0;i<army.Count;i++){
+    var s=army[i];if(s.dead||!s.visual)continue;
+    if(formation==Formation.Follow){
+     if(s.target)s.target=null;
+     Vector3 offset=new Vector3(((i%3)-1)*1.8f,0,-2.2f-(i/3)*1.5f);
+     Vector3 followPoint=(player?player.position:home)+offset;
+     s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,followPoint,4.2f*Time.deltaTime);
+     continue;
+    }
+    if(!autoFarm)continue;
+    float allowedRadius=formation==Formation.Guard?10f:patrolRadius;
+    if(Vector3.Distance(s.visual.transform.position,home)>allowedRadius){
      s.target=null;
      s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,home,4f*Time.deltaTime);
      continue;
     }
     if(s.target==null){
-     var monsters=FindObjectsOfType<ShadowLordMonster>();float best=patrolRadius;
+     var monsters=FindObjectsOfType<ShadowLordMonster>();float best=allowedRadius;
      foreach(var m in monsters){
-      if(Vector3.Distance(home,m.transform.position)>patrolRadius)continue;
+      if(Vector3.Distance(home,m.transform.position)>allowedRadius)continue;
       float d=Vector3.Distance(s.visual.transform.position,m.transform.position);
       if(d<best){best=d;s.target=m;}
      }
     }
     if(s.target==null){
-     var patrol=home+new Vector3(Mathf.Sin(Time.time*.18f+s.level)*patrolRadius,0,Mathf.Cos(Time.time*.15f+s.level)*patrolRadius);
-     s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,patrol,2f*Time.deltaTime);
+     if(formation==Formation.Hunt){
+      var patrol=home+new Vector3(Mathf.Sin(Time.time*.18f+s.level)*patrolRadius,0,Mathf.Cos(Time.time*.15f+s.level)*patrolRadius);
+      s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,patrol,2f*Time.deltaTime);
+     } else {
+      s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,home+new Vector3((i%3-1)*1.5f,0,-2f),2.5f*Time.deltaTime);
+     }
      continue;
     }
     if(!s.target){s.target=null;continue;}
