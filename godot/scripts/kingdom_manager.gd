@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const CharacterVisual = preload("res://scripts/character_visual.gd")
+
 const MAX_HUNTERS := 100
 const MAX_LEVEL := 100
 const HUNT_INTERVAL := 4.0
@@ -93,38 +95,13 @@ func _sync_hunter_companions() -> void:
 		var hunter: Dictionary = hunters[index]
 		var companion := Node3D.new()
 		companion.name = "Hunter_" + str(hunter.get("name", index))
-		var body := MeshInstance3D.new()
-		var body_mesh := CapsuleMesh.new()
-		body_mesh.radius = 0.28
-		body_mesh.height = 1.25
-		body.mesh = body_mesh
-		var material := StandardMaterial3D.new()
 		var hunter_class := str(hunter.get("class", "Warrior"))
-		match hunter_class:
-			"Mage": material.albedo_color = Color(0.35, 0.32, 0.78)
-			"Archer": material.albedo_color = Color(0.25, 0.58, 0.34)
-			"Assassin": material.albedo_color = Color(0.30, 0.30, 0.38)
-			_: material.albedo_color = Color(0.68, 0.36, 0.22)
-		material.metallic = 0.12
-		material.roughness = 0.55
-		body.material_override = material
-		body.position.y = 0.68
-		companion.add_child(body)
-		var head := MeshInstance3D.new()
-		var head_mesh := SphereMesh.new()
-		head_mesh.radius = 0.22
-		head_mesh.height = 0.44
-		head.mesh = head_mesh
-		var skin := StandardMaterial3D.new()
-		skin.albedo_color = Color(0.82, 0.67, 0.52)
-		head.material_override = skin
-		head.position.y = 1.42
-		companion.add_child(head)
+		CharacterVisual.build(companion, hunter_class, 0.72)
 		var name_tag := Label3D.new()
 		name_tag.text = str(hunter.get("name", "Hunter")) + "  Lv." + str(hunter.get("level", 1))
 		name_tag.font_size = 24
 		name_tag.outline_size = 5
-		name_tag.position.y = 1.85
+		name_tag.position.y = 2.10
 		name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		companion.add_child(name_tag)
 		companion_root.add_child(companion)
