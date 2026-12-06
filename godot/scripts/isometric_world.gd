@@ -20,6 +20,7 @@ var slime_attack_timer := [0.0, 0.0, 0.0]
 var player_hp := 100
 var player_max_hp := 100
 var player_attack_cooldown := 0.0
+var mana_regen_accumulator := 0.0
 var hit_flash := 0.0
 var shadow_formation := "follow"
 var shadows: Array[Dictionary] = []
@@ -40,6 +41,12 @@ func _process(delta: float) -> void:
     archery_cooldown = maxf(0.0, archery_cooldown - delta)
     player_attack_cooldown = maxf(0.0, player_attack_cooldown - delta)
     hit_flash = maxf(0.0, hit_flash - delta)
+    mana_regen_accumulator += delta
+    if mana_regen_accumulator >= 2.0:
+        mana_regen_accumulator = 0.0
+        if PlayerProgression.mana < PlayerProgression.max_mana:
+            PlayerProgression.mana = mini(PlayerProgression.max_mana, PlayerProgression.mana + 3)
+            PlayerProgression.save_data()
     move_axis = Vector2(
         float(held["right"]) - float(held["left"]),
         float(held["down"]) - float(held["up"])
@@ -89,7 +96,7 @@ func _process(delta: float) -> void:
                 slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
                 slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
     if xp_label:
-        xp_label.text = "Lv. %d   XP %d/%d   HP %d/%d   SHADOW %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, shadows.size()]
+        xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, shadows.size()]
     queue_redraw()
 
 func _iso(cell: Vector2) -> Vector2:
