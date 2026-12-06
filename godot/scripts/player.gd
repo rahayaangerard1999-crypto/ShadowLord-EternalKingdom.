@@ -21,12 +21,12 @@ func _ready() -> void:
     CharacterVisual.build(self, "Warrior", 1.0, not is_local)
 
 func _process(delta: float) -> void:
-	_attack_time = maxf(0.0, _attack_time - delta)
-	var is_moving := Vector2(velocity.x, velocity.z).length() > 0.15
-	CharacterVisual.animate(self, delta, is_moving, _attack_time > 0.0)
+    _attack_time = maxf(0.0, _attack_time - delta)
+    var is_moving := Vector2(velocity.x, velocity.z).length() > 0.15
+    CharacterVisual.animate(self, delta, is_moving, _attack_time > 0.0)
 
 func trigger_attack() -> void:
-	_attack_time = 0.42
+    _attack_time = 0.42
 
 func _unhandled_input(event: InputEvent) -> void:
     if not is_local:
