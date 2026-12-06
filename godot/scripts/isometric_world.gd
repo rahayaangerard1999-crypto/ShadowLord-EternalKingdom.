@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
                 slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
                 slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
     if xp_label:
-        xp_label.text = "Lv. 1   XP %d     HP %d/%d" % [local_xp, player_hp, player_max_hp]
+        xp_label.text = "Lv. %d   XP %d/%d     HP %d/%d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp]
     queue_redraw()
 
 func _iso(cell: Vector2) -> Vector2:
@@ -79,10 +79,16 @@ func _iso(cell: Vector2) -> Vector2:
     return viewport_size * 0.5 + (iso_position - map_center) * map_scale
 
 func _inside_training_wall(cell: Vector2) -> bool:
-    # Keep the player inside the stone yard, but leave the central southern gate open.
-    if cell.x > 4.7 and cell.x < 11.3 and cell.y > 3.7 and cell.y < 10.3:
-        var at_gate := cell.y >= 9.8 and cell.x >= 7.0 and cell.x <= 9.0
-        return at_gate
+    # Collision is applied to the wall lines, not to the whole yard interior.
+    # The south gate is the only opening in the enclosure.
+    if cell.x <= 5.15 and cell.y >= 4.0 and cell.y <= 10.0:
+        return false
+    if cell.x >= 10.85 and cell.y >= 4.0 and cell.y <= 10.0:
+        return false
+    if cell.y <= 4.15 and cell.x >= 5.0 and cell.x <= 11.0:
+        return false
+    if cell.y >= 9.95 and cell.x >= 5.0 and cell.x <= 11.0:
+        return cell.x >= 7.0 and cell.x <= 9.0
     return true
 
 func _diamond(center: Vector2, color: Color, outline: Color = Color(0.10, 0.12, 0.13)) -> void:
@@ -136,7 +142,12 @@ func _draw_wall_segment(cell: Vector2, facing: Vector2, visible := true) -> void
     var points := PackedVector2Array([top + Vector2(-16, 0), top + Vector2(16, 0), top + Vector2(16, 15), top + Vector2(-16, 15)])
     draw_colored_polygon(points, Color("#777b7b"))
     draw_colored_polygon(PackedVector2Array([points[1], points[2], points[2] + side, points[1] + side]), Color("#414b50"))
-    draw_line(points[0], points[1], Color("#a7a49a"), 2.0)
+    draw_line(points[0], points[1], Color("#b8b5a8"), 2.0)
+    # Individual masonry seams and chipped highlights make the wall read as stone.
+    for seam in range(3):
+        var sx := lerpf(points[0].x + 5.0, points[1].x - 5.0, float(seam + 1) / 4.0)
+        draw_line(Vector2(sx, points[0].y + 4.0), Vector2(sx - 1.0, points[0].y + 12.0), Color("#596166"), 1.0)
+    draw_line(points[3] + Vector2(3, 3), points[2] + Vector2(-3, 3), Color("#8d9290"), 1.0)
 
 func _draw_training_hall() -> void:
     var p := _iso(Vector2(8, 5))
@@ -148,6 +159,15 @@ func _draw_training_hall() -> void:
     draw_rect(Rect2(p + Vector2(-3, -23), Vector2(6, 21)), Color("#b28a52"))
     draw_line(p + Vector2(-40, -15), p + Vector2(0, 4), Color("#b58a55"), 2.0)
     draw_line(p + Vector2(0, 4), p + Vector2(40, -15), Color("#b58a55"), 2.0)
+    # Timber framing, roof tiles, lit windows and a stone step.
+    for beam in [-25.0, 25.0]:
+        draw_line(p + Vector2(beam, -27), p + Vector2(beam * 0.72, -5), Color("#3a2927"), 3.0)
+    for row in range(3):
+        draw_line(p + Vector2(-31.0 + row * 4.0, -38.0 + row * 5.0), p + Vector2(31.0 - row * 4.0, -38.0 + row * 5.0), Color("#98606a"), 1.0)
+    draw_rect(Rect2(p + Vector2(-27, -25), Vector2(8, 8)), Color("#d5a85c"))
+    draw_rect(Rect2(p + Vector2(19, -25), Vector2(8, 8)), Color("#d5a85c"))
+    draw_rect(Rect2(p + Vector2(-13, 1), Vector2(26, 5)), Color("#4a4540"))
+    draw_rect(Rect2(p + Vector2(-2, -18), Vector2(4, 4)), Color("#d9b56b"))
 
 func _draw_training_props() -> void:
     _draw_dummy(_iso(Vector2(6, 7)))
@@ -176,6 +196,9 @@ func _draw_forest_edges() -> void:
         draw_rect(Rect2(p + Vector2(-13, -25), Vector2(26, 23)), Color("#244333"))
         draw_rect(Rect2(p + Vector2(-9, -31), Vector2(18, 12)), Color("#315b3e"))
         draw_rect(Rect2(p + Vector2(-4, -27), Vector2(7, 8)), Color("#47734a"))
+        draw_rect(Rect2(p + Vector2(-10, -18), Vector2(4, 3)), Color("#537d4b"))
+        draw_rect(Rect2(p + Vector2(5, -24), Vector2(5, 4)), Color("#1b382b"))
+        draw_rect(Rect2(p + Vector2(-2, -2), Vector2(4, 17)), Color("#36291f"))
 
 func _draw_slime(p: Vector2) -> void:
     draw_rect(Rect2(p + Vector2(-9, -8), Vector2(18, 10)), Color("#263c35"))
@@ -221,14 +244,16 @@ func _build_mobile_ui() -> void:
     status_label.position = Vector2(300, 16)
     status_label.add_theme_font_size_override("font_size", 14)
     ui_layer.add_child(status_label)
-    _add_hold_button("▲", Vector2(82, 390), "up")
-    _add_hold_button("▼", Vector2(82, 468), "down")
-    _add_hold_button("◀", Vector2(28, 430), "left")
-    _add_hold_button("▶", Vector2(136, 430), "right")
-    _add_action_button("ATTACK", Vector2(770, 390), Vector2(88, 42), _attack)
-    _add_action_button("SOUL", Vector2(862, 390), Vector2(82, 42), _archery)
-    _add_action_button("FOLLOW", Vector2(770, 438), Vector2(88, 34), _follow)
-    _add_action_button("HUNT", Vector2(862, 438), Vector2(82, 34), _hunt)
+    var view := get_viewport_rect().size
+    var bottom := view.y - 150.0
+    _add_hold_button("▲", Vector2(82, bottom - 38), "up")
+    _add_hold_button("▼", Vector2(82, bottom + 38), "down")
+    _add_hold_button("◀", Vector2(28, bottom), "left")
+    _add_hold_button("▶", Vector2(136, bottom), "right")
+    _add_action_button("ATTACK", Vector2(view.x - 190, bottom - 38), Vector2(88, 42), _attack)
+    _add_action_button("SOUL", Vector2(view.x - 96, bottom - 38), Vector2(82, 42), _archery)
+    _add_action_button("FOLLOW", Vector2(view.x - 190, bottom + 10), Vector2(88, 34), _follow)
+    _add_action_button("HUNT", Vector2(view.x - 96, bottom + 10), Vector2(82, 34), _hunt)
 
 func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
     var button := Button.new()
@@ -284,6 +309,9 @@ func _archery() -> void:
 
 func _award_xp(amount: int, message: String) -> void:
     local_xp += amount
+    PlayerProgression.add_xp(amount)
+    player_max_hp = PlayerProgression.max_hp
+    player_hp = mini(player_hp + 2, player_max_hp)
     _set_status(message)
 
 func _follow() -> void:
