@@ -1189,20 +1189,28 @@ func _process_enemy_kingdom(delta: float) -> void:
             troop["cooldown"] = maxf(0.0, float(troop.get("cooldown", 0.0)) - delta)
             var troop_position: Vector2 = troop.get("position", target_center)
             var defeated_by_shadow := false
+            var engaged_shadow_index := -1
+            var engaged_shadow_distance := 1.15
+            # Each enemy troop engages only one Shadow per attack cycle.
+            # Pick the closest ready Shadow so the first roster slot is not unfairly targeted.
             for shadow_index in range(shadows.size()):
-                var attacking_shadow: Dictionary = shadows[shadow_index]
-                if troop_position.distance_to(attacking_shadow.get("position", Vector2(-100, -100))) <= 1.15 and float(attacking_shadow.get("cooldown", 0.0)) <= 0.0:
-                    attacking_shadow["cooldown"] = 1.2
-                    var shadow_damage := int(attacking_shadow.get("attack", 5)) + PlayerProgression.shadow_attack_bonus
-                    troop["hp"] = maxi(0, int(troop.get("hp", 1)) - shadow_damage)
-                    shadows[shadow_index] = attacking_shadow
-                    if int(troop["hp"]) <= 0:
-                        defeated_by_shadow = true
-                        if str(troop.get("role", "")) == "komandan":
-                            _set_status("KOMANDAN MUSUH TUMBANG! Aura komando pasukan musuh telah hilang.")
-                        else:
-                            _set_status("%s mengalahkan prajurit kerajaan musuh!" % str(attacking_shadow.get("species", "Shadow")))
-                        break
+                var candidate_shadow: Dictionary = shadows[shadow_index]
+                var candidate_distance: float = troop_position.distance_to(candidate_shadow.get("position", Vector2(-100, -100)))
+                if candidate_distance <= engaged_shadow_distance and float(candidate_shadow.get("cooldown", 0.0)) <= 0.0:
+                    engaged_shadow_distance = candidate_distance
+                    engaged_shadow_index = shadow_index
+            if engaged_shadow_index >= 0:
+                var attacking_shadow: Dictionary = shadows[engaged_shadow_index]
+                attacking_shadow["cooldown"] = 1.2
+                var shadow_damage := int(attacking_shadow.get("attack", 5)) + PlayerProgression.shadow_attack_bonus
+                troop["hp"] = maxi(0, int(troop.get("hp", 1)) - shadow_damage)
+                shadows[engaged_shadow_index] = attacking_shadow
+                if int(troop["hp"]) <= 0:
+                    defeated_by_shadow = true
+                    if str(troop.get("role", "")) == "komandan":
+                        _set_status("KOMANDAN MUSUH TUMBANG! Aura komando pasukan musuh telah hilang.")
+                    else:
+                        _set_status("%s mengalahkan prajurit kerajaan musuh!" % str(attacking_shadow.get("species", "Shadow")))
             if defeated_by_shadow:
                 enemy_kingdom_troops.remove_at(troop_index)
                 continue
