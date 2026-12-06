@@ -22,6 +22,6 @@ namespace ShadowLord {
     if(!hit)return;gm.data.mana-=cost;gm.Save();nextSpecialization=Time.time+18f;
    }
   }
-  public void ShadowExtraction(){var progression=ShadowLordGameManager.Instance;if(progression==null||!progression.data.necromancerAwakened)return;var all=FindObjectsOfType<ShadowLordMonster>();ShadowLordMonster nearest=null;float best=3.5f;foreach(var m in all){float d=Vector3.Distance(transform.position,m.transform.position);if(d<best){best=d;nearest=m;}}if(nearest){var army=FindObjectOfType<ShadowArmyManager>();if(nearest.boss&&!nearest.CanBeExtracted)return;if(army&&army.ExtractMonster(nearest))Destroy(nearest.gameObject);}}
+  public void ShadowExtraction(){Debug.Log("Defeat a monster to automatically raise its shadow. No manual extraction needed.");}
  }
 }
