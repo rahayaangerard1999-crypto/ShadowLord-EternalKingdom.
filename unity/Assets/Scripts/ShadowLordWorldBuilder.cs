@@ -13,7 +13,7 @@ namespace ShadowLord {
     else {var rock=GameObject.CreatePrimitive(PrimitiveType.Sphere);rock.name="Demon Realm Obsidian";rock.transform.position=p+Vector3.up*1.5f;rock.transform.localScale=new Vector3(3,3,3);rock.GetComponent<Renderer>().sharedMaterial=glow;}
    }
    var portal=GameObject.CreatePrimitive(PrimitiveType.Cylinder);portal.name=wm.zones[i].name+" Gate";portal.transform.position=c+new Vector3(0,1, -42);portal.transform.localScale=new Vector3(5,.5f,5);portal.GetComponent<Renderer>().sharedMaterial=glow;
-   var spawner=new GameObject(wm.zones[i].name+" Monster Spawner");spawner.transform.position=c;spawner.AddComponent<ShadowLordMonsterSpawner>().maxMonsters=6;
+   var spawner=new GameObject(wm.zones[i].name+" Monster Spawner");spawner.transform.position=c;var spawn=spawner.AddComponent<ShadowLordMonsterSpawner>();spawn.maxMonsters=6;spawn.zoneLevel=wm.zones[i].monsterLevel;spawn.bossId=i==1?"wolf_boss":i==2?"skeleton_guardian":i==3?"abyss_demon":i==4?"kingdom_guardian":"demon_king";
   }
  }
 }
