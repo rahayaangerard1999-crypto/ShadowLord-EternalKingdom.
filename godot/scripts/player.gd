@@ -18,7 +18,7 @@ var _attack_time: float = 0.0
 
 func _ready() -> void:
     player_camera.current = is_local
-    CharacterVisual.build(self, "Warrior", 1.0, not is_local)
+    CharacterVisual.build(self, "Necromancer", 1.0, not is_local)
 
 func _process(delta: float) -> void:
     _attack_time = maxf(0.0, _attack_time - delta)
