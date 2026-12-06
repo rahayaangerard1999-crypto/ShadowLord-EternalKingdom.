@@ -255,10 +255,18 @@ func _draw_forest_edges() -> void:
         draw_rect(Rect2(p + Vector2(5, -24), Vector2(5, 4)), Color("#1b382b"))
         draw_rect(Rect2(p + Vector2(-2, -2), Vector2(4, 17)), Color("#36291f"))
 
+func _draw_ground_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
+    # Godot CanvasItem has no draw_ellipse helper; approximate soft ground shadows with a polygon.
+    var points := PackedVector2Array()
+    for i in range(20):
+        var angle := TAU * float(i) / 20.0
+        points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
+    draw_colored_polygon(points, color)
+
 func _draw_slime(p: Vector2) -> void:
     var bob := sin(world_time * 4.0 + p.x * 0.07) * 2.0
     var body := p + Vector2(0, bob)
-    draw_ellipse(body + Vector2(0, 0), Vector2(12, 4), Color("#17251f"))
+    _draw_ground_ellipse(body + Vector2(0, 0), Vector2(12, 4), Color("#17251f"))
     draw_rect(Rect2(body + Vector2(-10, -9), Vector2(20, 10)), Color("#263c35"))
     draw_rect(Rect2(body + Vector2(-9, -15), Vector2(18, 12)), Color("#5f925c"))
     draw_rect(Rect2(body + Vector2(-7, -17), Vector2(14, 5)), Color("#8bbd70"))
@@ -271,7 +279,7 @@ func _draw_player(p: Vector2) -> void:
     var player_tint := Color("#a98be5") if hit_flash > 0.0 else Color("#69519a")
     var bob := absf(sin(movement_phase)) * 2.0 if movement_phase > 0.0 else 0.0
     var body := p + Vector2(0, -bob)
-    draw_ellipse(p + Vector2(0, 2), Vector2(11, 4), Color("#10151c"))
+    _draw_ground_ellipse(p + Vector2(0, 2), Vector2(11, 4), Color("#10151c"))
     draw_rect(Rect2(body + Vector2(-7, -18), Vector2(14, 17)), Color("#302b42"))
     draw_rect(Rect2(body + Vector2(-6, -24), Vector2(12, 8)), Color("#c7a17d"))
     draw_rect(Rect2(body + Vector2(-7, -29), Vector2(14, 6)), Color("#252331"))
