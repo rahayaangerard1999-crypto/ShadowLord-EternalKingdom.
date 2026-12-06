@@ -1,0 +1,165 @@
+extends Node3D
+class_name ShadowMonster
+signal defeated(monster: Node3D, killer: Node)
+@export var species := "Forest Slime"
+@export var faction := "slime"
+@export var level := 1
+@export var max_hp := 55
+@export var attack_damage := 7
+@export var xp_reward := 28
+@export var coin_reward := 6
+@export var is_boss := false
+@export var can_be_shadow := true
+var hp := 55
+var hunger := 100.0
+var home_position := Vector3.ZERO
+var target: Node3D
+var attack_clock := 0.0
+var think_clock := 0.0
+var breed_clock := 0.0
+var poison_clock := 0.0
+var poison_damage := 0
+var poison_source: Node
+var _body: MeshInstance3D
+
+func _ready() -> void:
+	add_to_group("monsters")
+	hp = max_hp
+	home_position = global_position
+	breed_clock = randf_range(30.0, 65.0)
+	_build_visual()
+
+func _process(delta: float) -> void:
+	attack_clock = maxf(0.0, attack_clock - delta)
+	think_clock -= delta
+	hunger = maxf(0.0, hunger - delta * 0.12)
+	poison_clock -= delta
+	if poison_clock <= 0.0 and poison_damage > 0:
+		take_damage(poison_damage, poison_source)
+		poison_clock = 1.0
+	if think_clock <= 0.0:
+		think_clock = 0.7
+		_choose_target()
+	_ecology(delta)
+	if is_instance_valid(target):
+		var distance := global_position.distance_to(target.global_position)
+		if distance > 1.7:
+			var direction := (target.global_position - global_position).normalized()
+			global_position += direction * (1.1 + minf(1.8, level * 0.025)) * delta
+			look_at(Vector3(target.global_position.x, global_position.y, target.global_position.z))
+		elif attack_clock <= 0.0:
+			attack_clock = 1.8
+			if target.is_in_group("monsters") and target.has_method("take_damage"):
+				target.take_damage(maxi(1, attack_damage), self)
+			elif target.is_in_group("players"):
+				PlayerProgression.take_damage(attack_damage)
+
+func _choose_target() -> void:
+	target = null
+	var best := 9.0 if not is_boss else 20.0
+	for candidate in get_tree().get_nodes_in_group("monsters"):
+		if candidate == self or not is_instance_valid(candidate):
+			continue
+		var other := candidate as Node3D
+		if other == null:
+			continue
+		var other_faction := str(other.get("faction"))
+		if other_faction != faction and global_position.distance_to(other.global_position) < best:
+			target = other
+			best = global_position.distance_to(other.global_position)
+	var player := get_tree().get_first_node_in_group("players") as Node3D
+	if is_instance_valid(player) and global_position.distance_to(player.global_position) < best + 4.0:
+		target = player
+
+func _ecology(delta: float) -> void:
+	if hunger < 25.0 and target == null:
+		var food := _nearest_other_monster()
+		if food != null:
+			target = food
+	if hunger <= 0.0:
+		take_damage(1, null)
+	breed_clock -= delta
+	if breed_clock <= 0.0 and hunger > 65.0 and level >= 2 and get_tree().get_nodes_in_group("monsters").size() < 35:
+		breed_clock = randf_range(60.0, 100.0)
+		_reproduce()
+
+func _nearest_other_monster() -> Node3D:
+	var nearest: Node3D
+	var best := 18.0
+	for candidate in get_tree().get_nodes_in_group("monsters"):
+		if candidate == self or not is_instance_valid(candidate) or str(candidate.get("faction")) != faction:
+			continue
+		var node := candidate as Node3D
+		var d := global_position.distance_to(node.global_position)
+		if d < best:
+			best = d
+			nearest = node
+	return nearest
+
+func _reproduce() -> void:
+	var child := ShadowMonster.new()
+	child.species = species
+	child.faction = faction
+	child.level = maxi(1, level - 1)
+	child.max_hp = maxi(20, int(max_hp * 0.65))
+	child.attack_damage = maxi(2, int(attack_damage * 0.7))
+	child.xp_reward = xp_reward
+	child.coin_reward = coin_reward
+	get_parent().add_child(child)
+	child.global_position = global_position + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
+	hunger -= 25.0
+
+func take_damage(amount: int, source: Node = null) -> void:
+	if hp <= 0:
+		return
+	hp -= maxi(1, amount)
+	if hp <= 0:
+		hp = 0
+		_die(source)
+
+func apply_poison(source: Node, damage: int, duration: float) -> void:
+	poison_source = source
+	poison_damage = maxi(1, damage)
+	poison_clock = 1.0
+
+func _die(source: Node) -> void:
+	if source != null and source.is_in_group("players"):
+		PlayerProgression.add_xp(xp_reward)
+		PlayerProgression.add_gold(coin_reward)
+		PlayerProgression.add_item(_drop_id(), 1)
+		if PlayerProgression.awakened and can_be_shadow:
+			var army := get_tree().get_first_node_in_group("shadow_army")
+			if army != null and army.has_method("raise_shadow"):
+				army.raise_shadow(species, faction, level, max_hp)
+	defeated.emit(self, source)
+	queue_free()
+
+func _drop_id() -> String:
+	match faction:
+		"beast": return "beast_material"
+		"undead": return "bone_fragment"
+		"demon": return "demon_core"
+		_: return "slime_gel"
+
+func _build_visual() -> void:
+	_body = MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.7 if not is_boss else 1.25
+	sphere.height = 1.3 if not is_boss else 2.4
+	_body.mesh = sphere
+	var mat := StandardMaterial3D.new()
+	match faction:
+		"beast": mat.albedo_color = Color(0.32, 0.38, 0.25)
+		"undead": mat.albedo_color = Color(0.68, 0.72, 0.65)
+		"demon": mat.albedo_color = Color(0.45, 0.10, 0.16)
+		_: mat.albedo_color = Color(0.12, 0.72, 0.50)
+	mat.roughness = 0.55
+	_body.material_override = mat
+	_body.position.y = 0.75 if not is_boss else 1.25
+	add_child(_body)
+	var label := Label3D.new()
+	label.text = "%s Lv.%d" % [species, level]
+	label.position.y = 1.8 if not is_boss else 2.8
+	label.font_size = 22
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(label)
