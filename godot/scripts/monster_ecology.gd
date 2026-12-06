@@ -22,6 +22,7 @@ var poison_damage := 0
 var poison_source: Node
 var poison_remaining := 0.0
 var hunt_xp := 0
+var evolution_stage := 0
 var _body: MeshInstance3D
 
 func _ready() -> void:
@@ -67,6 +68,7 @@ func _process(delta: float) -> void:
 						max_hp += 8
 						attack_damage += 2
 						hp = min(max_hp, hp + 8)
+						_evolve_if_ready()
 			elif target.is_in_group("shadows"):
 				var army := get_tree().get_first_node_in_group("shadow_army")
 				if army != null:
@@ -141,6 +143,36 @@ func _reproduce() -> void:
 	get_parent().add_child(child)
 	child.global_position = global_position + Vector3(randf_range(-2.5, 2.5), 0, randf_range(-2.5, 2.5))
 	hunger -= 25.0
+
+func _evolve_if_ready() -> void:
+	var next_stage := 0
+	if level >= 10:
+		next_stage = 2
+	elif level >= 5:
+		next_stage = 1
+	if next_stage <= evolution_stage:
+		return
+	evolution_stage = next_stage
+	max_hp = int(round(float(max_hp) * 1.35))
+	attack_damage = int(round(float(attack_damage) * 1.3))
+	hp = max_hp
+	match faction:
+		"beast":
+			species = "Dire " + species if evolution_stage == 1 else "Ancient " + species
+		"undead":
+			species = "Armored " + species if evolution_stage == 1 else "Death Knight"
+		"demon":
+			species = "Greater " + species if evolution_stage == 1 else "Abyssal " + species
+		_:
+			species = "Elder " + species if evolution_stage == 1 else "Primal " + species
+	if is_instance_valid(_body):
+		var material := _body.material_override as StandardMaterial3D
+		if material != null:
+			material.emission_enabled = true
+			material.emission = material.albedo_color * 0.45
+		var labels := get_children().filter(func(child): return child is Label3D)
+		if not labels.is_empty():
+			(labels[0] as Label3D).text = "%s Lv.%d" % [species, level]
 
 func take_damage(amount: int, source: Node = null) -> void:
 	if hp <= 0:
