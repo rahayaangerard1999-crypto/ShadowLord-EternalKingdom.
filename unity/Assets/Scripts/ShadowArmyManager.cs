@@ -4,7 +4,7 @@ namespace ShadowLord {
  public sealed class ShadowArmyManager:MonoBehaviour {
   public enum Formation { Follow, Guard, Hunt }
   public enum ShadowRarity { Common, Rare, Epic, Legendary, Mythic }
-  [System.Serializable] public class Shadow { public string monsterName; public int level=1; public int hp=100; public int xp; public bool dead; public bool bossShadow; public GameObject visual; [System.NonSerialized] public float attackTimer; [System.NonSerialized] public ShadowLordMonster target; public int evolutionStage; [System.NonSerialized] public float skillTimer; }
+  [System.Serializable] public class Shadow { public string monsterName; public int level=1; public int hp=100; public int xp; public bool dead; public bool bossShadow; public ShadowRarity rarity; public float powerMultiplier=1f; public GameObject visual; [System.NonSerialized] public float attackTimer; [System.NonSerialized] public ShadowLordMonster target; public int evolutionStage; [System.NonSerialized] public float skillTimer; }
   public List<Shadow> army=new List<Shadow>(); public bool autoFarm=true; public Formation formation=Formation.Hunt; public float patrolRadius=24f; public int materials; Vector3 home; Transform player;
   void Start(){var p=GameObject.FindGameObjectWithTag("Player");player=p?p.transform:transform;home=player.position;}
   public bool ExtractMonster(string monsterName,int level=1){if(army.Count>=12)return false;var s=new Shadow{monsterName=monsterName,level=level,hp=80+level*12};AssignRarity(s);s.hp=Mathf.RoundToInt(s.hp*s.powerMultiplier);s.visual=ShadowLordBootstrap.BuildHumanoid("Undead "+monsterName,home+Random.insideUnitSphere*2f,false);Tint(s.visual);if(s.visual)s.visual.transform.localScale*=RarityScale(s.rarity);army.Add(s);return true;}
