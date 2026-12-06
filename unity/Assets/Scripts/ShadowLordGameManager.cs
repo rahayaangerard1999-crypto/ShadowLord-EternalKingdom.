@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 namespace ShadowLord {
- [Serializable] public class PlayerSaveData { public string playerName="Necromancer"; public int level=1,xp=0,coins=250; public int hp=100,maxHp=100,mana=100,maxMana=100; public int slimeGel=0,wolfFang=0,ironOre=0,herbs=3,abyssSigils=0; public string equippedWeapon=""; public string equippedArmor=""; public string equippedAccessory=""; public int skillPoints=0,darkMagicRank=0,soulMagicRank=0,shadowSummoningRank=0; public int weaponUpgrade=0,armorUpgrade=0; public List<string> completedQuests=new List<string>(); public string activeQuestId=""; public int activeQuestKills=0; }
+ [Serializable] public class PlayerSaveData { public string playerName="Necromancer"; public int level=1,xp=0,coins=250; public int hp=100,maxHp=100,mana=100,maxMana=100; public int slimeGel=0,wolfFang=0,ironOre=0,herbs=3,abyssSigils=0; public string equippedWeapon=""; public string equippedArmor=""; public string equippedAccessory=""; public int skillPoints=0,darkMagicRank=0,soulMagicRank=0,shadowSummoningRank=0; public int weaponUpgrade=0,armorUpgrade=0; public List<string> completedQuests=new List<string>(); public string activeQuestId=""; public int activeQuestKills=0; public List<string> completedHiddenQuests=new List<string>(); public string activeHiddenQuestId=""; public int activeHiddenQuestKills=0; }
  public sealed class ShadowLordGameManager:MonoBehaviour {
   public static ShadowLordGameManager Instance {get;private set;} public PlayerSaveData data=new PlayerSaveData();
   public int XpToNext=>100+data.level*60;
