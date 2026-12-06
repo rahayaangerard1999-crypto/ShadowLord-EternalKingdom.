@@ -1,17 +1,20 @@
 # ShadowLord: Eternal Kingdom — Unity 6
 
-Primary engine: Unity 6 (6000.0.32f1), Android target. This folder is the active Unity migration project.
+Primary engine: Unity 6 (6000.0.32f1), Android landscape target. This folder is the active Unity migration project.
 
-## Current prototype systems
-- Runtime starter scene bootstrap and Shadow Village blockout.
-- Third-person Necromancer controller, touch movement and camera drag.
-- Basic attack and shadow-extraction mobile buttons.
-- Basic monster spawner and enemy chase/attack/health/reward loop.
-- Local player level/XP/coins/material inventory save using PlayerPrefs.
-- Starter quest chain and map unlock conditions.
-- Shadow roster prototype with bounded patrol and permanent removal when a shadow is killed.
-- Placeholder generated ambient audio.
-- Unity Editor menu: **ShadowLord → Generate Shadow Village Scene** creates the first scene and adds it to Build Settings; it also sets Android app identity and orientation.
+## Implemented development prototype systems
+- Unity Editor menu **ShadowLord → Generate Shadow Village Scene** creates the starter scene and adds it to Build Settings.
+- Title screen with an offline guest Necromancer entry point (not account login).
+- Shadow Village blockout and five additional region blockouts: Whispering Forest, Cursed Cemetery, Abyss Dungeon, Forgotten Kingdom, and Demon Realm.
+- Level/quest-gated region travel through portal triggers.
+- Third-person Necromancer controller, touch movement, camera drag, and mobile action buttons.
+- Basic attack, Soul Bolt, Dark Nova, healing consumable, and shadow auto-hunt toggle.
+- Monster chase/attack/health/reward loop, regional monster spawns, and boss prototypes.
+- EXP, level progression, HP/MP, coins, material inventory, death penalty and town respawn.
+- Local quest chain, quest progress and map unlock requirements.
+- Shadow extraction that clones the defeated monster's visible form, purple tint, bounded auto-hunting, and permanent removal when killed.
+- Local save data through PlayerPrefs.
+- Generated ambient placeholder audio.
 
 ## Open the project
 1. Install Unity Hub and Unity Editor 6000.0.32f1 with Android Build Support, Android SDK & NDK tools, and OpenJDK.
@@ -19,11 +22,11 @@ Primary engine: Unity 6 (6000.0.32f1), Android target. This folder is the active
 3. Wait for script compilation.
 4. Use **ShadowLord → Generate Shadow Village Scene**.
 5. Open `Assets/Scenes/ShadowVillage.unity` and press Play.
-6. Set Android as the build platform and create an APK after fixing any editor/compiler issues.
+6. Select Android as the build platform and create an APK after resolving any editor/compiler issues.
 
-## Important limitations — not a finished MMORPG
-This is a code foundation and early playable prototype only. It has not yet been compiled or tested in Unity Editor or on an Android device. Scene generation, runtime behavior, UI layout, input, save/load, performance, and Android export still require verification.
+## Important status
+This is an expanding gameplay prototype, **not a finished MMORPG and not yet a verified APK**. No Unity Editor compile, Play Mode test, Android device test, performance test, or release build has been run in this environment. The source-level checks performed so far only verify file presence and balanced braces/parentheses; they do not prove Unity compilation.
 
-The following production features are not complete: real login/registration and account security; server-authoritative persistent multiplayer; complete world/map geometry and portals; finished humanoid/monster models and animation; full combat/skills/boss AI; complete shadow AI and safe auto-farming; equipment and item UI; trading/economy; guilds/party/chat; events; cinematic login/character selection; polished UI; authored soundtrack/SFX; analytics, anti-cheat, QA and release pipeline.
+Still required for a complete release: real account registration/login; secure server-authoritative multiplayer and persistent shared world; finished character/monster/NPC models and animation; polished environments and VFX; full combat balance and boss patterns; complete shadow command/formation and farming rules; equipment, inventory UI and crafting; player-to-player trading and economy; guilds, parties, chat and events; character selection; authored soundtrack and sound effects; anti-cheat, QA, device optimization, production backend deployment, and signed Android release.
 
-Procedural primitive meshes and generated ambient tones are placeholders, not final art/audio. The legacy `godot/` folder remains only as a migration reference; new game development belongs in Unity.
+Procedural primitives, placeholder enemy shapes and generated ambient tones are temporary scaffolding, not final art/audio. The legacy `godot/` directory remains only as a migration reference; active client development belongs in Unity.
