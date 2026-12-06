@@ -289,17 +289,46 @@ func _draw_food_patches() -> void:
         draw_rect(Rect2(p + Vector2(5, -5), Vector2(3, 3)), Color("#b64c55"))
 
 func _draw_slime(p: Vector2, growth: float = 1.0) -> void:
+    # Layered pixel silhouette: darker underside, rounded body, wet highlights and readable face.
     var bob := sin(world_time * 4.0 + p.x * 0.07) * 2.0
     var body := p + Vector2(0, bob)
-    var size := Vector2(20, 1) * growth
-    _draw_ground_ellipse(p, Vector2(12, 4) * growth, Color("#17251f"))
-    draw_rect(Rect2(body + Vector2(-10, -9) * growth, size * Vector2(1.0, 0.5)), Color("#263c35"))
-    draw_rect(Rect2(body + Vector2(-9, -15) * growth, size * Vector2(0.9, 0.6)), Color("#5f925c"))
-    draw_rect(Rect2(body + Vector2(-7, -17) * growth, size * Vector2(0.7, 0.25)), Color("#8bbd70"))
-    draw_rect(Rect2(body + Vector2(-6, -14) * growth, Vector2(4, 2) * growth), Color("#a9d58a"))
-    draw_rect(Rect2(body + Vector2(-4, -11) * growth, Vector2(2, 3) * growth), Color("#18251f"))
-    draw_rect(Rect2(body + Vector2(3, -11) * growth, Vector2(2, 3) * growth), Color("#18251f"))
-    draw_rect(Rect2(body + Vector2(-1, -7) * growth, Vector2(3, 1) * growth), Color("#34553c"))
+    var pulse := 1.0 + sin(world_time * 2.3 + p.y * 0.11) * 0.025
+    var scale_factor := growth * pulse
+    _draw_ground_ellipse(p + Vector2(0, 1), Vector2(13, 4) * growth, Color("#17251f"))
+    var silhouette := PackedVector2Array([
+        body + Vector2(-12, -5) * scale_factor,
+        body + Vector2(-11, -12) * scale_factor,
+        body + Vector2(-7, -17) * scale_factor,
+        body + Vector2(-2, -19) * scale_factor,
+        body + Vector2(5, -18) * scale_factor,
+        body + Vector2(10, -13) * scale_factor,
+        body + Vector2(12, -6) * scale_factor,
+        body + Vector2(9, -2) * scale_factor,
+        body + Vector2(-8, -2) * scale_factor
+    ])
+    draw_colored_polygon(silhouette, Color("#31563d"))
+    draw_polyline(PackedVector2Array([silhouette[0], silhouette[1], silhouette[2], silhouette[3], silhouette[4], silhouette[5], silhouette[6]]), Color("#182f29"), 2.0)
+    draw_colored_polygon(PackedVector2Array([
+        body + Vector2(-9, -10) * scale_factor,
+        body + Vector2(-6, -16) * scale_factor,
+        body + Vector2(-1, -17) * scale_factor,
+        body + Vector2(3, -15) * scale_factor,
+        body + Vector2(0, -11) * scale_factor,
+        body + Vector2(-5, -9) * scale_factor
+    ]), Color("#659b60"))
+    draw_colored_polygon(PackedVector2Array([
+        body + Vector2(-6, -16) * scale_factor,
+        body + Vector2(-2, -18) * scale_factor,
+        body + Vector2(2, -17) * scale_factor,
+        body + Vector2(-1, -15) * scale_factor
+    ]), Color("#a5cb78"))
+    draw_rect(Rect2(body + Vector2(-7, -12) * scale_factor, Vector2(3, 2) * scale_factor), Color("#c0dc91"))
+    draw_rect(Rect2(body + Vector2(-5, -10) * scale_factor, Vector2(2, 3) * scale_factor), Color("#14251f"))
+    draw_rect(Rect2(body + Vector2(3, -10) * scale_factor, Vector2(2, 3) * scale_factor), Color("#14251f"))
+    draw_rect(Rect2(body + Vector2(-4, -10) * scale_factor, Vector2(1, 1) * scale_factor), Color("#e5edc0"))
+    draw_rect(Rect2(body + Vector2(4, -10) * scale_factor, Vector2(1, 1) * scale_factor), Color("#e5edc0"))
+    draw_line(body + Vector2(-1, -6) * scale_factor, body + Vector2(2, -6) * scale_factor, Color("#244331"), 1.0)
+    draw_rect(Rect2(body + Vector2(7, -5) * scale_factor, Vector2(2, 2) * scale_factor), Color("#8fbd69"))
 
 func _process_slime_reproduction(delta: float) -> void:
     slime_reproduction_timer = maxf(0.0, slime_reproduction_timer - delta)
