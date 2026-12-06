@@ -44,3 +44,12 @@ The world also contains three hidden quest shrines: Echoes Beneath the Roots (le
 - Victory claims Ashen Frontier, awards 750 Guild EXP, 600 coins, and 8 Iron Ore, and increments war wins and medals. Defeats are recorded.
 - The Ashen Frontier outpost banner changes appearance when the local guild owns the territory.
 - This is not online PvP: there are no real player guilds, invites, shared roster, territory persistence across accounts, or live siege battles. Those require an authoritative multiplayer backend.
+
+
+## New primary direction: Desa Pemutih Open World Survival MMORPG
+
+The current design target is now an open-world survival MMORPG. New characters begin as unclassed Adventurers in **Desa Pemutih**, farm and survive until they earn a class awakening (target level 10 plus a hunter trial), then continue farming to improve gear and survive dangerous monsters and hostile players. Initial class choices: Warrior, Mage, Archer, Assassin, and Necromancer. Necromancer-only Shadow Army features unlock only after choosing that class.
+
+The world is intended to be one continuous traversable land: normal region travel should use roads and wilderness, not portal teleports. Villages are safe zones; PvP is reserved for clearly marked wilderness/contested areas. Real player combat, shared guild wars, and persistent shared territories require an authoritative online backend. Until then, hostile player encounters can only be simulated by AI.
+
+Detailed design and implementation order: [docs/OPEN_WORLD_SURVIVAL_DESIGN.md](docs/OPEN_WORLD_SURVIVAL_DESIGN.md). This is the new target design, not a claim that the current prototype already implements it.
