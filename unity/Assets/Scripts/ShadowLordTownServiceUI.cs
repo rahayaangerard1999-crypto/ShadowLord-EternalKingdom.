@@ -13,7 +13,7 @@ namespace ShadowLord {
    merchantGroup=MakeGroup("Merchant Trade");smithGroup=MakeGroup("Blacksmith Forge");
    string[] ids={"slime_gel","wolf_fang","iron_ore","healing_herb","abyss_sigil","shadow_staff","bone_armor","soul_ring","abyss_staff","abyss_armor","abyss_amulet"};
    string[] labels={"SELL ALL SLIME GEL","SELL ALL WOLF FANGS","SELL ALL IRON ORE","SELL ALL HERBS","SELL ALL ABYSS SIGILS","SELL ALL SHADOW STAFFS","SELL ALL BONE ARMOR","SELL ALL SOUL RINGS","SELL ALL ABYSS STAFFS","SELL ALL ABYSS ARMOR","SELL ALL ABYSS AMULETS"};
-   for(int i=0;i<ids.Length;i++){string id=ids[i];int row=i;float top=.96f-row*.082f;MakeButton(merchantGroup.transform,labels[i],new Vector2(.08f,top-.075f),new Vector2(.92f,top),()=>Sell(id));}
+   for(int i=0;i<ids.Length;i++){string id=ids[i];int row=i%6;int col=i/6;float top=.96f-row*.155f;float left=col==0?.04f:.52f;float right=col==0?.48f:.96f;MakeButton(merchantGroup.transform,labels[i],new Vector2(left,top-.14f),new Vector2(right,top),()=>Sell(id));}
    MakeButton(smithGroup.transform,"UPGRADE WEAPON",new Vector2(.08f,.58f),new Vector2(.92f,.78f),()=>Upgrade("weapon"));
    MakeButton(smithGroup.transform,"UPGRADE ARMOR",new Vector2(.08f,.34f),new Vector2(.92f,.54f),()=>Upgrade("armor"));
    MakeText(smithGroup.transform,"Enhancements consume monster-dropped Iron Ore and coins. Maximum +5.",new Vector2(.08f,.08f),new Vector2(.92f,.28f),14);
