@@ -892,7 +892,46 @@ func _process_wild_monsters(delta: float) -> void:
                 player_hp = PlayerProgression.hp
                 hit_flash = 0.18
                 _set_status("%s menyerang! HP %d/%d" % [str(monster["species"]), player_hp, player_max_hp])
+        elif str(monster["species"]) == "Dread Wolf":
+            var prey_index := -1
+            var prey_distance := 3.8
+            for slime_index in range(slimes.size()):
+                var prey_range: float = position.distance_to(slimes[slime_index])
+                if prey_range < prey_distance:
+                    prey_distance = prey_range
+                    prey_index = slime_index
+            if prey_index >= 0:
+                var prey_position: Vector2 = slimes[prey_index]
+                if prey_distance > 0.75:
+                    position += (prey_position - position).normalized() * float(monster["speed"]) * 1.15 * delta
+                elif float(monster["cooldown"]) <= 0.0:
+                    monster["cooldown"] = 2.1
+                    slime_hp[prey_index] = maxi(0, int(slime_hp[prey_index]) - 6)
+                    if slime_hp[prey_index] <= 0:
+                        _remove_slime(prey_index)
+                        monster["hp"] = mini(int(monster["max_hp"]), int(monster["hp"]) + 8)
+                        _set_status("Dread Wolf memangsa Forest Slime di Hutan Barat.")
+            else:
+                monster["wander"] = float(monster.get("wander", 0.0)) + delta
+                if float(monster["wander"]) >= 3.2:
+                    monster["wander"] = 0.0
+                    var drift := Vector2(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
+                    var candidate := position + drift
+                    if candidate.distance_to(home) <= 3.2:
+                        position = candidate
         else:
+            var pack_center := Vector2.ZERO
+            var pack_count := 0
+            for pack_member in wild_monsters:
+                if str(pack_member.get("species", "")) == str(monster["species"]) and pack_member != monster:
+                    var member_position: Vector2 = pack_member["position"]
+                    if member_position.distance_to(position) <= 5.0:
+                        pack_center += member_position
+                        pack_count += 1
+            if pack_count > 0:
+                pack_center /= float(pack_count)
+                if position.distance_to(pack_center) > 1.8:
+                    position = position.move_toward(pack_center, float(monster["speed"]) * delta * 0.65)
             monster["wander"] = float(monster.get("wander", 0.0)) + delta
             if float(monster["wander"]) >= 3.2:
                 monster["wander"] = 0.0
