@@ -24,7 +24,7 @@ namespace ShadowLord {
   public bool EquipItem(string slot,string id){if(slot=="weapon"&&(id=="shadow_staff"||id=="abyss_staff"))data.equippedWeapon=id;else if(slot=="armor"&&(id=="bone_armor"||id=="abyss_armor"))data.equippedArmor=id;else if(slot=="accessory"&&(id=="soul_ring"||id=="abyss_amulet"))data.equippedAccessory=id;else return false;Save();return true;}
   public bool SellLoot(string id,int amount){
    if(amount<=0)return false;int owned=0,price=0;
-   switch(id){case "slime_gel":owned=data.slimeGel;price=4;break;case "wolf_fang":owned=data.wolfFang;price=12;break;case "iron_ore":owned=data.ironOre;price=18;break;case "healing_herb":owned=data.herbs;price=8;break;case "abyss_sigil":owned=data.abyssSigils;price=150;break;default:return false;}
+   switch(id){case "slime_gel":owned=data.slimeGel;price=4;break;case "wolf_fang":owned=data.wolfFang;price=12;break;case "iron_ore":owned=data.ironOre;price=18;break;case "healing_herb":owned=data.herbs;price=8;break;case "abyss_sigil":owned=data.abyssSigils;price=150;break;case "shadow_staff":owned=data.shadowStaffLoot;price=60;break;case "bone_armor":owned=data.boneArmorLoot;price=70;break;case "soul_ring":owned=data.soulRingLoot;price=90;break;case "abyss_staff":owned=data.abyssStaffLoot;price=300;break;case "abyss_armor":owned=data.abyssArmorLoot;price=320;break;case "abyss_amulet":owned=data.abyssAmuletLoot;price=350;break;default:return false;}
    if(owned<amount)return false;
    switch(id){case "slime_gel":data.slimeGel-=amount;break;case "wolf_fang":data.wolfFang-=amount;break;case "iron_ore":data.ironOre-=amount;break;case "healing_herb":data.herbs-=amount;break;case "abyss_sigil":data.abyssSigils-=amount;break;}
    data.coins+=price*amount;Save();return true;
@@ -32,6 +32,15 @@ namespace ShadowLord {
   public bool SellAllLoot(string id){
    int amount=0;switch(id){case "slime_gel":amount=data.slimeGel;break;case "wolf_fang":amount=data.wolfFang;break;case "iron_ore":amount=data.ironOre;break;case "healing_herb":amount=data.herbs;break;case "abyss_sigil":amount=data.abyssSigils;break;}
    return amount>0&&SellLoot(id,amount);
+  }
+  public bool EquipLoot(string slot,string id){
+   if(slot=="weapon"&&id=="shadow_staff"&&data.shadowStaffLoot>0){data.shadowStaffLoot--;data.equippedWeapon=id;}
+   else if(slot=="weapon"&&id=="abyss_staff"&&data.abyssStaffLoot>0){data.abyssStaffLoot--;data.equippedWeapon=id;}
+   else if(slot=="armor"&&id=="bone_armor"&&data.boneArmorLoot>0){data.boneArmorLoot--;data.equippedArmor=id;}
+   else if(slot=="armor"&&id=="abyss_armor"&&data.abyssArmorLoot>0){data.abyssArmorLoot--;data.equippedArmor=id;}
+   else if(slot=="accessory"&&id=="soul_ring"&&data.soulRingLoot>0){data.soulRingLoot--;data.equippedAccessory=id;}
+   else if(slot=="accessory"&&id=="abyss_amulet"&&data.abyssAmuletLoot>0){data.abyssAmuletLoot--;data.equippedAccessory=id;}
+   else return false;Save();return true;
   }
   public bool BuyItem(string id,int price){if(price<0||data.coins<price)return false;switch(id){case "healing_herb":case "slime_gel":case "wolf_fang":case "iron_ore":case "abyss_sigil":break;default:return false;}data.coins-=price;AddItem(id,1);Save();return true;}
   public bool UpgradeEquipped(string slot){int rank=slot=="weapon"?data.weaponUpgrade:slot=="armor"?data.armorUpgrade:-1;if(rank<0||rank>=5)return false;if(slot=="weapon"&&string.IsNullOrEmpty(data.equippedWeapon))return false;if(slot=="armor"&&string.IsNullOrEmpty(data.equippedArmor))return false;int oreCost=2+rank,coinCost=100*(rank+1);if(data.ironOre<oreCost||data.coins<coinCost)return false;data.ironOre-=oreCost;data.coins-=coinCost;if(slot=="weapon")data.weaponUpgrade++;else data.armorUpgrade++;Save();return true;}
