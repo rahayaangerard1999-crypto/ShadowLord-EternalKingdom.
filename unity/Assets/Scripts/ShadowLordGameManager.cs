@@ -14,7 +14,8 @@ namespace ShadowLord {
   public float DarkMagicMultiplier=>1f+data.darkMagicRank*.12f; public int SoulBoltCost=>Mathf.Max(5,15-data.soulMagicRank*2); public int DarkNovaCost=>Mathf.Max(12,35-data.soulMagicRank*3); public int MaxShadowSlots=>12+data.shadowSummoningRank; public float ShadowPowerMultiplier=>1f+data.shadowSummoningRank*.10f;
   void Awake(){if(Instance!=null&&Instance!=this){Destroy(gameObject);return;}Instance=this;Load();}
   void Update(){if(data.hp<=0){data.hp=data.maxHp/2;data.mana=data.maxMana/2;data.coins=Mathf.Max(0,data.coins-data.coins/10);var player=GameObject.FindGameObjectWithTag("Player");if(player)player.transform.position=new Vector3(0,0,5);Save();}}
-  public bool IsNecromancerAwakened=>data!=null&&data.necromancerAwakened;\n  public void AddXp(int amount){data.xp+=Mathf.Max(0,amount);while(data.xp>=XpToNext){data.xp-=XpToNext;data.level++;data.skillPoints++;data.maxHp+=15;data.hp=data.maxHp;Debug.Log("Level up! "+data.level+" | Skill point +1");}Save();}
+  public bool IsNecromancerAwakened=>data!=null&&data.necromancerAwakened;
+  public void AddXp(int amount){data.xp+=Mathf.Max(0,amount);while(data.xp>=XpToNext){data.xp-=XpToNext;data.level++;data.skillPoints++;data.maxHp+=15;data.hp=data.maxHp;Debug.Log("Level up! "+data.level+" | Skill point +1");}Save();}
   public void AddCoins(int amount){data.coins=Mathf.Max(0,data.coins+amount);Save();}
   public void AddItem(string id,int amount){switch(id){case "slime_gel":data.slimeGel+=amount;break;case "wolf_fang":data.wolfFang+=amount;break;case "iron_ore":data.ironOre+=amount;break;case "healing_herb":data.herbs+=amount;break;case "abyss_sigil":data.abyssSigils+=amount;break;}Save();}
   public bool IsSkillBranchUnlocked(string branch){if(!data.necromancerAwakened)return false;if(branch=="dark")return true;if(branch=="soul")return data.completedQuests.Contains("forest_boss");if(branch=="shadow")return data.completedQuests.Contains("cemetery_guardian");return false;}
