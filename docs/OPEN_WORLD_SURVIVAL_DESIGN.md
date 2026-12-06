@@ -6,7 +6,7 @@ ShadowLord is a questless open-world sandbox MMORPG. There are no main quests, s
 The core loop is exploration, hunting, gathering, looting, leveling, equipping, upgrading and trading. Players build their own progression through time spent farming and choosing where to explore.
 
 ## Starting experience
-- Start as an Adventurer in Desa Pemutih.
+- Start as an Adventurer in Desa Elarion.
 - New characters begin with an empty inventory and no starting coins or consumables.
 - No quest tutorial, objective tracker, quest marker or mandatory task.
 - Necromancer awakening is available at character level 10. This is a level milestone, not a quest reward.
@@ -23,13 +23,13 @@ The core loop is exploration, hunting, gathering, looting, leveling, equipping, 
 - In online mode, players can list, buy and sell items through a shared player market. NPCs are facilitators, not an infinite source of free stock.
 
 ## World structure
-- One continuous world with roads connecting Desa Pemutih, Whispering Forest, Cursed Cemetery, Abyss frontier, Forgotten Kingdom and Demon Realm.
+- One continuous open world with roads and overlapping terrain connecting Desa Elarion, Whispering Forest, Cursed Cemetery, Abyss Frontier, Forgotten Kingdom and Demon Wastes.
 - Ordinary travel is by walking; no teleport portals between normal regions.
-- Dangerous regions are naturally gated by geography and monster strength. Level requirements can serve as warnings or dungeon access rules, never quest completion.
+- Every outdoor region is accessible from the beginning; there are no character-level locks on ordinary world regions. Danger is controlled by monster strength, elite encounters and boss power, so entering a high-level region early is possible but risky.
 - Hidden caves, resource nodes, monster nests, elites and bosses are discovered by exploration, not quest markers.
 - Monster habitats have controlled spawn caps and respawn timers. Rare bosses have longer respawn windows.
 
-## NPC roles
+## Open-world freedom\n- Desa Elarion is the only starting safe settlement. Once players leave its boundary, they can explore any outdoor region in any order.\n- Ordinary regions do not require levels, quests, keys or portal activation.\n- Players travel continuously on foot along roads and terrain; no ordinary zone-to-zone teleportation.\n- High-level areas remain dangerous through enemy strength, not invisible access restrictions.\n\n## NPC roles
 - Merchant: buys materials, consumables and unwanted equipment from players.
 - Blacksmith: upgrades and later crafts gear from gathered/looted materials.
 - Guild Master: handles guild creation, recruitment, contributions, boss hunts and offline simulated wars. Guild growth comes from hunting and contributions, not guild quests.
