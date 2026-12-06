@@ -455,8 +455,6 @@ func _draw_enemy(p: Vector2, e: Dictionary) -> void:
         draw_circle(p+Vector2(0,-78),92.0+sin(elapsed*3.0)*5.0,Color("#9c4bd4",0.13))
     draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false,boss_tint)
     var ratio := clampf(float(e.hp)/float(e.max_hp),0.0,1.0)
-    draw_rect(Rect2(p+Vector2(-31,-size.y-10),Vector2(62,7)),Color("#251b28"),true,3.0)
-    draw_rect(Rect2(p+Vector2(-31,-size.y-10),Vector2(62*ratio,7)),Color("#e65c69"),true,3.0)
     var bar_width := 92.0 if str(e.kind) == "boss" else 62.0
     draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width,7)),Color("#251b28"),true,3.0)
     draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width*ratio,7)),Color("#b85ce6") if str(e.kind) == "boss" else Color("#e65c69"),true,3.0)
