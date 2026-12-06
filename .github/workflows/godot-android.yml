@@ -3,7 +3,7 @@ name: Godot Android Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, game-foundation, godot-migration]
+    branches: [main, game-foundation, godot-migration, isometric-2d]
     paths:
       - "godot/**"
       - "backend/**"
