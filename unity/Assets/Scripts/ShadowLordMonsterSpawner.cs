@@ -2,12 +2,35 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordMonsterSpawner:MonoBehaviour {
-  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;public int bossGuardCount=3;public float bossTerritoryRadius=22f;public string dominantFaction="";public int territoryPressure;public string territoryStatus="Stable";string territoryAttackerFaction="";GameObject territoryMarker;Renderer territoryMarkerRenderer;static readonly List<ShadowLordMonsterSpawner> activeSpawners=new List<ShadowLordMonsterSpawner>();float raidTimer;readonly List<ShadowLordMonster> bossGuards=new List<ShadowLordMonster>();GameObject bossTerritoryMarker;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;float ecologyCycleTimer;float extinctionTimer;float habitatHealth=100f;bool habitatExtinct;string habitatStatus="Thriving";string habitatSaveKey;Material slimeMat,wolfMat,bossMat;
+  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;public int bossGuardCount=3;public float bossTerritoryRadius=22f;public string dominantFaction="";public int territoryPressure;public string territoryStatus="Stable";string territoryAttackerFaction="";GameObject territoryMarker;Renderer territoryMarkerRenderer;static readonly List<ShadowLordMonsterSpawner> activeSpawners=new List<ShadowLordMonsterSpawner>();float raidTimer;readonly List<ShadowLordMonster> bossGuards=new List<ShadowLordMonster>();GameObject bossTerritoryMarker;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;float ecologyCycleTimer;float extinctionTimer;float habitatHealth=100f;bool habitatExtinct;string habitatStatus="Thriving";string habitatSaveKey;GameObject habitatNest;Material slimeMat,wolfMat,bossMat;
   void OnEnable(){if(!activeSpawners.Contains(this))activeSpawners.Add(this);}
 void OnDisable(){activeSpawners.Remove(this);}
 void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
-  void Start(){if(manualWaves)return;habitatSaveKey="shadowlord_habitat_"+name+"_"+Mathf.RoundToInt(transform.position.x)+"_"+Mathf.RoundToInt(transform.position.z);LoadHabitatState();if(habitatExtinct){CreateTerritoryMarker();return;}if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId)){SpawnWorldBoss();}}CreateTerritoryMarker();}
+  void Start(){if(manualWaves)return;habitatSaveKey="shadowlord_habitat_"+name+"_"+Mathf.RoundToInt(transform.position.x)+"_"+Mathf.RoundToInt(transform.position.z);LoadHabitatState();CreateHabitatNest();if(habitatExtinct){CreateTerritoryMarker();return;}if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId)){SpawnWorldBoss();}}CreateTerritoryMarker();}
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
+  void NestPiece(Transform root,PrimitiveType type,string partName,Vector3 localPosition,Vector3 scale,Material material){var piece=Part(root,type,partName,localPosition,scale,material);var collider=piece.GetComponent<Collider>();if(collider!=null)Destroy(collider);}
+  void CreateHabitatNest(){
+   if(habitatNest!=null)return;habitatNest=new GameObject(name+" Monster Nest");habitatNest.transform.position=transform.position;
+   string faction=string.IsNullOrEmpty(dominantFaction)?GetFactionForId(GetTerritoryMonsterId()):dominantFaction;
+   Color main=faction=="beast"?new Color(.28f,.18f,.1f):faction=="undead"?new Color(.68f,.68f,.58f):faction=="demon"?new Color(.22f,.035f,.045f):new Color(.12f,.48f,.28f);
+   Color glow=faction=="beast"?new Color(.75f,.42f,.12f):faction=="undead"?new Color(.55f,.82f,1f):faction=="demon"?new Color(1f,.12f,.035f):new Color(.22f,1f,.58f);
+   Material shell=Make(main);Material core=Make(glow);core.EnableKeyword("_EMISSION");core.SetColor("_EmissionColor",glow*1.4f);
+   NestPiece(habitatNest.transform,PrimitiveType.Cylinder,"Nest Foundation",new Vector3(0,.12f,0),new Vector3(5.5f,.24f,5.5f),shell);
+   if(faction=="beast"){
+    for(int i=0;i<4;i++){float angle=i*Mathf.PI*.5f;Vector3 p=new Vector3(Mathf.Cos(angle)*1.7f,.55f,Mathf.Sin(angle)*1.7f);var log=Part(habitatNest.transform,PrimitiveType.Capsule,"Den Timber",p,new Vector3(.28f,.32f,2.3f),shell);log.transform.localRotation=Quaternion.Euler(0,i*90f,90f);Destroy(log.GetComponent<Collider>());}
+    NestPiece(habitatNest.transform,PrimitiveType.Sphere,"Den Bedding",new Vector3(0,.38f,0),new Vector3(2.2f,.35f,2.2f),core);
+   }else if(faction=="undead"){
+    for(int i=0;i<5;i++){float angle=i*Mathf.PI*2f/5f;Vector3 p=new Vector3(Mathf.Cos(angle)*1.8f,.9f,Mathf.Sin(angle)*1.8f);NestPiece(habitatNest.transform,PrimitiveType.Capsule,"Bone Nest Spire",p,new Vector3(.22f,1.8f,.22f),shell);}
+    NestPiece(habitatNest.transform,PrimitiveType.Sphere,"Soul Ember",new Vector3(0,.55f,0),new Vector3(1.05f,.75f,1.05f),core);
+   }else if(faction=="demon"){
+    for(int i=0;i<4;i++){float angle=i*Mathf.PI*.5f;Vector3 p=new Vector3(Mathf.Cos(angle)*1.8f,.8f,Mathf.Sin(angle)*1.8f);var spike=Part(habitatNest.transform,PrimitiveType.Cube,"Abyss Nest Spike",p,new Vector3(.35f,1.7f,.35f),shell);spike.transform.localRotation=Quaternion.Euler(0,i*90f,18f);Destroy(spike.GetComponent<Collider>());}
+    NestPiece(habitatNest.transform,PrimitiveType.Sphere,"Abyss Egg",new Vector3(0,.55f,0),new Vector3(1.2f,1.1f,1.2f),core);
+   }else{
+    NestPiece(habitatNest.transform,PrimitiveType.Sphere,"Slime Nursery Pool",new Vector3(0,.35f,0),new Vector3(2.8f,.35f,2.8f),core);
+    for(int i=0;i<3;i++){float angle=i*Mathf.PI*2f/3f;Vector3 p=new Vector3(Mathf.Cos(angle)*1.5f,.7f,Mathf.Sin(angle)*1.5f);NestPiece(habitatNest.transform,PrimitiveType.Sphere,"Slime Nursery Crystal",p,new Vector3(.45f,.9f,.45f),shell);}
+   }
+   Debug.Log("MONSTER NEST CREATED: "+name+" | faction="+faction);
+  }
   void Update(){if(manualWaves)return;UpdateTerritoryRaids();if(!habitatExtinct&&worldBoss&&string.IsNullOrEmpty(bossId)==false){if(activeWorldBoss==null){ClearBossTerritory();bossRespawnTimer+=Time.deltaTime;if(bossRespawnTimer>=bossRespawnSeconds){bossRespawnTimer=0f;SpawnWorldBoss();Debug.Log("WORLD BOSS RESPAWNED: "+bossId);}}}UpdateHabitatEcology();timer+=Time.deltaTime;float spawnInterval=8f+(100f-habitatHealth)*.18f;if(habitatExtinct||habitatHealth<=0f)spawnInterval=999999f;if(timer>spawnInterval){timer=0;if(!habitatExtinct&&CountLocalMonsters()<maxMonsters)Spawn(GetTerritoryMonsterId());}}
   void UpdateHabitatEcology(){ecologyCycleTimer+=Time.deltaTime;if(ecologyCycleTimer<30f)return;ecologyCycleTimer=0f;int population=CountLocalMonsters();if(population==0)habitatHealth-=12f;else if(population<=2)habitatHealth-=7f;else if(population<=4)habitatHealth-=2f;else if(population>=Mathf.CeilToInt(maxMonsters*.75f))habitatHealth+=3f;else habitatHealth+=1f;habitatHealth=Mathf.Clamp(habitatHealth,0f,100f);
   if(habitatHealth<=0f&&population==0&&!habitatExtinct){habitatExtinct=true;extinctionTimer=0f;habitatStatus="Extinct";Debug.Log("HABITAT EXTINCTION: "+name+" | faction="+dominantFaction);}
@@ -140,7 +163,7 @@ string GetTerritoryMonsterId(){
    int lv=id=="slime"?1:wolf?Mathf.Max(3,zoneLevel):Mathf.Max(10,zoneLevel+(boss?5:0));
    int hp=id=="slime"?50:lv*(boss?300:90);
    m.Configure(id,id.Replace("_"," "),lv,hp,id=="slime"?25:lv*(boss?100:40),lv*8,id=="slime"?"slime_gel":wolf?"wolf_fang":"iron_ore",boss);
-   m.SetSpawner(this);
+   m.SetSpawner(this);m.SetNest(transform.position);
    var animator=g.AddComponent<ShadowLordMonsterAnimator>();animator.Configure(id,boss);
    if(!boss){
     int ecologyRoll=Random.Range(0,1000);
