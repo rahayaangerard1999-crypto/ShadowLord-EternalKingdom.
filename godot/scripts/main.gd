@@ -170,9 +170,6 @@ func _combat_action(action: String) -> void:
 
 
 func _try_training_dummy_hit() -> bool:
-    if training_xp_cooldown > 0.0:
-        _set_status("Latihan terlalu cepat. Tunggu sebentar.")
-        return true
     var nearest: Node3D
     var best_distance := 3.6
     for dummy in get_tree().get_nodes_in_group("training_dummies"):
@@ -184,10 +181,14 @@ func _try_training_dummy_hit() -> bool:
             nearest = dummy
     if nearest == null:
         return false
+    if training_xp_cooldown > 0.0:
+        _set_status("Latihan terlalu cepat. Tunggu sebentar.")
+        return true
     training_xp_cooldown = 1.5
     PlayerProgression.add_xp(5)
     _set_status("Pukulan latihan berhasil! +5 XP")
     return true
+
 
 func _process(delta: float) -> void:
     training_xp_cooldown = maxf(0.0, training_xp_cooldown - delta)
