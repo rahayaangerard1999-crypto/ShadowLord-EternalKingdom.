@@ -188,7 +188,7 @@ func _draw() -> void:
     for i in range(slimes.size()):
         _draw_slime(_iso(slimes[i]), float(slime_growth[i]))
     for monster in wild_monsters:
-        _draw_wild_monster(_iso(monster["position"]), str(monster["species"]))
+        _draw_wild_monster(_iso(monster["position"]), str(monster["species"]), float(monster.get("growth", 1.0)))
     for shadow in shadows:
         _draw_shadow(_iso(shadow["position"]))
     _draw_player(_iso(player_cell))
@@ -949,20 +949,37 @@ func _process_wild_monsters(delta: float) -> void:
         wild_monsters[i] = monster
 
 func _process_wild_ecology(delta: float) -> void:
-    # Population is regulated by feeding needs and breeding cooldowns, never a hard population cap.
-    for i in range(wild_monsters.size()):
+    # Growth, hunger and lifespan regulate population naturally; there is no artificial population cap.
+    for i in range(wild_monsters.size() - 1, -1, -1):
         var monster: Dictionary = wild_monsters[i]
-        monster["age"] = float(monster.get("age", 120.0)) + delta
+        var species := str(monster["species"])
+        var age := float(monster.get("age", 120.0)) + delta
+        var maturity_age := 180.0
+        var max_age := 1500.0
+        match species:
+            "Dread Wolf": max_age = 1800.0
+            "Skeleton": max_age = 2100.0
+            "Goblin Raider": max_age = 1350.0
+            "Orc Brute": max_age = 1650.0
+        var growth := clampf(age / maturity_age, 0.25, 1.0)
+        monster["age"] = age
+        monster["growth"] = growth
         monster["hunger"] = minf(100.0, float(monster.get("hunger", 10.0)) + delta * 0.32)
-        var home: Vector2 = monster.get("home", _wild_home_for_species(str(monster["species"])))
+        var home: Vector2 = monster.get("home", _wild_home_for_species(species))
         var position: Vector2 = monster["position"]
+        if age >= max_age or float(monster["hunger"]) >= 100.0:
+            wild_monsters.remove_at(i)
+            _queue_wild_respawn(species)
+            var cause := "usia tua" if age >= max_age else "kelaparan"
+            _set_status("%s mati karena %s. Habitat menunggu generasi baru." % [species, cause])
+            continue
         if float(monster["hunger"]) >= 65.0:
             if position.distance_to(home) > 0.65:
                 position = position.move_toward(home, float(monster["speed"]) * delta * 0.8)
             else:
                 monster["hunger"] = 12.0
                 monster["hp"] = mini(int(monster["max_hp"]), int(monster["hp"]) + 5)
-                _set_status("%s mencari makan di habitat %s." % [str(monster["species"]), str(monster.get("habitat", "liar"))])
+                _set_status("%s mencari makan di habitat %s." % [species, str(monster.get("habitat", "liar"))])
         monster["position"] = position
         wild_monsters[i] = monster
 
@@ -993,7 +1010,7 @@ func _process_wild_ecology(delta: float) -> void:
                     "habitat": str(stats["habitat"]), "hp": child_hp,
                     "max_hp": int(stats["hp"]), "attack": maxi(1, int(stats["attack"]) / 2),
                     "speed": float(stats["speed"]) * 0.75, "cooldown": 0.0,
-                    "wander": 0.0, "age": 0.0, "hunger": 12.0, "generation": maxi(int(parent_a.get("generation", 0)), int(parent_b.get("generation", 0))) + 1
+                    "wander": 0.0, "age": 0.0, "growth": 0.25, "hunger": 12.0, "generation": maxi(int(parent_a.get("generation", 0)), int(parent_b.get("generation", 0))) + 1
                 })
                 parent_a["hunger"] = 28.0
                 parent_b["hunger"] = 28.0
@@ -1062,10 +1079,14 @@ func _grant_wild_loot(species: String) -> void:
     PlayerProgression.add_item(reward_item, 1)
     _set_status("Loot %s: +%d Gold, +1 %s" % [species, gold_drop, reward_item.replace("_", " ").capitalize()])
 
-func _draw_wild_monster(p: Vector2, species: String) -> void:
+func _draw_wild_monster(p: Vector2, species: String, growth: float = 1.0) -> void:
     var bob := sin(world_time * 3.4 + p.x * 0.05) * 1.5
+    var scale_factor := lerpf(0.58, 1.0, clampf(growth, 0.25, 1.0))
     var body := p + Vector2(0, bob)
-    _draw_ground_ellipse(p + Vector2(0, 2), Vector2(12, 4), Color("#10151a"))
+    _draw_ground_ellipse(p + Vector2(0, 2), Vector2(12, 4) * scale_factor, Color("#10151a"))
+    # Juveniles use a smaller silhouette while retaining their species-specific appearance.
+    draw_set_transform(p, 0.0, Vector2.ONE * scale_factor)
+    body = Vector2(0, bob)
     if species.to_lower().contains("wolf"):
         draw_colored_polygon(PackedVector2Array([body + Vector2(-13, -5), body + Vector2(-10, -14), body + Vector2(-5, -12), body + Vector2(0, -18), body + Vector2(7, -13), body + Vector2(13, -8), body + Vector2(10, -2), body + Vector2(-8, -2)]), Color("#59616a"))
         draw_colored_polygon(PackedVector2Array([body + Vector2(-8, -13), body + Vector2(-12, -22), body + Vector2(-3, -16)]), Color("#737b82"))
@@ -1089,6 +1110,7 @@ func _draw_wild_monster(p: Vector2, species: String) -> void:
         draw_colored_polygon(PackedVector2Array([body + Vector2(-7, -29), body + Vector2(-13, -38), body + Vector2(-3, -31)]), Color("#9b7954"))
         draw_rect(Rect2(body + Vector2(-5, -27), Vector2(3, 2)), Color("#f0a64c"))
         draw_rect(Rect2(body + Vector2(3, -27), Vector2(3, 2)), Color("#f0a64c"))
+    draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 func _nearest_slime_index(from: Vector2) -> int:
     var best_distance := 7.0
     var best_index := -1
