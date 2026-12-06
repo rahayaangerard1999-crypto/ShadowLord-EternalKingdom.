@@ -15,7 +15,9 @@ namespace ShadowLord {
   public void SetFormation(Formation value){formation=value;if(value==Formation.Hunt)autoFarm=true;if(value==Formation.Follow)foreach(var s in army)s.target=null;}
   public void SetPatrolRadius(float radius){patrolRadius=Mathf.Clamp(radius,8f,40f);}
   public void RecallAll(){foreach(var s in army){if(s.visual)s.visual.transform.position=home;if(s.target)s.target=null;s.attackTimer=0f;}}
-  public string GetShadowKind(Shadow s){if(s==null)return "unknown";string n=s.monsterName.ToLowerInvariant();if(n.Contains("wolf"))return "wolf";if(n.Contains("skeleton")||n.Contains("guardian"))return "skeleton";if(n.Contains("slime"))return "slime";return "unknown";}\n  public string GetShadowSkill(Shadow s){switch(GetShadowKind(s)){case "wolf":return "Pounce";case "skeleton":return "Bone Cleave";case "slime":return "Venom";default:return "Dark Strike";}}\n  void Update(){
+  public string GetShadowKind(Shadow s){if(s==null)return "unknown";string n=s.monsterName.ToLowerInvariant();if(n.Contains("wolf"))return "wolf";if(n.Contains("skeleton")||n.Contains("guardian"))return "skeleton";if(n.Contains("slime"))return "slime";return "unknown";}
+  public string GetShadowSkill(Shadow s){switch(GetShadowKind(s)){case "wolf":return "Pounce";case "skeleton":return "Bone Cleave";case "slime":return "Venom";default:return "Dark Strike";}}
+  void Update(){
    home=player?player.position:home;
    if(army.Count==0)return;
    for(int i=0;i<army.Count;i++){
