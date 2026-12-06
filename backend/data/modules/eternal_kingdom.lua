@@ -400,8 +400,6 @@ nk.register_rpc(market_buy, "market_buy")
 
 nk.register_rpc(market_cancel, "market_cancel")
 
-return M
-
 -- Persistent player identity profile.
 -- Only the display name is client-editable; progression, currency and inventory
 -- remain server-owned and are deliberately excluded from this RPC.
@@ -505,3 +503,5 @@ end
 nk.register_rpc(player_profile_get, "player_profile_get")
 nk.register_rpc(player_profile_set_name, "player_profile_set_name")
 
+
+return M
