@@ -36,7 +36,7 @@ namespace ShadowLord {
    modeLabel.text="FORMATION: "+army.formation.ToString().ToUpperInvariant();
    if(army.army.Count==0){roster.text="No shadows recruited yet.\nDefeat a monster, then use EXTRACT.";return;}
    var lines="";
-   for(int i=0;i<army.army.Count;i++){var s=army.army[i];lines+=(i+1)+". "+s.monsterName+"  Lv."+s.level+"  XP "+s.xp+"/"+(s.level*60)+"  HP "+Mathf.Max(0,s.hp)+"\n";}
+   for(int i=0;i<army.army.Count;i++){var s=army.army[i];lines+=(i+1)+". "+s.monsterName+"  Lv."+s.level+"  HP "+Mathf.Max(0,s.hp)+"\n   SKILL: "+army.GetShadowSkill(s)+"  XP "+s.xp+"/"+(s.level*60)+"\n";}
    roster.text=lines;
   }
   Text MakeText(Transform parent,string value,Vector2 min,Vector2 max,int size){
