@@ -54,7 +54,8 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 		var leg := CapsuleMesh.new()
 		leg.radius = 0.13
 		leg.height = 0.72
-		_part(root, leg, Vector3(side * 0.18, 0.48, 0.0), cloth, Vector3.ONE * size)
+		var leg_node := _part(root, leg, Vector3(side * 0.18, 0.48, 0.0), cloth, Vector3.ONE * size)
+		leg_node.name = "LegLeft" if side < 0.0 else "LegRight"
 	# Waist, torso, chest plate and shoulder guards
 	var waist := CylinderMesh.new()
 	waist.top_radius = 0.23
@@ -64,7 +65,8 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 	var torso := CapsuleMesh.new()
 	torso.radius = 0.29
 	torso.height = 0.92
-	_part(root, torso, Vector3(0, 1.25, 0), cloth, Vector3(1.0, 1.05, 0.82) * size)
+	var torso_node := _part(root, torso, Vector3(0, 1.25, 0), cloth, Vector3(1.0, 1.05, 0.82) * size)
+	torso_node.name = "Torso"
 	var chest := BoxMesh.new()
 	chest.size = Vector3(0.48, 0.43, 0.16)
 	_part(root, chest, Vector3(0, 1.34, -0.20), armor, Vector3.ONE * size)
@@ -77,6 +79,7 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 		arm.radius = 0.105
 		arm.height = 0.62
 		var arm_node := _part(root, arm, Vector3(side * 0.43, 1.18, 0), cloth, Vector3.ONE * size)
+		arm_node.name = "ArmLeft" if side < 0.0 else "ArmRight"
 		arm_node.rotation.z = side * -0.12
 		var hand := SphereMesh.new()
 		hand.radius = 0.105
@@ -158,3 +161,26 @@ static func build(root: Node3D, role: String, size: float = 1.0, remote: bool = 
 			var shield := BoxMesh.new()
 			shield.size = Vector3(0.34, 0.43, 0.10)
 			_part(root, shield, Vector3(-0.55, 1.15, -0.04), armor, Vector3.ONE * size)
+
+
+static func animate(root: Node3D, delta: float, moving: bool, attacking: bool = false) -> void:
+	var clock: float = float(root.get_meta("visual_clock", 0.0)) + delta
+	root.set_meta("visual_clock", clock)
+	var speed := 9.0 if moving else 2.2
+	var stride := sin(clock * speed) if moving else 0.0
+	var attack_swing := 0.0
+	if attacking:
+		attack_swing = sin(clock * 22.0) * 0.9
+	for node_name in ["LegLeft", "LegRight", "ArmLeft", "ArmRight"]:
+		var limb := root.get_node_or_null(NodePath(node_name)) as Node3D
+		if limb == null:
+			continue
+		var side := -1.0 if node_name.ends_with("Left") else 1.0
+		if node_name.begins_with("Leg"):
+			limb.rotation.x = stride * 0.48 * side
+		else:
+			limb.rotation.x = -stride * 0.38 * side
+			limb.rotation.z = side * -0.12 + (attack_swing if side > 0.0 else -attack_swing * 0.25)
+	var torso := root.get_node_or_null("Torso") as Node3D
+	if torso != null:
+		torso.position.y = 1.25 + (absf(stride) * 0.035 if moving else sin(clock * 2.2) * 0.012)
