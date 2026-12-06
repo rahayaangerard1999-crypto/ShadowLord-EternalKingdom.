@@ -930,6 +930,27 @@ func _process_wild_monsters(delta: float) -> void:
                     if candidate.distance_to(home) <= 3.2:
                         position = candidate
         elif str(monster["species"]) == "Dread Wolf":
+            # Wolves hunt slimes as their primary natural prey.
+            var prey_index := -1
+            var prey_distance := 3.8
+            for slime_index in range(slimes.size()):
+                var prey_range: float = position.distance_to(slimes[slime_index])
+                if prey_range < prey_distance:
+                    prey_distance = prey_range
+                    prey_index = slime_index
+            if prey_index >= 0:
+                var prey_position: Vector2 = slimes[prey_index]
+                if prey_distance > 0.75:
+                    position += (prey_position - position).normalized() * float(monster["speed"]) * 1.15 * delta
+                elif float(monster["cooldown"]) <= 0.0:
+                    monster["cooldown"] = 2.1
+                    slime_hp[prey_index] = maxi(0, int(slime_hp[prey_index]) - 6)
+                    if slime_hp[prey_index] <= 0:
+                        _remove_slime(prey_index)
+                        monster["hp"] = mini(int(monster["max_hp"]), int(monster["hp"]) + 8)
+                        monster["hunger"] = maxf(0.0, float(monster.get("hunger", 0.0)) - 22.0)
+                        _set_status("Dread Wolf memangsa Forest Slime dan memulihkan tenaga.")
+            else:
                 monster["wander"] = float(monster.get("wander", 0.0)) + delta
                 if float(monster["wander"]) >= 3.2:
                     monster["wander"] = 0.0
@@ -991,6 +1012,7 @@ func _process_wild_territory_conflicts(delta: float) -> void:
             continue
         var rival: Dictionary = wild_monsters[rival_index]
         var cooldown := maxf(0.0, float(attacker.get("territory_cooldown", 0.0)) - delta)
+        attacker["territory_cooldown"] = cooldown
         if rival_distance > 0.9:
             attacker_position = attacker_position.move_toward(rival["position"], float(attacker["speed"]) * delta * 0.55)
             attacker["position"] = attacker_position
@@ -1001,8 +1023,13 @@ func _process_wild_territory_conflicts(delta: float) -> void:
             if int(rival["hp"]) <= 0:
                 defeated.append(rival_index)
                 _set_status("%s mengusir %s dari wilayah perburuan." % [str(attacker["species"]), str(rival["species"])])
+            else:
+                var retaliation := maxi(1, int(float(rival["attack"]) * 0.2))
+                attacker["hp"] = maxi(0, int(attacker["hp"]) - retaliation)
+                if int(attacker["hp"]) <= 0:
+                    defeated.append(i)
+                    _set_status("%s gugur saat mempertahankan wilayah dari %s." % [str(attacker["species"]), str(rival["species"])])
             wild_monsters[rival_index] = rival
-        attacker["territory_cooldown"] = cooldown if cooldown > 0.0 else float(attacker.get("territory_cooldown", 0.0))
         wild_monsters[i] = attacker
     defeated.sort()
     for k in range(defeated.size() - 1, -1, -1):
