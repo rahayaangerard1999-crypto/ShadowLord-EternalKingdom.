@@ -1754,33 +1754,65 @@ func _apply_responsive_ui_layout() -> void:
     var view := get_viewport_rect().size
     if view.x <= 0.0 or view.y <= 0.0:
         return
-    var margin := clampf(view.x * 0.018, 8.0, 16.0)
-    var top_button_width := clampf(view.x * 0.105, 54.0, 94.0)
-    var top_button_height := clampf(view.y * 0.075, 34.0, 42.0)
-    var top_gap := clampf(view.x * 0.008, 4.0, 8.0)
+    var margin := clampf(minf(view.x, view.y) * 0.018, 8.0, 16.0)
     var top_buttons: Array = [kingdom_button, territory_button, army_button, inventory_button]
-    var top_right := view.x - margin
-    for button in top_buttons:
-        if is_instance_valid(button):
-            button.size = Vector2(top_button_width, top_button_height)
-            top_right -= top_button_width
-            button.position = Vector2(top_right, margin)
-            top_right -= top_gap
-    var hud_width := clampf(view.x * 0.36, 190.0, 340.0)
-    hud_panel.position = Vector2(margin, margin)
-    hud_panel.size = Vector2(hud_width, 76.0)
-    hud_panel.custom_minimum_size = Vector2(hud_width, 0.0)
-    status_label.position = Vector2(margin + hud_width + 10.0, margin + 8.0)
-    status_label.size = Vector2(maxf(80.0, top_right - status_label.position.x), 48.0)
-    status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    var panel_width := clampf(view.x * 0.43, 210.0, 340.0)
-    var panel_height := clampf(view.y * 0.62, 150.0, 340.0)
-    for panel in [territory_panel, kingdom_panel, army_panel, inventory_panel]:
-        if is_instance_valid(panel):
-            panel.position = Vector2(view.x - panel_width - margin, margin + top_button_height + 8.0)
-            panel.size = Vector2(panel_width, minf(panel_height, view.y - top_button_height - margin * 3.0))
-            panel.custom_minimum_size = panel.size
-    var move_size := clampf(view.x * 0.055, 40.0, 52.0)
+    var top_button_height := clampf(view.y * 0.075, 34.0, 42.0)
+    var panel_width: float
+    var panel_top: float
+    var panel_height: float
+
+    if view.x < view.y:
+        # Portrait: stack navigation below the HUD in a two-column grid.
+        var hud_width := view.x - margin * 2.0
+        hud_panel.position = Vector2(margin, margin)
+        hud_panel.size = Vector2(hud_width, 82.0)
+        hud_panel.custom_minimum_size = Vector2(hud_width, 0.0)
+        status_label.position = Vector2(margin + 4.0, margin + 82.0)
+        status_label.size = Vector2(hud_width - 8.0, 28.0)
+        status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        var nav_gap := 5.0
+        var nav_width := (view.x - margin * 2.0 - nav_gap) * 0.5
+        for i in range(top_buttons.size()):
+            var button: Button = top_buttons[i]
+            button.size = Vector2(nav_width, top_button_height)
+            button.position = Vector2(margin + (i % 2) * (nav_width + nav_gap), margin + 114.0 + floori(float(i) / 2.0) * (top_button_height + nav_gap))
+        panel_width = view.x - margin * 2.0
+        panel_top = margin + 114.0 + 2.0 * (top_button_height + nav_gap) + 4.0
+        panel_height = maxf(110.0, view.y - panel_top - 160.0)
+        for panel in [territory_panel, kingdom_panel, army_panel, inventory_panel]:
+            if is_instance_valid(panel):
+                panel.position = Vector2(margin, panel_top)
+                panel.size = Vector2(panel_width, panel_height)
+                panel.custom_minimum_size = panel.size
+    else:
+        # Landscape: keep the HUD at upper left and navigation at upper right.
+        var top_button_width := clampf(view.x * 0.105, 54.0, 94.0)
+        var top_gap := clampf(view.x * 0.008, 4.0, 8.0)
+        var top_right := view.x - margin
+        for button in top_buttons:
+            if is_instance_valid(button):
+                button.size = Vector2(top_button_width, top_button_height)
+                top_right -= top_button_width
+                button.position = Vector2(top_right, margin)
+                top_right -= top_gap
+        var hud_width := clampf(view.x * 0.36, 190.0, 340.0)
+        hud_panel.position = Vector2(margin, margin)
+        hud_panel.size = Vector2(hud_width, 76.0)
+        hud_panel.custom_minimum_size = Vector2(hud_width, 0.0)
+        status_label.position = Vector2(margin + hud_width + 10.0, margin + 8.0)
+        status_label.size = Vector2(maxf(80.0, top_right - status_label.position.x), 48.0)
+        status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        panel_width = clampf(view.x * 0.43, 210.0, 340.0)
+        panel_top = margin + top_button_height + 8.0
+        panel_height = minf(clampf(view.y * 0.62, 150.0, 340.0), view.y - top_button_height - margin * 3.0)
+        for panel in [territory_panel, kingdom_panel, army_panel, inventory_panel]:
+            if is_instance_valid(panel):
+                panel.position = Vector2(view.x - panel_width - margin, panel_top)
+                panel.size = Vector2(panel_width, panel_height)
+                panel.custom_minimum_size = panel.size
+
+    # Movement and combat controls are anchored to opposite lower corners.
+    var move_size := clampf(minf(view.x, view.y) * 0.095, 40.0, 52.0)
     var move_center := Vector2(margin + move_size * 1.55, view.y - margin - move_size * 1.55)
     var move_positions := {
         "up": move_center + Vector2(0.0, -move_size * 0.82),
@@ -1793,8 +1825,9 @@ func _apply_responsive_ui_layout() -> void:
         if is_instance_valid(move_button):
             move_button.position = move_positions[direction] - Vector2(move_size * 0.5, move_size * 0.5)
             move_button.size = Vector2(move_size, move_size)
-    var action_width := clampf(view.x * 0.105, 64.0, 92.0)
-    var action_height := clampf(view.y * 0.072, 32.0, 40.0)
+
+    var action_width := clampf(view.x * 0.105, 58.0, 92.0)
+    var action_height := clampf(minf(view.y * 0.072, view.x * 0.09), 32.0, 40.0)
     var action_gap := 5.0
     var action_left := view.x - margin - action_width * 2.0 - action_gap
     var action_top := view.y - margin - action_height * 4.0 - action_gap * 3.0
@@ -1813,6 +1846,7 @@ func _apply_responsive_ui_layout() -> void:
             if is_instance_valid(action_button):
                 action_button.position = Vector2(action_left + col_index * (action_width + action_gap), action_top + row_index * (action_height + action_gap))
                 action_button.size = Vector2(action_width, action_height)
+
 
 
 func _add_hold_button(caption: String, pos: Vector2, direction: String) -> void:
