@@ -15,7 +15,7 @@ namespace ShadowLord {
             RenderSettings.fog=true; RenderSettings.fogColor=new Color(.15f,.19f,.24f); RenderSettings.fogDensity=.006f;
             var sun=new GameObject("Kingdom Sun").AddComponent<Light>(); sun.type=LightType.Directional; sun.intensity=1.25f; sun.transform.rotation=Quaternion.Euler(48,-32,0); sun.shadows=LightShadows.Soft;
             var grass=Mat(new Color(.17f,.28f,.19f)); var stone=Mat(new Color(.39f,.40f,.39f)); var wall=Mat(new Color(.48f,.39f,.29f)); var roof=Mat(new Color(.20f,.10f,.09f)); var wood=Mat(new Color(.22f,.13f,.08f)); var water=Mat(new Color(.08f,.42f,.58f),.35f); var glow=Mat(new Color(.43f,.20f,.85f),.2f); glow.EnableKeyword("_EMISSION"); glow.SetColor("_EmissionColor",new Color(.22f,.05f,.9f)*2f);
-            Primitive(PrimitiveType.Cube,"Shadow Village Ground",new Vector3(0,-.25f,0),new Vector3(120,.5f,120),grass);
+            Primitive(PrimitiveType.Cube,"Desa Elarion Ground",new Vector3(0,-.25f,0),new Vector3(120,.5f,120),grass);
             Primitive(PrimitiveType.Cube,"Village Square",new Vector3(0,.02f,0),new Vector3(20,.12f,18),stone);
             Primitive(PrimitiveType.Cube,"North Road",new Vector3(0,.02f,16),new Vector3(5,.13f,34),stone);
             BuildHouse("Royal Hall",new Vector3(0,0,-17),new Vector3(12,7,8),wall,roof,wood);
@@ -27,7 +27,7 @@ namespace ShadowLord {
             Primitive(PrimitiveType.Cylinder,"Fountain Water",new Vector3(0,.69f,0),new Vector3(3.7f,.08f,3.7f),water);
             Primitive(PrimitiveType.Cylinder,"Fountain Spire",new Vector3(0,1.35f,0),new Vector3(.5f,1.3f,.5f),stone);
             for(int x=-7;x<=7;x++) for(int z=0;z<8;z++) if((x*7+z*11)%3!=0) BuildTree(new Vector3(x*5f,0,25+z*5f),wood,grass);
-            // Forest travel is now intended to be continuous; no portal is spawned in the starting village.
+            // Desa Elarion is the safe starting settlement. Every region beyond it is reached on foot through the open world.
             var player=BuildHumanoid("Adventurer",new Vector3(0,0,5),true);
             player.tag="Player"; player.AddComponent<CharacterController>();
             player.AddComponent<ShadowLordPlayerController>();
@@ -112,7 +112,7 @@ namespace ShadowLord {
             TextLabel(canvas.transform,"SHADOWLORD  •  ETERNAL KINGDOM",new Vector2(0,.94f),new Vector2(1,.99f),30);
             TextLabel(canvas.transform,"ADVENTURER  Lv. 1     HP 100%     CLASS NOT AWAKENED",new Vector2(.02f,.87f),new Vector2(.98f,.93f),22);
             TextLabel(canvas.transform,"GUILD: Visit the Guild Hall",new Vector2(.02f,.59f),new Vector2(.98f,.64f),16);
-            TextLabel(canvas.transform,"DESA PEMUTIH  |  Whispering Forest [EXPLORE BY ROAD]",new Vector2(.1f,.04f),new Vector2(.9f,.10f),20);
+            TextLabel(canvas.transform,"DESA ELARION  |  OPEN WORLD • EXPLORE FREELY",new Vector2(.1f,.04f),new Vector2(.9f,.10f),20);
             TextLabel(canvas.transform,"AUTO HUNT     SHADOW ARMY     INVENTORY     TRADE",new Vector2(.03f,.12f),new Vector2(.97f,.18f),18);
         }
         static void TextLabel(Transform parent,string value,Vector2 min,Vector2 max,int size) { var go=new GameObject("HUD "+value); go.transform.SetParent(parent,false); var rt=go.AddComponent<RectTransform>(); rt.anchorMin=min;rt.anchorMax=max;rt.offsetMin=Vector2.zero;rt.offsetMax=Vector2.zero;var t=go.AddComponent<Text>();t.text=value;t.font=Resources.GetBuiltinResource<Font>("Arial.ttf");t.fontSize=size;t.alignment=TextAnchor.MiddleCenter;t.color=new Color(.96f,.84f,.61f); }
