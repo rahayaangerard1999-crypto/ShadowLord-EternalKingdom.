@@ -298,7 +298,7 @@ func _draw_kingdom_claims() -> void:
                 var cell := center + Vector2(x, y)
                 if cell.x < 0 or cell.y < 0 or cell.x >= MAP_SIZE or cell.y >= MAP_SIZE:
                     continue
-                var edge := abs(x) == 2 or abs(y) == 2
+                var edge: bool = abs(x) == 2 or abs(y) == 2
                 _diamond(_iso(cell), Color(0.22, 0.48, 0.72, 0.13 if not edge else 0.24), Color(0.45, 0.72, 0.96, 0.72 if edge else 0.18))
         _draw_kingdom_outpost(_iso(center + Vector2(0, 1)))
 
