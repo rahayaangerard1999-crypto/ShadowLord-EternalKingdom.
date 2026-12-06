@@ -1174,6 +1174,12 @@ func _resolve_enemy_siege() -> void:
     var garrison := 0
     var stationed_shadows := 0
     var veteran_bonus := 0
+    var tank_bonus := 0
+    var vanguard_bonus := 0
+    var support_bonus := 0
+    var tank_count := 0
+    var vanguard_count := 0
+    var support_count := 0
     for shadow in shadows:
         var shadow_position: Vector2 = shadow.get("position", Vector2(-100, -100))
         if shadow_position.distance_to(center) <= 5.0:
@@ -1181,8 +1187,19 @@ func _resolve_enemy_siege() -> void:
             var veteran := int(int(shadow.get("level", 1)) >= 10)
             veteran_bonus += veteran
             garrison += 1 + veteran
+            var shadow_name := str(shadow.get("evolution_name", shadow.get("species", ""))).to_lower()
+            if shadow_name.contains("grave knight") or shadow_name.contains("bone sovereign") or shadow_name.contains("fenrir") or shadow_name.contains("orc brute"):
+                tank_bonus += 2
+                tank_count += 1
+            elif shadow_name.contains("marauder") or shadow_name.contains("warlord") or shadow_name.contains("dreadfang") or shadow_name.contains("wolf") or shadow_name.contains("warg"):
+                vanguard_bonus += 1
+                vanguard_count += 1
+            elif shadow_name.contains("slime"):
+                support_bonus += 1
+                support_count += 1
     var player_support := 2 if player_cell.distance_to(center) <= 4.5 else 0
-    var defense := garrison + player_support + int(kingdom_buildings.get("watchtower", 0)) * 2 + int(kingdom_buildings.get("barracks", 0))
+    var formation_bonus := stationed_shadows if shadow_formation == "guard" else 0
+    var defense := garrison + tank_bonus + vanguard_bonus + support_bonus + formation_bonus + player_support + int(kingdom_buildings.get("watchtower", 0)) * 2 + int(kingdom_buildings.get("barracks", 0))
     var surviving_raiders := enemy_kingdom_troops.size()
     var commander_count := 0
     var archer_count := 0
@@ -1221,6 +1238,7 @@ func _resolve_enemy_siege() -> void:
         return
     var wave_count := int(enemy_kingdom_siege.get("total_waves", 1))
     var support_text := "Pemain hadir" if player_support > 0 else "Pemain tidak hadir"
+    var role_text := "Tank %d (+%d) | Vanguard %d (+%d) | Support %d (+%d) | Formasi Guard +%d" % [tank_count, tank_bonus, vanguard_count, vanguard_bonus, support_count, support_bonus, formation_bonus]
     var attacker_text := "Komandan %d | Pemanah %d | Penjaga %d | Penyerbu %d" % [commander_count, archer_count, guard_count, raider_count]
     enemy_kingdom_siege.clear()
     enemy_kingdom_troops.clear()
@@ -1232,12 +1250,12 @@ func _resolve_enemy_siege() -> void:
         PlayerProgression.add_item(reward_item, 1)
         PlayerProgression.save_data()
         _save_kingdom()
-        last_siege_report = "MENANG — %s | %d gelombang | Pertahanan %d vs %d penyerbu | %d Shadow (+%d veteran) | %s | Musuh: %s | Hadiah +%d Gold +1 %s." % [region_name, wave_count, defense, threat, stationed_shadows, veteran_bonus, support_text, attacker_text, reward, reward_item.replace("_", " ").capitalize()]
+        last_siege_report = "MENANG — %s | %d gelombang | Pertahanan %d vs %d penyerbu | %d Shadow (+%d veteran) | %s | %s | Musuh: %s | Hadiah +%d Gold +1 %s." % [region_name, wave_count, defense, threat, stationed_shadows, veteran_bonus, role_text, support_text, attacker_text, reward, reward_item.replace("_", " ").capitalize()]
         _set_status("Serangan %s dipukul mundur! Pertahanan %d vs %d. +%d Gold dan +1 %s." % [region_name, defense, threat, reward, reward_item.replace("_", " ").capitalize()])
     else:
         var integrity := maxi(0, int(kingdom_region_integrity.get(region_name, 3)) - 1)
         kingdom_region_integrity[region_name] = integrity
-        last_siege_report = "KALAH — %s | %d gelombang | Pertahanan %d vs %d penyerbu | %d Shadow (+%d veteran) | %s | Musuh: %s | Integritas pos %d/3." % [region_name, wave_count, defense, threat, stationed_shadows, veteran_bonus, support_text, attacker_text, integrity]
+        last_siege_report = "KALAH — %s | %d gelombang | Pertahanan %d vs %d penyerbu | %d Shadow (+%d veteran) | %s | %s | Musuh: %s | Integritas pos %d/3." % [region_name, wave_count, defense, threat, stationed_shadows, veteran_bonus, role_text, support_text, attacker_text, integrity]
         if integrity <= 0:
             kingdom_claims[region_name] = false
             kingdom_region_integrity[region_name] = 3
