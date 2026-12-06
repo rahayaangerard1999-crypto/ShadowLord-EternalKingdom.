@@ -1845,8 +1845,9 @@ func _process_shadow_squad(delta: float) -> void:
             var hunt_wild: bool = wild_index >= 0 and (prey_index < 0 or shadow["position"].distance_to(wild_monsters[wild_index]["position"]) < shadow["position"].distance_to(slimes[prey_index]))
             if hunt_wild:
                 var wild: Dictionary = wild_monsters[wild_index]
-                destination = wild["position"]
-                if shadow["position"].distance_to(destination) < 1.1 and float(shadow["cooldown"]) <= 0.0:
+                var wild_target: Vector2 = wild["position"]
+                destination = _shadow_hunt_slot(wild_target, i)
+                if shadow["position"].distance_to(wild_target) < 1.1 and float(shadow["cooldown"]) <= 0.0:
                     shadow["cooldown"] = 1.2
                     var wild_strike_damage := int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus
                     if float(shadow.get("skill_cooldown", 0.0)) <= 0.0:
@@ -1871,8 +1872,9 @@ func _process_shadow_squad(delta: float) -> void:
                     else:
                         wild_monsters[wild_index] = wild
             elif prey_index >= 0:
-                destination = slimes[prey_index]
-                if shadow["position"].distance_to(destination) < 1.1 and float(shadow["cooldown"]) <= 0.0:
+                var slime_target: Vector2 = slimes[prey_index]
+                destination = _shadow_hunt_slot(slime_target, i)
+                if shadow["position"].distance_to(slime_target) < 1.1 and float(shadow["cooldown"]) <= 0.0:
                     shadow["cooldown"] = 1.2
                     var slime_strike_damage := int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus
                     if float(shadow.get("skill_cooldown", 0.0)) <= 0.0:
@@ -1895,6 +1897,13 @@ func _process_shadow_squad(delta: float) -> void:
         var current_position: Vector2 = shadow["position"]
         shadow["position"] = _move_shadow_with_wall_sliding(current_position, destination, delta)
         shadows[i] = shadow
+
+func _shadow_hunt_slot(target_position: Vector2, shadow_index: int) -> Vector2:
+    # Give each Shadow a stable position around the prey instead of sending
+    # the entire squad to the exact same tile.
+    var squad_size := maxi(shadows.size(), 1)
+    var angle := TAU * float(shadow_index) / float(squad_size)
+    return target_position + Vector2(cos(angle), sin(angle)) * 0.78
 
 func _move_shadow_with_wall_sliding(current: Vector2, destination: Vector2, delta: float) -> Vector2:
     var next_position := current.move_toward(destination, 3.0 * delta)
