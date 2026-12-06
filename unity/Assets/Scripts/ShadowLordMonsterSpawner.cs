@@ -1,11 +1,11 @@
 using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordMonsterSpawner:MonoBehaviour {
-  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;float timer;Material slimeMat,wolfMat,bossMat;
+  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;Material slimeMat,wolfMat,bossMat;
   void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
-  void Start(){if(manualWaves)return;if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId))Spawn(bossId);}}
+  void Start(){if(manualWaves)return;if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId)){activeWorldBoss=Spawn(bossId);if(worldBoss&&activeWorldBoss)activeWorldBoss.SetWorldBoss(worldBossTier);}}}
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
-  void Update(){if(manualWaves)return;timer+=Time.deltaTime;if(timer>8f){timer=0;if(CountLocalMonsters()<maxMonsters)Spawn(zoneLevel<10?"wolf":zoneLevel<30?"skeleton":"abyss_demon");}}
+  void Update(){if(manualWaves)return;if(worldBoss&&string.IsNullOrEmpty(bossId)==false){if(activeWorldBoss==null){bossRespawnTimer+=Time.deltaTime;if(bossRespawnTimer>=bossRespawnSeconds){bossRespawnTimer=0f;activeWorldBoss=Spawn(bossId);if(activeWorldBoss)activeWorldBoss.SetWorldBoss(worldBossTier);Debug.Log("WORLD BOSS RESPAWNED: "+bossId);}}}timer+=Time.deltaTime;if(timer>8f){timer=0;if(CountLocalMonsters()<maxMonsters)Spawn(zoneLevel<10?"wolf":zoneLevel<30?"skeleton":"abyss_demon");}}
   int CountLocalMonsters(){int count=0;foreach(var m in FindObjectsOfType<ShadowLordMonster>())if(Vector3.Distance(transform.position,m.transform.position)<48f)count++;return count;}
   GameObject Part(Transform parent,PrimitiveType type,string name,Vector3 localPos,Vector3 scale,Material mat){var part=GameObject.CreatePrimitive(type);part.name=name;part.transform.SetParent(parent,false);part.transform.localPosition=localPos;part.transform.localScale=scale;part.GetComponent<Renderer>().sharedMaterial=mat;return part;}
   void BuildSlime(Transform root){
