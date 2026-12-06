@@ -29,7 +29,7 @@ namespace ShadowLord {
  }
   void BuildTownNPCs(){
    BuildTownNPC("Village Merchant",new Vector3(13,0,14.5f),new Color(.16f,.38f,.42f),ShadowLordTownNPC.Service.Merchant);
-   BuildTownNPC("Village Blacksmith",new Vector3(-13,0,-1.5f),new Color(.48f,.22f,.12f),ShadowLordTownNPC.Service.Blacksmith);
+   BuildTownNPC("Village Blacksmith",new Vector3(-13,0,-1.5f),new Color(.48f,.22f,.12f),ShadowLordTownNPC.Service.Blacksmith);\n   BuildTownNPC("Village Storage Keeper",new Vector3(-2,0,17),new Color(.25f,.30f,.48f),ShadowLordTownNPC.Service.Storage);
   }
   void BuildTownNPC(string npcName,Vector3 p,Color outfit,ShadowLordTownNPC.Service service){
    var root=new GameObject(npcName);root.transform.position=p;
