@@ -21,6 +21,7 @@ namespace ShadowLord {
   float GetMoveSpeed(){
    float speed=boss ? (bossEnraged?1.05f:0.75f) : monsterId.Contains("wolf") ? 2.0f : monsterId.Contains("demon")||monsterId.Contains("abyss") ? 1.15f : monsterId.Contains("skeleton")||monsterId.Contains("guardian") ? 0.78f : 0.62f;
    var clock=ShadowLordWorldClock.Instance;if(clock!=null){if(clock.weather==ShadowLordWorldClock.Weather.Rain)speed*=.82f;if(clock.IsNight&&(monsterId.Contains("wolf")||monsterId.Contains("skeleton")||monsterId.Contains("guardian")))speed*=1.18f;}
+   speed*=1f+Mathf.Min(.35f,Mathf.Max(0,level-1)*.006f);
    return speed;
   }
   float GetAttackCooldown(){if(boss)return bossEnraged?1.8f:2.5f;if(monsterId.Contains("wolf"))return 1.8f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 2.8f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 3.2f;return 3.6f;}
