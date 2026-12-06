@@ -925,13 +925,17 @@ func _process_wild_monsters(delta: float) -> void:
                         monster["hp"] = mini(int(monster["max_hp"]), int(monster["hp"]) + 4)
                         _set_status("Goblin Raider memangsa Forest Slime untuk bertahan hidup.")
             else:
-                monster["wander"] = float(monster.get("wander", 0.0)) + delta
-                if float(monster["wander"]) >= 3.2:
-                    monster["wander"] = 0.0
-                    var drift := Vector2(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
-                    var candidate := position + drift
-                    if candidate.distance_to(home) <= 3.2:
-                        position = candidate
+                var alpha_position := _wild_pack_leader_position(i)
+                if alpha_position.x > -50.0 and position.distance_to(alpha_position) > 2.0:
+                    position = position.move_toward(alpha_position, float(monster["speed"]) * delta * 0.7)
+                else:
+                    monster["wander"] = float(monster.get("wander", 0.0)) + delta
+                    if float(monster["wander"]) >= 3.2:
+                        monster["wander"] = 0.0
+                        var drift := Vector2(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
+                        var candidate := position + drift
+                        if candidate.distance_to(home) <= 3.2:
+                            position = candidate
         elif str(monster["species"]) == "Dread Wolf":
             # Wolves hunt slimes as their primary natural prey.
             var prey_index := -1
@@ -962,18 +966,22 @@ func _process_wild_monsters(delta: float) -> void:
                     if candidate.distance_to(home) <= 3.2:
                         position = candidate
         else:
-            var pack_center := Vector2.ZERO
-            var pack_count := 0
-            for pack_member in wild_monsters:
-                if str(pack_member.get("species", "")) == str(monster["species"]) and pack_member != monster:
-                    var member_position: Vector2 = pack_member["position"]
-                    if member_position.distance_to(position) <= 5.0:
-                        pack_center += member_position
-                        pack_count += 1
-            if pack_count > 0:
-                pack_center /= float(pack_count)
-                if position.distance_to(pack_center) > 1.8:
-                    position = position.move_toward(pack_center, float(monster["speed"]) * delta * 0.65)
+            var leader_position := _wild_pack_leader_position(i)
+            if leader_position.x > -50.0 and position.distance_to(leader_position) > 2.0:
+                position = position.move_toward(leader_position, float(monster["speed"]) * delta * 0.7)
+            else:
+                var pack_center := Vector2.ZERO
+                var pack_count := 0
+                for pack_member in wild_monsters:
+                    if str(pack_member.get("species", "")) == str(monster["species"]) and pack_member != monster:
+                        var member_position: Vector2 = pack_member["position"]
+                        if member_position.distance_to(position) <= 5.0:
+                            pack_center += member_position
+                            pack_count += 1
+                if pack_count > 0:
+                    pack_center /= float(pack_count)
+                    if position.distance_to(pack_center) > 1.8:
+                        position = position.move_toward(pack_center, float(monster["speed"]) * delta * 0.65)
             monster["wander"] = float(monster.get("wander", 0.0)) + delta
             if float(monster["wander"]) >= 3.2:
                 monster["wander"] = 0.0
@@ -1061,7 +1069,7 @@ func _process_wild_territory_dominance(delta: float) -> void:
     for habitat in habitats:
         var center: Vector2 = habitat["home"]
         var scores: Dictionary = {}
-        var leaders: Dictionary = {}
+        var leader_indices: Dictionary = {}
         for i in range(wild_monsters.size()):
             var resident: Dictionary = wild_monsters[i]
             if float(resident.get("hunger", 0.0)) >= 65.0:
@@ -1071,8 +1079,9 @@ func _process_wild_territory_dominance(delta: float) -> void:
                 continue
             var species := str(resident["species"])
             scores[species] = float(scores.get(species, 0.0)) + 10.0 + float(resident.get("hp", 0)) * 0.1
-            if not leaders.has(species) or int(resident.get("hp", 0)) > int(leaders[species]["hp"]):
-                leaders[species] = resident
+            # The strongest settled adult inherits leadership when the previous alpha dies or migrates.
+            if not leader_indices.has(species) or int(resident.get("hp", 0)) > int(wild_monsters[int(leader_indices[species])].get("hp", 0)):
+                leader_indices[species] = i
         var controller := ""
         var winning_score := 0.0
         for species_key in scores:
@@ -1081,14 +1090,11 @@ func _process_wild_territory_dominance(delta: float) -> void:
                 controller = str(species_key)
         var old_controller := str(territory_control.get(str(habitat["name"]), ""))
         territory_control[str(habitat["name"])] = controller
-        if controller != "":
-            var leader_data: Dictionary = leaders[controller]
-            for i in range(wild_monsters.size()):
-                var resident: Dictionary = wild_monsters[i]
-                if resident == leader_data:
-                    resident["territory_leader"] = true
-                    wild_monsters[i] = resident
-                    break
+        if controller != "" and leader_indices.has(controller):
+            var leader_index := int(leader_indices[controller])
+            var new_leader: Dictionary = wild_monsters[leader_index]
+            new_leader["territory_leader"] = true
+            wild_monsters[leader_index] = new_leader
         if controller != old_controller:
             if controller == "":
                 _set_status("Wilayah %s kehilangan penguasaan monster." % str(habitat["name"]))
@@ -1096,6 +1102,30 @@ func _process_wild_territory_dominance(delta: float) -> void:
                 _set_status("%s mulai menguasai %s." % [controller, str(habitat["name"])])
             else:
                 _set_status("%s merebut dominasi %s dari %s!" % [controller, str(habitat["name"]), old_controller])
+
+func _wild_pack_leader_position(monster_index: int) -> Vector2:
+    if monster_index < 0 or monster_index >= wild_monsters.size():
+        return Vector2(-100.0, -100.0)
+    var member: Dictionary = wild_monsters[monster_index]
+    var species := str(member.get("species", ""))
+    var habitat := str(member.get("habitat", ""))
+    var best_index := -1
+    var best_distance := 999.0
+    for i in range(wild_monsters.size()):
+        if i == monster_index:
+            continue
+        var candidate: Dictionary = wild_monsters[i]
+        if str(candidate.get("species", "")) != species or str(candidate.get("habitat", "")) != habitat:
+            continue
+        if not bool(candidate.get("territory_leader", false)):
+            continue
+        var distance: float = member["position"].distance_to(candidate["position"])
+        if distance < best_distance:
+            best_distance = distance
+            best_index = i
+    if best_index >= 0:
+        return wild_monsters[best_index]["position"]
+    return Vector2(-100.0, -100.0)
 
 func _process_wild_ecology(delta: float) -> void:
     # Growth, hunger and lifespan regulate population naturally; there is no artificial population cap.
