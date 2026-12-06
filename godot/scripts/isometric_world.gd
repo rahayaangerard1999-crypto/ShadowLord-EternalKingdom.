@@ -20,6 +20,7 @@ var slime_hp := [20, 20, 20]
 var slime_hunger := [18.0, 42.0, 58.0]
 var slime_growth := [1.0, 1.0, 1.0]
 var slime_attack_timer := [0.0, 0.0, 0.0]
+var slime_reproduction_timer := 0.0
 var player_hp := 100
 var player_max_hp := 100
 var player_attack_cooldown := 0.0
@@ -115,6 +116,7 @@ func _process(delta: float) -> void:
                     slimes[i] += drift
                     slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
                     slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
+    _process_slime_reproduction(delta)
     if xp_label:
         xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, shadows.size()]
     queue_redraw()
@@ -298,6 +300,29 @@ func _draw_slime(p: Vector2, growth: float = 1.0) -> void:
     draw_rect(Rect2(body + Vector2(-4, -11) * growth, Vector2(2, 3) * growth), Color("#18251f"))
     draw_rect(Rect2(body + Vector2(3, -11) * growth, Vector2(2, 3) * growth), Color("#18251f"))
     draw_rect(Rect2(body + Vector2(-1, -7) * growth, Vector2(3, 1) * growth), Color("#34553c"))
+
+func _process_slime_reproduction(delta: float) -> void:
+    slime_reproduction_timer = maxf(0.0, slime_reproduction_timer - delta)
+    if slime_reproduction_timer > 0.0 or slimes.size() >= 8:
+        return
+    for i in range(slimes.size()):
+        if slime_growth[i] < 1.2 or slime_hunger[i] >= 30.0:
+            continue
+        for j in range(i + 1, slimes.size()):
+            if slime_growth[j] < 1.2 or slime_hunger[j] >= 30.0:
+                continue
+            if slimes[i].distance_to(slimes[j]) <= 2.5:
+                var nest := (slimes[i] + slimes[j]) * 0.5
+                nest += Vector2(randf_range(-0.35, 0.35), randf_range(-0.35, 0.35))
+                slimes.append(nest)
+                slime_wander.append(0.0)
+                slime_hp.append(12)
+                slime_hunger.append(20.0)
+                slime_growth.append(0.65)
+                slime_attack_timer.append(0.0)
+                slime_reproduction_timer = 45.0
+                _set_status("Dua Forest Slime berkembang biak. Populasi: %d/8" % slimes.size())
+                return
 
 func _nearest_food_patch(from: Vector2) -> Vector2:
     var nearest := FOOD_PATCHES[0]
