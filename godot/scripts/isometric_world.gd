@@ -294,6 +294,7 @@ func _attack() -> void:
             if slime_hp[i] <= 0:
                 _remove_slime(i)
                 _award_xp(12, "Slime dikalahkan! +12 XP")
+                _grant_monster_loot()
                 if PlayerProgression.awakened:
                     _raise_shadow("Forest Slime")
             return
@@ -307,14 +308,29 @@ func _attack() -> void:
         _set_status("Dekati boneka latihan untuk menyerang.")
 
 func _archery() -> void:
-    if player_cell.distance_to(Vector2(10, 8)) < 4.0:
-        if archery_cooldown <= 0.0:
-            archery_cooldown = 2.5
-            _award_xp(8, "Bullseye! +8 XP")
+    if archery_cooldown > 0.0:
+        _set_status("Energi jiwa sedang pulih.")
+        return
+    if not PlayerProgression.spend_mana(12):
+        _set_status("Mana tidak cukup untuk Soul Bolt.")
+        return
+    var target := _nearest_slime_index(player_cell)
+    if target >= 0 and player_cell.distance_to(slimes[target]) <= 5.5:
+        archery_cooldown = 1.0
+        slime_hp[target] = maxi(0, slime_hp[target] - 18)
+        if slime_hp[target] <= 0:
+            _remove_slime(target)
+            _award_xp(12, "Soul Bolt menghabisi Slime! +12 XP")
+            _grant_monster_loot()
+            if PlayerProgression.awakened:
+                _raise_shadow("Forest Slime")
         else:
-            _set_status("Bidik kembali sebentar lagi.")
+            _set_status("Soul Bolt mengenai monster! HP tersisa %d" % slime_hp[target])
+    elif player_cell.distance_to(Vector2(10, 8)) < 4.0:
+        archery_cooldown = 1.0
+        _set_status("Soul Bolt: latihan sihir berhasil.")
     else:
-        _set_status("Dekati target panahan.")
+        _set_status("Tidak ada target dalam jangkauan Soul Bolt.")
 
 func _award_xp(amount: int, message: String) -> void:
     local_xp += amount
@@ -397,6 +413,11 @@ func _nearest_slime_index(from: Vector2) -> int:
             best_distance = distance
             best_index = i
     return best_index
+func _grant_monster_loot() -> void:
+    var gold_drop := randi_range(2, 5)
+    PlayerProgression.add_gold(gold_drop)
+    PlayerProgression.add_item("slime_core", 1)
+    _set_status("Loot: +%d Gold, +1 Slime Core" % gold_drop)
 
 func _level_shadow(index: int) -> void:
     if index < 0 or index >= shadows.size():
