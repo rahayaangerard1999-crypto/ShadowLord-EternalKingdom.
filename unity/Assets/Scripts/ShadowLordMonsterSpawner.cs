@@ -6,11 +6,46 @@ namespace ShadowLord {
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
   void Update(){timer+=Time.deltaTime;if(timer>8f){timer=0;if(CountLocalMonsters()<maxMonsters)Spawn(zoneLevel<10?"wolf":zoneLevel<30?"skeleton":"abyss_demon");}}
   int CountLocalMonsters(){int count=0;foreach(var m in FindObjectsOfType<ShadowLordMonster>())if(Vector3.Distance(transform.position,m.transform.position)<48f)count++;return count;}
-  public void Spawn(string id){Vector2 r=Random.insideUnitCircle*22f;Vector3 pos=transform.position+new Vector3(r.x,0,r.y);bool boss=id.Contains("boss")||id.Contains("guardian")||id=="abyss_demon"||id=="demon_king";GameObject g;
-   if(id=="wolf"||id=="wolf_boss"){g=GameObject.CreatePrimitive(PrimitiveType.Capsule);g.transform.localScale=new Vector3(1.1f,.75f,1.7f);g.GetComponent<Renderer>().sharedMaterial=wolfMat;}
-   else if(boss){g=GameObject.CreatePrimitive(PrimitiveType.Capsule);g.transform.localScale=new Vector3(1.5f,2.1f,1.2f);g.GetComponent<Renderer>().sharedMaterial=bossMat;}
-   else if(id=="skeleton"){g=GameObject.CreatePrimitive(PrimitiveType.Capsule);g.transform.localScale=new Vector3(.8f,1.5f,.8f);g.GetComponent<Renderer>().sharedMaterial=Make(new Color(.78f,.72f,.58f));}
-   else{g=GameObject.CreatePrimitive(PrimitiveType.Sphere);g.transform.localScale=Vector3.one*1.4f;g.GetComponent<Renderer>().sharedMaterial=slimeMat;}
-   g.name=id;g.transform.position=pos+Vector3.up*(boss?1.1f:.8f);var m=g.AddComponent<ShadowLordMonster>();int lv=id=="slime"?1:id=="wolf"?Mathf.Max(3,zoneLevel):Mathf.Max(10,zoneLevel+(boss?5:0));int hp=id=="slime"?50:lv*(boss?300:90);m.Configure(id,id.Replace("_"," "),lv,hp,id=="slime"?25:lv*(boss?100:40),lv*8,id=="slime"?"slime_gel":id=="wolf"||id=="wolf_boss"?"wolf_fang":"iron_ore",boss);}
- }
+  GameObject Part(Transform parent,PrimitiveType type,string name,Vector3 localPos,Vector3 scale,Material mat){var part=GameObject.CreatePrimitive(type);part.name=name;part.transform.SetParent(parent,false);part.transform.localPosition=localPos;part.transform.localScale=scale;part.GetComponent<Renderer>().sharedMaterial=mat;return part;}
+  void BuildSlime(Transform root){
+   var eye=Make(new Color(.06f,.025f,.1f));
+   Part(root,PrimitiveType.Sphere,"Slime Core",new Vector3(0,.72f,0),new Vector3(1.5f,1.15f,1.35f),slimeMat);
+   Part(root,PrimitiveType.Sphere,"Slime Heart",new Vector3(0,.76f,.12f),new Vector3(.48f,.52f,.45f),bossMat);
+   Part(root,PrimitiveType.Sphere,"Slime Eye L",new Vector3(-.3f,1.0f,.56f),new Vector3(.16f,.18f,.1f),eye);
+   Part(root,PrimitiveType.Sphere,"Slime Eye R",new Vector3(.3f,1.0f,.56f),new Vector3(.16f,.18f,.1f),eye);
+   Part(root,PrimitiveType.Sphere,"Slime Crown",new Vector3(0,1.36f,-.04f),new Vector3(.5f,.25f,.5f),slimeMat);
+  }
+  void BuildWolf(Transform root,bool boss){
+   float k=boss?1.35f:1f;var fur=wolfMat;var muzzle=Make(new Color(.38f,.29f,.25f));
+   Part(root,PrimitiveType.Capsule,"Wolf Torso",new Vector3(0,.85f,0),new Vector3(.78f,.58f,1.35f)*k,fur);
+   Part(root,PrimitiveType.Sphere,"Wolf Head",new Vector3(0,1.15f,.92f*k),new Vector3(.72f,.62f,.72f)*k,fur);
+   Part(root,PrimitiveType.Cube,"Wolf Muzzle",new Vector3(0,.99f,1.28f*k),new Vector3(.42f,.25f,.5f)*k,muzzle);
+   for(int side=-1;side<=1;side+=2){
+    Part(root,PrimitiveType.Cube,"Wolf Ear",new Vector3(side*.24f,1.57f,.82f*k),new Vector3(.19f,.42f,.18f)*k,fur);
+    Part(root,PrimitiveType.Sphere,"Wolf Eye",new Vector3(side*.22f,1.23f,1.23f*k),new Vector3(.1f,.1f,.07f)*k,boss?bossMat:slimeMat);
+    for(int leg=0;leg<2;leg++)Part(root,PrimitiveType.Capsule,"Wolf Leg",new Vector3(side*.28f,.38f,(leg==0?.72f:-.72f)*k),new Vector3(.22f,.68f,.23f)*k,fur);
+   }
+   var tail=Part(root,PrimitiveType.Capsule,"Wolf Tail",new Vector3(0,1.05f,-.9f*k),new Vector3(.2f,.2f,.9f)*k,fur);tail.transform.localRotation=Quaternion.Euler(55,0,0);
+  }
+  void BuildSkeleton(Transform root,bool boss){
+   float k=boss?1.35f:1f;var bone=Make(new Color(.78f,.72f,.58f));var dark=Make(new Color(.13f,.1f,.12f));
+   Part(root,PrimitiveType.Sphere,"Skeleton Skull",new Vector3(0,1.72f*k,0),new Vector3(.62f,.62f,.52f)*k,bone);
+   Part(root,PrimitiveType.Cube,"Skeleton Jaw",new Vector3(0,1.48f*k,.08f),new Vector3(.42f,.16f,.36f)*k,bone);
+   for(int side=-1;side<=1;side+=2){Part(root,PrimitiveType.Sphere,"Eye Socket",new Vector3(side*.16f,1.78f*k,.24f),new Vector3(.14f,.16f,.08f)*k,dark);Part(root,PrimitiveType.Capsule,"Rib",new Vector3(side*.19f,1.12f*k,0),new Vector3(.12f,.62f,.12f)*k,bone);Part(root,PrimitiveType.Capsule,"Arm Bone",new Vector3(side*.48f,1.08f*k,0),new Vector3(.13f,.72f,.13f)*k,bone);Part(root,PrimitiveType.Capsule,"Leg Bone",new Vector3(side*.2f,.42f*k,0),new Vector3(.15f,.72f,.15f)*k,bone);}
+   Part(root,PrimitiveType.Capsule,"Spine",new Vector3(0,1.05f*k,-.08f),new Vector3(.16f,.95f,.16f)*k,bone);
+   Part(root,PrimitiveType.Cube,"Rusty Chest Armor",new Vector3(0,1.15f*k,.12f),new Vector3(.55f,.32f,.16f)*k,Make(new Color(.24f,.22f,.25f)));
+  }
+  public void Spawn(string id){
+   Vector2 r=Random.insideUnitCircle*22f;Vector3 pos=transform.position+new Vector3(r.x,0,r.y);
+   bool boss=id.Contains("boss")||id.Contains("guardian")||id=="abyss_demon"||id=="demon_king";
+   bool wolf=id=="wolf"||id=="wolf_boss";bool skeleton=id=="skeleton"||id.Contains("guardian");
+   GameObject g=GameObject.CreatePrimitive(PrimitiveType.Capsule);g.name=id;g.transform.position=pos;g.transform.localScale=Vector3.one;
+   g.GetComponent<Renderer>().sharedMaterial=wolf?wolfMat:skeleton?Make(new Color(.78f,.72f,.58f)):boss?bossMat:slimeMat;
+   if(wolf)BuildWolf(g.transform,boss);else if(skeleton)BuildSkeleton(g.transform,boss);else BuildSlime(g.transform);
+   foreach(var c in g.GetComponentsInChildren<Collider>())if(c.gameObject!=g)Destroy(c);
+   var m=g.AddComponent<ShadowLordMonster>();
+   int lv=id=="slime"?1:wolf?Mathf.Max(3,zoneLevel):Mathf.Max(10,zoneLevel+(boss?5:0));
+   int hp=id=="slime"?50:lv*(boss?300:90);
+   m.Configure(id,id.Replace("_"," "),lv,hp,id=="slime"?25:lv*(boss?100:40),lv*8,id=="slime"?"slime_gel":wolf?"wolf_fang":"iron_ore",boss);
+  }
 }
