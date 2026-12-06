@@ -1164,7 +1164,7 @@ func _resolve_enemy_siege() -> void:
         for reinforcement_index in range(reinforcements):
             var reinforcement_role := "penjaga" if reinforcement_index % 2 == 0 else "penyerbu"
             var reinforcement_offset := Vector2(-0.8 if reinforcement_index % 2 == 0 else 0.8, 1.0 + float(reinforcement_index) * 0.2)
-            var reinforcement_position := target_center + reinforcement_offset + Vector2(randf_range(-0.15, 0.15), randf_range(-0.15, 0.15))
+            var reinforcement_position: Vector2 = center + reinforcement_offset + Vector2(randf_range(-0.15, 0.15), randf_range(-0.15, 0.15))
             var reinforcement_hp := 34 if reinforcement_role == "penjaga" else 28
             enemy_kingdom_troops.append({
                 "position": reinforcement_position,
