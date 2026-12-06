@@ -11,8 +11,8 @@ namespace ShadowLord {
     if(t.text.StartsWith("NECROMANCER")||t.text.StartsWith("ADVENTURER")){
      string title=gm.data.necromancerAwakened?"NECROMANCER":"ADVENTURER";
      t.text=title+"  Lv. "+gm.data.level+"   XP "+gm.data.xp+"/"+gm.XpToNext+"   HP "+gm.data.hp+"/"+gm.EffectiveMaxHp+"   MP "+gm.data.mana+"/"+gm.EffectiveMaxMana+"   "+(gm.data.necromancerAwakened?"SHADOWS "+(army?army.army.Count:0):"CLASS NOT AWAKENED")+"   COINS "+gm.data.coins;
-    }else if(t.text.StartsWith("DESA PEMUTIH")||t.text.StartsWith("SHADOW VILLAGE")){
-     t.text="DESA PEMUTIH  |  SAFE ZONE  •  MERCHANT  •  BLACKSMITH";
+    }else if(t.text.StartsWith("DESA ELARION")||t.text.StartsWith("SHADOW VILLAGE")){
+     t.text="DESA ELARION  |  SAFE ZONE  •  OPEN WORLD";
     }else if(t.text.StartsWith("GUILD:")){
      var guild=FindObjectOfType<ShadowLordGuildManager>();if(guild)t.text="GUILD: "+guild.StatusLine;
     }else if(t.text.StartsWith("AUTO HUNT")){
