@@ -1,11 +1,10 @@
 extends Node2D
-## First 2D isometric migration slice for Shadow Lord: Eternal Kingdom.
+## 2D isometric prototype: adaptive framing, training yard boundaries, and basic monster combat.
 ## The original 3D implementation remains on the godot-migration branch.
 
 const TILE_W := 64.0
 const TILE_H := 32.0
 const MAP_SIZE := 20
-const MAP_ORIGIN := Vector2(480.0, 12.0)
 
 var player_cell := Vector2(8.0, 8.0)
 var move_axis := Vector2.ZERO
@@ -16,6 +15,12 @@ var status_text := "Desa Elarion — tempat latihan"
 var local_xp := 0
 var slimes := [Vector2(3.0, 5.0), Vector2(16.0, 12.0), Vector2(14.0, 4.0)]
 var slime_wander := [0.0, 1.2, 2.4]
+var slime_hp := [20, 20, 20]
+var slime_attack_timer := [0.0, 0.0, 0.0]
+var player_hp := 100
+var player_max_hp := 100
+var player_attack_cooldown := 0.0
+var hit_flash := 0.0
 var shadow_follow := true
 var ui_layer: CanvasLayer
 var xp_label: Label
@@ -29,6 +34,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
     training_cooldown = maxf(0.0, training_cooldown - delta)
     archery_cooldown = maxf(0.0, archery_cooldown - delta)
+    player_attack_cooldown = maxf(0.0, player_attack_cooldown - delta)
+    hit_flash = maxf(0.0, hit_flash - delta)
     move_axis = Vector2(
         float(held["right"]) - float(held["left"]),
         float(held["down"]) - float(held["up"])
@@ -36,23 +43,46 @@ func _process(delta: float) -> void:
     if move_axis.length_squared() > 0.0:
         # Screen-space directions are converted into isometric grid movement.
         var grid_direction := Vector2(move_axis.x + move_axis.y, move_axis.y - move_axis.x).normalized()
-        player_cell += grid_direction * 2.8 * delta
-        player_cell.x = clampf(player_cell.x, 0.5, MAP_SIZE - 0.5)
-        player_cell.y = clampf(player_cell.y, 0.5, MAP_SIZE - 0.5)
+        var next_cell := player_cell + grid_direction * 2.8 * delta
+        next_cell.x = clampf(next_cell.x, 0.5, MAP_SIZE - 0.5)
+        next_cell.y = clampf(next_cell.y, 0.5, MAP_SIZE - 0.5)
+        if not _inside_training_wall(next_cell):
+            player_cell = next_cell
     for i in range(slimes.size()):
-        slime_wander[i] += delta
-        if slime_wander[i] >= 2.8 + float(i) * 0.4:
-            slime_wander[i] = 0.0
-            var drift := Vector2(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8))
-            slimes[i] += drift
-            slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
-            slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
+        slime_attack_timer[i] = maxf(0.0, slime_attack_timer[i] - delta)
+        var distance_to_player := slimes[i].distance_to(player_cell)
+        if distance_to_player < 4.2:
+            if distance_to_player > 0.85:
+                slimes[i] += (player_cell - slimes[i]).normalized() * 1.05 * delta
+            elif slime_attack_timer[i] <= 0.0:
+                slime_attack_timer[i] = 1.6
+                player_hp = maxi(0, player_hp - 4)
+                hit_flash = 0.18
+                _set_status("Slime menyerang! HP %d/%d" % [player_hp, player_max_hp])
+        else:
+            slime_wander[i] += delta
+            if slime_wander[i] >= 2.8 + float(i) * 0.4:
+                slime_wander[i] = 0.0
+                var drift := Vector2(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8))
+                slimes[i] += drift
+                slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
+                slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
     if xp_label:
-        xp_label.text = "Lv. 1   XP %d" % local_xp
+        xp_label.text = "Lv. 1   XP %d     HP %d/%d" % [local_xp, player_hp, player_max_hp]
     queue_redraw()
 
 func _iso(cell: Vector2) -> Vector2:
-    return MAP_ORIGIN + Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
+    var viewport_size := get_viewport_rect().size
+    var map_center := Vector2(0.0, (MAP_SIZE - 1) * TILE_H * 0.5)
+    var origin := viewport_size * 0.5 - map_center
+    return origin + Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
+
+func _inside_training_wall(cell: Vector2) -> bool:
+    # Keep the player inside the stone yard, but leave the central southern gate open.
+    if cell.x > 4.7 and cell.x < 11.3 and cell.y > 3.7 and cell.y < 10.3:
+        var at_gate := cell.y >= 9.8 and cell.x >= 7.0 and cell.x <= 9.0
+        return at_gate
+    return true
 
 func _diamond(center: Vector2, color: Color, outline: Color = Color(0.10, 0.12, 0.13)) -> void:
     var points := PackedVector2Array([
@@ -154,11 +184,12 @@ func _draw_slime(p: Vector2) -> void:
     draw_rect(Rect2(p + Vector2(3, -10), Vector2(2, 3)), Color("#18251f"))
 
 func _draw_player(p: Vector2) -> void:
+    var player_tint := Color("#8e6cc7") if hit_flash > 0.0 else Color("#69519a")
     draw_rect(Rect2(p + Vector2(-8, -2), Vector2(16, 8)), Color("#171b22"))
     draw_rect(Rect2(p + Vector2(-6, -19), Vector2(12, 18)), Color("#302b42"))
     draw_rect(Rect2(p + Vector2(-5, -25), Vector2(10, 8)), Color("#c7a17d"))
     draw_rect(Rect2(p + Vector2(-6, -28), Vector2(12, 5)), Color("#252331"))
-    draw_rect(Rect2(p + Vector2(-7, -15), Vector2(3, 11)), Color("#69519a"))
+    draw_rect(Rect2(p + Vector2(-7, -15), Vector2(3, 11)), player_tint)
     draw_rect(Rect2(p + Vector2(4, -15), Vector2(3, 11)), Color("#69519a"))
     draw_rect(Rect2(p + Vector2(-2, -22), Vector2(2, 2)), Color("#e2c66f"))
 
@@ -217,6 +248,20 @@ func _add_action_button(caption: String, pos: Vector2, button_size: Vector2, act
     button.pressed.connect(action)
 
 func _attack() -> void:
+    if player_attack_cooldown > 0.0:
+        return
+    player_attack_cooldown = 0.55
+    for i in range(slimes.size()):
+        if slimes[i].distance_to(player_cell) <= 1.7:
+            slime_hp[i] = maxi(0, slime_hp[i] - 10)
+            _set_status("Serangan mengenai slime! Sisa HP %d" % slime_hp[i])
+            if slime_hp[i] <= 0:
+                slimes.remove_at(i)
+                slime_hp.remove_at(i)
+                slime_wander.remove_at(i)
+                slime_attack_timer.remove_at(i)
+                _award_xp(12, "Slime dikalahkan! +12 XP")
+            return
     if player_cell.distance_to(Vector2(6, 7)) < 2.2 or player_cell.distance_to(Vector2(9, 7)) < 2.2 or player_cell.distance_to(Vector2(7, 9)) < 2.2:
         if training_cooldown <= 0.0:
             training_cooldown = 1.5
