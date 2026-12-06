@@ -38,7 +38,10 @@ namespace ShadowLord {
   }
   void RefreshStatus(){
    var gm=ShadowLordGameManager.Instance;if(!status||gm==null)return;
-   if(awakenButton)awakenButton.SetActive(CanAwaken());\n   bool canChoose=gm.data.necromancerAwakened&&gm.data.level>=20&&string.IsNullOrEmpty(gm.data.necromancerSpecialization);\n   foreach(var button in specializationButtons)if(button)button.SetActive(canChoose);\n   if(!gm.data.necromancerAwakened)status.text=gm.data.level<10?"CLASS: ADVENTURER | AWAKEN AT LV.10":"CLASS: ADVENTURER | COMPLETE FIRST HUNT";
+   if(awakenButton)awakenButton.SetActive(CanAwaken());
+   bool canChoose=gm.data.necromancerAwakened&&gm.data.level>=20&&string.IsNullOrEmpty(gm.data.necromancerSpecialization);
+   foreach(var button in specializationButtons)if(button)button.SetActive(canChoose);
+   if(!gm.data.necromancerAwakened)status.text=gm.data.level<10?"CLASS: ADVENTURER | AWAKEN AT LV.10":"CLASS: ADVENTURER | COMPLETE FIRST HUNT";
    else if(gm.data.level<20)status.text="CLASS: NECROMANCER | SPECIALIZATION AT LV.20";
    else status.text=string.IsNullOrEmpty(gm.data.necromancerSpecialization)?"NECROMANCER | CHOOSE SPECIALIZATION":"NECROMANCER | "+gm.data.necromancerSpecialization.ToUpperInvariant();
   }
