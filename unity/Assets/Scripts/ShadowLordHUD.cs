@@ -8,7 +8,7 @@ namespace ShadowLord {
    if(t.text.StartsWith("NECROMANCER"))t.text="NECROMANCER  Lv. "+gm.data.level+"     HP "+gm.data.hp+"/"+gm.data.maxHp+"     MP "+gm.data.mana+"/"+gm.data.maxMana+"     SHADOWS "+(army?army.army.Count:0)+"     COINS "+gm.data.coins;
    else if(t.text.StartsWith("SHADOW VILLAGE")){var q=quest?quest.Active:null;t.text="SHADOW VILLAGE  |  "+(q!=null?"QUEST: "+q.title+"  ["+quest.ActiveKills+"/"+q.requiredKills+"]":"ALL MAIN QUESTS COMPLETE");}
    else if(t.text.StartsWith("DAILY ")) {var cycles=FindObjectOfType<ShadowLordCycleQuestManager>();if(cycles)t.text=cycles.StatusLine;}
-   else if(t.text.StartsWith("WORLD EVENT:")) {var invasion=FindObjectOfType<ShadowLordInvasionManager>();if(invasion)t.text=invasion.StatusLine;}
+   else if(t.text.StartsWith("WORLD EVENT:")) {var invasion=FindObjectOfType<ShadowLordInvasionManager>();if(invasion)t.text=invasion.StatusLine;}\n   else if(t.text.StartsWith("GUILD:")) {var guild=FindObjectOfType<ShadowLordGuildManager>();if(guild)t.text="GUILD: "+guild.StatusLine;}
    else if(t.text.StartsWith("HIDDEN QUEST")){var hidden=FindObjectOfType<ShadowLordHiddenQuestManager>();var activeHidden=hidden?hidden.Active:null;t.text=activeHidden!=null?"HIDDEN QUEST: "+activeHidden.title+" ["+hidden.ActiveKills+"/"+activeHidden.requiredKills+"]":gm.data.completedHiddenQuests.Count>0?"HIDDEN QUESTS COMPLETE: "+gm.data.completedHiddenQuests.Count+"/3":"HIDDEN QUEST: Explore secret locations";}
    else if(t.text.StartsWith("AUTO HUNT"))t.text="AUTO HUNT: "+(army&&army.autoFarm?"ON":"OFF")+"     SHADOW ARMY     INVENTORY     QUESTS";
   }}
