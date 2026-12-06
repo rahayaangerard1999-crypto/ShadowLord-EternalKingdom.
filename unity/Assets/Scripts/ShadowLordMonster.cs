@@ -11,9 +11,17 @@ namespace ShadowLord {
   void Start(){hp=maxHp;homePosition=transform.position;ChooseWanderTarget();var p=GameObject.FindGameObjectWithTag("Player");if(p)target=p.transform;}
   void ChooseWanderTarget(){Vector2 offset=Random.insideUnitCircle*9f;wanderTarget=homePosition+new Vector3(offset.x,0,offset.y);wanderTimer=Random.Range(3f,6f);}
   void FaceDirection(Vector3 direction){direction.y=0;if(direction.sqrMagnitude>.01f)transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(direction),Time.deltaTime*5f);}
-  float GetAggroRange(){if(boss)return 16f;if(monsterId.Contains("wolf"))return 16f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 14f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 11f;return 8f;}
+  float GetAggroRange(){
+   float range=boss?16f:monsterId.Contains("wolf")?16f:monsterId.Contains("demon")||monsterId.Contains("abyss")?14f:monsterId.Contains("skeleton")||monsterId.Contains("guardian")?11f:8f;
+   var clock=ShadowLordWorldClock.Instance;if(clock!=null&&clock.IsNight&&(monsterId.Contains("wolf")||monsterId.Contains("skeleton")||monsterId.Contains("guardian")))range*=1.3f;
+   return range;
+  }
   float GetAttackRange(){if(boss)return 3.2f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 5.5f;return 2.2f;}
-  float GetMoveSpeed(){if(boss)return .75f;if(monsterId.Contains("wolf"))return 2.0f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 1.15f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return .78f;return .62f;}
+  float GetMoveSpeed(){
+   float speed=boss?.75f:monsterId.Contains("wolf")?2.0f:monsterId.Contains("demon")||monsterId.Contains("abyss")?1.15f:monsterId.Contains("skeleton")||monsterId.Contains("guardian")?.78f:.62f;
+   var clock=ShadowLordWorldClock.Instance;if(clock!=null){if(clock.weather==ShadowLordWorldClock.Weather.Rain)speed*=.82f;if(clock.IsNight&&(monsterId.Contains("wolf")||monsterId.Contains("skeleton")||monsterId.Contains("guardian")))speed*=1.18f;}
+   return speed;
+  }
   float GetAttackCooldown(){if(boss)return 2.5f;if(monsterId.Contains("wolf"))return 1.8f;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 2.8f;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 3.2f;return 3.6f;}
   int GetAttackDamage(){if(boss)return 18;if(monsterId.Contains("wolf"))return 5;if(monsterId.Contains("demon")||monsterId.Contains("abyss"))return 8;if(monsterId.Contains("skeleton")||monsterId.Contains("guardian"))return 10;return 6;}
   string GetFaction(){
