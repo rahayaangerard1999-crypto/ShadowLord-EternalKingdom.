@@ -2,7 +2,7 @@ using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordWorldBuilder:MonoBehaviour {
   Material[] ground=new Material[6];Material stone,wood,glow,grave;
-  void Start(){ground[0]=Make(new Color(.17f,.28f,.19f));ground[1]=Make(new Color(.12f,.24f,.16f));ground[2]=Make(new Color(.23f,.22f,.19f));ground[3]=Make(new Color(.13f,.12f,.18f));ground[4]=Make(new Color(.34f,.31f,.25f));ground[5]=Make(new Color(.19f,.045f,.055f));stone=Make(new Color(.35f,.34f,.36f));wood=Make(new Color(.19f,.12f,.08f));grave=Make(new Color(.25f,.27f,.29f));glow=Make(new Color(.4f,.08f,.72f));for(int i=1;i<6;i++)BuildZone(i);BuildWorldRoads();BuildHiddenDungeon();BuildTownNPCs();BuildGuildHall();BuildGuildTerritory();}
+  void Start(){ground[0]=Make(new Color(.17f,.28f,.19f));ground[1]=Make(new Color(.12f,.24f,.16f));ground[2]=Make(new Color(.23f,.22f,.19f));ground[3]=Make(new Color(.13f,.12f,.18f));ground[4]=Make(new Color(.34f,.31f,.25f));ground[5]=Make(new Color(.19f,.045f,.055f));stone=Make(new Color(.35f,.34f,.36f));wood=Make(new Color(.19f,.12f,.08f));grave=Make(new Color(.25f,.27f,.29f));glow=Make(new Color(.4f,.08f,.72f));for(int i=1;i<6;i++)BuildZone(i);BuildWorldRoads();BuildResourceNodes();BuildHiddenDungeon();BuildTownNPCs();BuildGuildHall();BuildGuildTerritory();}
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
   GameObject Cube(string n,Vector3 p,Vector3 s,Material m){var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=n;g.transform.position=p;g.transform.localScale=s;g.GetComponent<Renderer>().sharedMaterial=m;return g;}
   void BuildZone(int i){var wm=FindObjectOfType<ShadowLordWorldManager>();if(!wm||i>=wm.zones.Length)return;Vector3 c=wm.zones[i].portal;Cube(wm.zones[i].name+" Terrain",c+new Vector3(0,-.35f,0),new Vector3(100,.7f,100),ground[i]);for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){Vector3 p=c+new Vector3(x*10,0,z*10);if((x+z+i)%3==0)continue;
@@ -46,6 +46,27 @@ namespace ShadowLord {
    Cube("Hidden Dungeon Floor",room+new Vector3(0,-.4f,0),new Vector3(52,.8f,52),ground[3]);
    for(int side=-1;side<=1;side+=2){Cube("Hidden Dungeon Wall",room+new Vector3(side*26,4,0),new Vector3(1,8,52),stone);Cube("Hidden Dungeon Wall",room+new Vector3(0,4,side*26),new Vector3(52,8,1),stone);}
    var exit=GameObject.CreatePrimitive(PrimitiveType.Cylinder);exit.name="Hidden Dungeon Exit";exit.transform.position=room+new Vector3(0,1,-21);exit.transform.localScale=new Vector3(4,.5f,4);exit.GetComponent<Renderer>().sharedMaterial=glow;exit.GetComponent<Collider>().isTrigger=true;var exitScript=exit.AddComponent<ShadowLordHiddenDungeon>();exitScript.isExit=true;exitScript.returnPoint=enter.returnPoint;
+  }
+
+  void BuildResourceNodes(){
+   // Gatherable resources are world objects, not quest rewards. Nodes respawn after collection.
+   BuildResourceNode("Village Timber",new Vector3(28,0,24),"wood",3,20,new Color(.34f,.19f,.08f));
+   BuildResourceNode("Village Herb Patch",new Vector3(22,0,30),"healing_herb",2,18,new Color(.18f,.62f,.22f));
+   var wm=FindObjectOfType<ShadowLordWorldManager>();if(!wm||wm.zones==null)return;
+   for(int i=1;i<wm.zones.Length;i++){
+    Vector3 c=wm.zones[i].portal;
+    BuildResourceNode("Forest Timber",c+new Vector3(-18,0,12),"wood",4,22,new Color(.34f,.19f,.08f));
+    BuildResourceNode("Wild Herb",c+new Vector3(17,0,-14),"healing_herb",3,20,new Color(.18f,.62f,.22f));
+    BuildResourceNode("Ore Vein",c+new Vector3(-14,0,-18),"iron_ore",3,28,new Color(.42f,.43f,.48f));
+   }
+  }
+  void BuildResourceNode(string nodeName,Vector3 position,string itemId,int yield,float respawn,Color color){
+   var root=new GameObject(nodeName);root.transform.position=position;
+   var visual=GameObject.CreatePrimitive(itemId=="wood"?PrimitiveType.Cylinder:itemId=="iron_ore"?PrimitiveType.Sphere:PrimitiveType.Capsule);
+   visual.name=nodeName+" Visual";visual.transform.SetParent(root.transform,false);visual.transform.localPosition=Vector3.up*(itemId=="wood"?1.1f:.55f);visual.transform.localScale=itemId=="wood"?new Vector3(.65f,1.1f,.65f):itemId=="iron_ore"?new Vector3(1.5f,1.1f,1.3f):new Vector3(.7f,.8f,.7f);
+   var mat=new Material(Shader.Find("Standard"));mat.color=color;visual.GetComponent<Renderer>().sharedMaterial=mat;Destroy(visual.GetComponent<Collider>());
+   var trigger=root.AddComponent<SphereCollider>();trigger.isTrigger=true;trigger.radius=3f;trigger.center=Vector3.up*.6f;
+   var node=root.AddComponent<ShadowLordGatherableNode>();node.itemId=itemId;node.yieldAmount=yield;node.respawnSeconds=respawn;
   }
   void BuildGate(string name,Vector3 position,int destination){var gate=GameObject.CreatePrimitive(PrimitiveType.Cylinder);gate.name=name;gate.transform.position=position;gate.transform.localScale=new Vector3(5,.5f,5);gate.GetComponent<Renderer>().sharedMaterial=glow;var collider=gate.GetComponent<Collider>();collider.isTrigger=true;var portal=gate.AddComponent<ShadowLordPortal>();portal.destinationIndex=destination;}
  }
