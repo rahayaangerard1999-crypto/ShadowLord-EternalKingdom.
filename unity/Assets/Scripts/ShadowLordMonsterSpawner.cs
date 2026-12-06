@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordMonsterSpawner:MonoBehaviour {
-  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;Material slimeMat,wolfMat,bossMat;
+  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;public int bossGuardCount=3;public float bossTerritoryRadius=22f;readonly List<ShadowLordMonster> bossGuards=new List<ShadowLordMonster>();GameObject bossTerritoryMarker;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;Material slimeMat,wolfMat,bossMat;
   void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
   void Start(){if(manualWaves)return;if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId)){SpawnWorldBoss();}}}
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
@@ -10,7 +10,7 @@ namespace ShadowLord {
   void SpawnWorldBoss(){
    activeWorldBoss=Spawn(bossId);
    if(activeWorldBoss==null)return;
-   activeWorldBoss.SetWorldBoss(worldBossTier);
+   activeWorldBoss.SetWorldBoss(worldBossTier);activeWorldBoss.SetSpawner(this);
    CreateBossTerritory(activeWorldBoss.transform.position);
    string guardId=bossId.Contains("wolf")?"wolf":bossId.Contains("skeleton")||bossId.Contains("guardian")?"skeleton":"demon_guard";
    Vector3[] offsets={new Vector3(7,0,7),new Vector3(-7,0,7),new Vector3(0,0,-9),new Vector3(12,0,-4),new Vector3(-12,0,-4)};
