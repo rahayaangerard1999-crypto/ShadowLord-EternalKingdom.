@@ -799,7 +799,8 @@ func _draw_slime(p: Vector2, growth: float = 1.0) -> void:
         body + Vector2(12, -6) * scale_factor,
         body + Vector2(9, -2) * scale_factor,
         body + Vector2(-8, -2) * scale_factor
-    ])    draw_colored_polygon(silhouette, Color("#31563d"))
+    ])
+    draw_colored_polygon(silhouette, Color("#31563d"))
     draw_polyline(PackedVector2Array([silhouette[0], silhouette[1], silhouette[2], silhouette[3], silhouette[4], silhouette[5], silhouette[6]]), Color("#182f29"), 2.0)
     draw_colored_polygon(PackedVector2Array([
         body + Vector2(-9, -10) * scale_factor,
@@ -1048,7 +1049,8 @@ func _build_mobile_ui() -> void:
     var south_claim_button := Button.new()
     south_claim_button.text = "KLAIM LEMBAH ORC"
     south_claim_button.pressed.connect(_claim_kingdom_region.bind("Lembah Orc"))
-    kingdom_stack.add_child(south_claim_button)    var counter_regions := ["Hutan Barat", "Reruntuhan Utara", "Perkemahan Timur", "Lembah Orc"]
+    kingdom_stack.add_child(south_claim_button)
+    var counter_regions := ["Hutan Barat", "Reruntuhan Utara", "Perkemahan Timur", "Lembah Orc"]
     for counter_region in counter_regions:
         var counter_button := Button.new()
         counter_button.text = "SERANG BALIK " + counter_region.to_upper()
