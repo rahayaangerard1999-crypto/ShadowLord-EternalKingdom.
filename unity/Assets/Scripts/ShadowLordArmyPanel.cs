@@ -31,7 +31,8 @@ namespace ShadowLord {
   void Refresh(){
    if(!army)army=FindObjectOfType<ShadowArmyManager>();if(!army)return;
    summary.text="RECRUITED  "+army.army.Count+" / 12     PATROL  "+army.patrolRadius.ToString("0")+"m";
-   farmLabel.text="FARM: "+(army.autoFarm?"ON":"OFF");\n   modeLabel.text="FORMATION: "+army.formation.ToString().ToUpperInvariant();
+   farmLabel.text="FARM: "+(army.autoFarm?"ON":"OFF");
+   modeLabel.text="FORMATION: "+army.formation.ToString().ToUpperInvariant();
    if(army.army.Count==0){roster.text="No shadows recruited yet.\nDefeat a monster, then use EXTRACT.";return;}
    var lines="";
    for(int i=0;i<army.army.Count;i++){var s=army.army[i];lines+=(i+1)+". "+s.monsterName+"  Lv."+s.level+"  HP "+Mathf.Max(0,s.hp)+"\n";}
