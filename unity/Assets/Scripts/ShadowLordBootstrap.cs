@@ -35,7 +35,7 @@ namespace ShadowLord {
             var cameraGo=new GameObject("Main Camera"); cameraGo.tag="MainCamera"; var cam=cameraGo.AddComponent<Camera>(); cam.fieldOfView=58; camGoFix(cameraGo,player.transform);
             cameraGo.AddComponent<AudioListener>();
             var game=new GameObject("ShadowLord Game Systems");
-            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordQuestManager>(); game.AddComponent<ShadowLordHiddenQuestManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
+            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordQuestManager>(); game.AddComponent<ShadowLordHiddenQuestManager>(); game.AddComponent<ShadowLordCycleQuestManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
             var actions=new GameObject("Mobile Actions"); actions.AddComponent<ShadowLordMobileActions>().combat=combat;
             BuildHUD();
         }
@@ -112,7 +112,7 @@ namespace ShadowLord {
             if(!FindObjectOfType<EventSystem>()) new GameObject("EventSystem",typeof(EventSystem),typeof(StandaloneInputModule));
             TextLabel(canvas.transform,"SHADOWLORD  •  ETERNAL KINGDOM",new Vector2(0,.94f),new Vector2(1,.99f),30);
             TextLabel(canvas.transform,"NECROMANCER  Lv. 1     HP 100%     SHADOWS 0",new Vector2(.02f,.87f),new Vector2(.98f,.93f),22);
-            TextLabel(canvas.transform,"HIDDEN QUEST: Explore secret locations",new Vector2(.02f,.78f),new Vector2(.98f,.84f),18);
+            TextLabel(canvas.transform,"HIDDEN QUEST: Explore secret locations",new Vector2(.02f,.78f),new Vector2(.98f,.84f),18);\n            TextLabel(canvas.transform,"DAILY 0/3 | WEEKLY 0/3 | SECRET BOSS",new Vector2(.02f,.71f),new Vector2(.98f,.77f),16);
             TextLabel(canvas.transform,"SHADOW VILLAGE  |  Whispering Forest [LOCKED]",new Vector2(.1f,.04f),new Vector2(.9f,.10f),20);
             TextLabel(canvas.transform,"AUTO HUNT     SHADOW ARMY     INVENTORY     QUESTS",new Vector2(.03f,.12f),new Vector2(.97f,.18f),18);
         }
