@@ -549,7 +549,8 @@ func _draw_kingdom_claims() -> void:
     for region in regions:
         var region_name := str(region["name"])
         if not bool(kingdom_claims.get(region_name, false)):
-            continue        var center: Vector2 = region["center"]
+            continue
+        var center: Vector2 = region["center"]
         for y in range(-2, 3):
             for x in range(-2, 3):
                 var cell := center + Vector2(x, y)
