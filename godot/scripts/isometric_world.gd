@@ -28,6 +28,8 @@ var status_label: Label
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    player_max_hp = PlayerProgression.max_hp
+    player_hp = PlayerProgression.hp
     _build_mobile_ui()
     queue_redraw()
 
@@ -56,7 +58,8 @@ func _process(delta: float) -> void:
                 slimes[i] += (player_cell - slimes[i]).normalized() * 1.05 * delta
             elif slime_attack_timer[i] <= 0.0:
                 slime_attack_timer[i] = 1.6
-                player_hp = maxi(0, player_hp - 4)
+                PlayerProgression.take_damage(4)
+                player_hp = PlayerProgression.hp
                 hit_flash = 0.18
                 _set_status("Slime menyerang! HP %d/%d" % [player_hp, player_max_hp])
         else:
@@ -311,7 +314,7 @@ func _award_xp(amount: int, message: String) -> void:
     local_xp += amount
     PlayerProgression.add_xp(amount)
     player_max_hp = PlayerProgression.max_hp
-    player_hp = mini(player_hp + 2, player_max_hp)
+    player_hp = PlayerProgression.hp
     _set_status(message)
 
 func _follow() -> void:
