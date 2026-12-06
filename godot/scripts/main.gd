@@ -3,6 +3,7 @@ extends Node3D
 const PORT: int = 7777
 const MAX_CLIENTS: int = 24
 const PLAYER_SCENE: PackedScene = preload("res://scenes/player.tscn")
+const Presentation = preload("res://scripts/presentation_overhaul.gd")
 
 var local_player: ShadowLordPlayer
 var remote_players: Dictionary = {}
@@ -246,6 +247,7 @@ func _build_world() -> void:
     _build_starter_training_ground()
     # The open world has no forced dungeon portal.
     _build_starter_crystals()
+    Presentation.apply_world(self)
 
 func _add_starter_box(pos: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
     var block := MeshInstance3D.new()
@@ -784,6 +786,7 @@ func _build_ui() -> void:
 
     _build_touch_controls(layer)
     _refresh_progression_hud()
+    Presentation.apply_ui(layer, self)
 
 func _build_touch_controls(layer: CanvasLayer) -> void:
     var pad := GridContainer.new()
