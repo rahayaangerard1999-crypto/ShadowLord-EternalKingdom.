@@ -9,6 +9,7 @@ var _music_stream: AudioStreamWAV
 var _click_stream: AudioStreamWAV
 var _success_stream: AudioStreamWAV
 var _combat_stream: AudioStreamWAV
+var _magic_stream: AudioStreamWAV
 
 func _ready() -> void:
     _music_player = AudioStreamPlayer.new()
@@ -21,6 +22,7 @@ func _ready() -> void:
     _click_stream = _make_tone([880.0, 1174.66], 0.075, 0.12)
     _success_stream = _make_tone([523.25, 659.25, 783.99, 1046.5], 0.42, 0.18)
     _combat_stream = _make_tone([180.0, 95.0], 0.18, 0.22)
+    _magic_stream = _make_tone([523.25, 783.99, 1046.5, 1567.98], 0.24, 0.16)
     _music_player.stream = _music_stream
     _music_player.volume_db = -17.0
     _music_player.finished.connect(_restart_music)
@@ -51,6 +53,9 @@ func play_success() -> void:
 
 func play_combat() -> void:
     _play(_combat_stream)
+
+func play_magic() -> void:
+    _play(_magic_stream)
 
 func _play(stream: AudioStreamWAV) -> void:
     if sfx_enabled and is_instance_valid(_sfx_player):
