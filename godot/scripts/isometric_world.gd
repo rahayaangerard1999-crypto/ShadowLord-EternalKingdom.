@@ -247,7 +247,8 @@ func _process(delta: float) -> void:
             var slide_x := Vector2(clampf(player_cell.x + movement.x, 0.5, MAP_SIZE - 0.5), player_cell.y)
             if _is_walkable_cell(slide_x):
                 player_cell = slide_x
-            var slide_y := Vector2(player_cell.x, clampf(player_cell.y + movement.y, 0.5, MAP_SIZE - 0.5))            if _is_walkable_cell(slide_y):
+            var slide_y := Vector2(player_cell.x, clampf(player_cell.y + movement.y, 0.5, MAP_SIZE - 0.5))
+            if _is_walkable_cell(slide_y):
                 player_cell = slide_y
     _process_shadow_squad(delta)
     _process_kingdom_economy(delta)
