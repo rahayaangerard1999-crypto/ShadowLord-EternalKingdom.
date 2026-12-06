@@ -27,6 +27,8 @@ var starvation_clock := 0.0
 var is_alpha := false
 var alpha_check_clock := 0.0
 @export var territory_radius := 18.0
+@export var territory_origin := Vector3.ZERO
+@export var has_territory_origin := false
 var patrol_target := Vector3.ZERO
 var patrol_clock := 0.0
 var _body: MeshInstance3D
@@ -34,7 +36,7 @@ var _body: MeshInstance3D
 func _ready() -> void:
 	add_to_group("monsters")
 	hp = max_hp
-	home_position = global_position
+	home_position = territory_origin if has_territory_origin else global_position
 	breed_clock = randf_range(30.0, 65.0)
 	_build_visual()
 
@@ -227,6 +229,8 @@ func _reproduce() -> void:
 	child.coin_reward = coin_reward
 	child.evolution_stage = evolution_stage
 	child.territory_radius = territory_radius
+	child.territory_origin = home_position
+	child.has_territory_origin = true
 	child.hunger = 75.0
 	if not is_instance_valid(get_parent()):
 		return
