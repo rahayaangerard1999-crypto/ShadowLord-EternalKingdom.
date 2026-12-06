@@ -245,6 +245,7 @@ func _build_world() -> void:
     # Forest edge, training meadow and the first monster hunting route.
     _build_starter_forest()
     _build_starter_training_ground()
+    _build_training_enclosure()
     # The open world has no forced dungeon portal.
     _build_starter_crystals()
     Presentation.apply_world(self)
@@ -378,6 +379,105 @@ func _build_starter_training_ground() -> void:
         rock.position = Vector3(float((index * 7) % 23) - 11.0, 0.25, 18.0 + float((index * 11) % 25))
         rock.material_override = _starter_material(Color(0.34, 0.37, 0.34))
         add_child(rock)
+
+
+func _build_training_enclosure() -> void:
+	var stone := _make_procedural_surface(Color(0.34, 0.36, 0.38), Color(0.16, 0.18, 0.20), Color(0.58, 0.55, 0.49), 0.17)
+	var capstone := _make_procedural_surface(Color(0.48, 0.47, 0.42), Color(0.25, 0.25, 0.24), Color(0.70, 0.65, 0.56), 0.23)
+	var timber := _make_procedural_surface(Color(0.27, 0.14, 0.075), Color(0.09, 0.05, 0.025), Color(0.52, 0.31, 0.16), 0.31)
+	var wall_height := 3.8
+	var front_z := 20.5
+	var rear_z := 42.0
+	_add_training_wall(Vector3(0, 0, rear_z), Vector3(30.0, wall_height, 0.9), stone, capstone)
+	_add_training_wall(Vector3(-15.0, 0, 31.25), Vector3(0.9, wall_height, 22.5), stone, capstone)
+	_add_training_wall(Vector3(15.0, 0, 31.25), Vector3(0.9, wall_height, 22.5), stone, capstone)
+	_add_training_wall(Vector3(-9.0, 0, front_z), Vector3(12.0, wall_height, 0.9), stone, capstone)
+	_add_training_wall(Vector3(9.0, 0, front_z), Vector3(12.0, wall_height, 0.9), stone, capstone)
+	for side in [-1.0, 1.0]:
+		var tower := _add_starter_box(Vector3(side * 3.0, 2.35, front_z), Vector3(1.6, 4.7, 1.8), Color.WHITE)
+		tower.material_override = stone
+		var crown := _add_starter_box(Vector3(side * 3.0, 4.85, front_z), Vector3(2.0, 0.38, 2.2), Color.WHITE)
+		crown.material_override = capstone
+		_add_starter_box(Vector3(side * 3.0, 2.6, front_z - 0.94), Vector3(0.18, 0.72, 0.08), Color(0.09, 0.10, 0.11))
+		var torch := MeshInstance3D.new()
+		var torch_mesh := SphereMesh.new()
+		torch_mesh.radius = 0.23
+		torch_mesh.height = 0.42
+		torch.mesh = torch_mesh
+		torch.position = Vector3(side * 3.0, 4.15, front_z - 1.1)
+		var fire := _starter_material(Color(1.0, 0.38, 0.08))
+		fire.emission_enabled = true
+		fire.emission = Color(1.0, 0.16, 0.025)
+		fire.emission_energy_multiplier = 2.0
+		torch.material_override = fire
+		add_child(torch)
+	for side in [-1.0, 1.0]:
+		var leaf := _add_starter_box(Vector3(side * 1.05, 1.55, front_z - 0.15), Vector3(1.95, 3.1, 0.28), Color.WHITE)
+		leaf.material_override = timber
+		for plank in range(5):
+			var plank_mesh := _add_starter_box(Vector3(side * 1.05 + (float(plank) - 2.0) * 0.34, 1.55, front_z - 0.32), Vector3(0.045, 2.9, 0.06), Color(0.12, 0.07, 0.04))
+			plank_mesh.material_override = timber
+		for brace_y in [0.25, 2.85]:
+			var brace := _add_starter_box(Vector3(side * 1.05, brace_y, front_z - 0.39), Vector3(1.82, 0.14, 0.07), Color.WHITE)
+			brace.material_override = capstone
+	var lintel := _add_starter_box(Vector3(0, 5.0, front_z), Vector3(7.3, 0.75, 1.55), Color.WHITE)
+	lintel.material_override = capstone
+	var sign := Label3D.new()
+	sign.text = "ELARION  •  TRAINING GROUNDS"
+	sign.font_size = 24
+	sign.position = Vector3(0, 5.55, front_z - 0.85)
+	sign.modulate = Color(0.91, 0.80, 0.59)
+	add_child(sign)
+	for x in range(-14, 15, 2):
+		if abs(x) < 4:
+			continue
+		var front_merlon := _add_starter_box(Vector3(float(x), 4.05, front_z), Vector3(0.85, 0.55, 1.0), Color.WHITE)
+		front_merlon.material_override = capstone
+		var rear_merlon := _add_starter_box(Vector3(float(x), 4.05, rear_z), Vector3(0.85, 0.55, 1.0), Color.WHITE)
+		rear_merlon.material_override = capstone
+	for z in range(22, 42, 3):
+		for side in [-1.0, 1.0]:
+			var merlon := _add_starter_box(Vector3(side * 15.0, 4.05, float(z)), Vector3(1.0, 0.55, 0.85), Color.WHITE)
+			merlon.material_override = capstone
+	var path := _add_starter_box(Vector3(0, 0.09, 17.0), Vector3(5.5, 0.12, 7.0), Color.WHITE)
+	path.material_override = stone
+
+func _add_training_wall(pos: Vector3, dimensions: Vector3, stone: Material, capstone: Material) -> void:
+	var body := _add_starter_box(pos + Vector3(0, dimensions.y * 0.5, 0), dimensions, Color.WHITE)
+	body.material_override = stone
+	var cap := _add_starter_box(pos + Vector3(0, dimensions.y + 0.12, 0), Vector3(dimensions.x + 0.18, 0.24, dimensions.z + 0.18), Color.WHITE)
+	cap.material_override = capstone
+	var along_x := dimensions.x > dimensions.z
+	var span := dimensions.x if along_x else dimensions.z
+	for i in range(1, int(span / 2.4)):
+		var offset := -span * 0.5 + float(i) * 2.4
+		var joint_pos := pos + (Vector3(offset, 1.0, 0) if along_x else Vector3(0, 1.0, offset))
+		var joint_size := Vector3(0.045, 1.9, dimensions.z + 0.025) if along_x else Vector3(dimensions.x + 0.025, 1.9, 0.045)
+		var joint := _add_starter_box(joint_pos, joint_size, Color.WHITE)
+		joint.material_override = stone
+
+func _make_procedural_surface(base_color: Color, dark_color: Color, light_color: Color, frequency: float) -> StandardMaterial3D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = frequency
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 3
+	noise.fractal_gain = 0.5
+	var ramp := Gradient.new()
+	ramp.set_color(0, dark_color)
+	ramp.add_point(0.5, base_color)
+	ramp.set_color(1, light_color)
+	var texture := NoiseTexture2D.new()
+	texture.width = 256
+	texture.height = 256
+	texture.seamless = true
+	texture.noise = noise
+	texture.color_ramp = ramp
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.roughness = 0.92
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return material
 
 func _build_starter_portal() -> void:
     var arch_mat := _starter_material(Color(0.20, 0.24, 0.34))
