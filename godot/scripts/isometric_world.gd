@@ -100,7 +100,7 @@ func _draw() -> void:
     for y in range(MAP_SIZE):
         for x in range(MAP_SIZE):
             var variation := ((x * 13 + y * 7) % 5)
-            var grass := [Color("#344b3d"), Color("#38513f"), Color("#3b5542"), Color("#30483a"), Color("#405743")][variation]
+            var grass: Color = [Color("#344b3d"), Color("#38513f"), Color("#3b5542"), Color("#30483a"), Color("#405743")][variation]
             _diamond(_iso(Vector2(x, y)), grass, Color("#24372f"))
     _draw_stone_path()
     _draw_training_walls()
