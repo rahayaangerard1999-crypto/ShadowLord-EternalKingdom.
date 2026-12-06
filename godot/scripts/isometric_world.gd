@@ -1014,14 +1014,14 @@ func _claim_kingdom_region(region_name: String) -> void:
     _set_status("Kerajaan memperluas wilayah! %s kini berada di bawah panji Elarion." % region_name)
 
 func _process_enemy_kingdom(delta: float) -> void:
+    var region_centers: Dictionary = {
+        "Hutan Barat": Vector2(2, 13),
+        "Reruntuhan Utara": Vector2(17, 5),
+        "Perkemahan Timur": Vector2(17, 16),
+        "Lembah Orc": Vector2(2, 17)
+    }
     if not enemy_kingdom_siege.is_empty():
         enemy_kingdom_siege["timer"] = float(enemy_kingdom_siege.get("timer", 0.0)) - delta
-        var region_centers: Dictionary = {
-            "Hutan Barat": Vector2(2, 13),
-            "Reruntuhan Utara": Vector2(17, 5),
-            "Perkemahan Timur": Vector2(17, 16),
-            "Lembah Orc": Vector2(2, 17)
-        }
         var target_region := str(enemy_kingdom_siege.get("region", ""))
         var target_center: Vector2 = region_centers.get(target_region, Vector2(10, 10))
         for troop_index in range(enemy_kingdom_troops.size() - 1, -1, -1):
