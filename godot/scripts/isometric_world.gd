@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
                 slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
                 slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
     if xp_label:
-        xp_label.text = "Lv. %d   XP %d/%d     HP %d/%d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp]
+        xp_label.text = "Lv. %d   XP %d/%d   HP %d/%d   SHADOW %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, shadows.size()]
     queue_redraw()
 
 func _iso(cell: Vector2) -> Vector2:
