@@ -974,12 +974,21 @@ func _process_wild_ecology(delta: float) -> void:
             _set_status("%s mati karena %s. Habitat menunggu generasi baru." % [species, cause])
             continue
         if float(monster["hunger"]) >= 65.0:
-            if position.distance_to(home) > 0.65:
-                position = position.move_toward(home, float(monster["speed"]) * delta * 0.8)
+            var destination: Dictionary = _least_crowded_wild_habitat(home)
+            var target_home: Vector2 = destination["home"]
+            if position.distance_to(target_home) > 0.7:
+                position = position.move_toward(target_home, float(monster["speed"]) * delta * 0.8)
+                monster["migration_target"] = target_home
             else:
-                monster["hunger"] = 12.0
+                var migrated := position.distance_to(home) > 1.0
+                home = target_home
+                monster["home"] = home
+                monster["habitat"] = str(destination["name"])
+                monster["migration_target"] = home
+                monster["hunger"] = 22.0
                 monster["hp"] = mini(int(monster["max_hp"]), int(monster["hp"]) + 5)
-                _set_status("%s mencari makan di habitat %s." % [species, str(monster.get("habitat", "liar"))])
+                var event_text := "bermigrasi dan menemukan makanan" if migrated else "mencari makan"
+                _set_status("%s %s di %s." % [species, event_text, str(destination["name"])])
         monster["position"] = position
         wild_monsters[i] = monster
 
@@ -1025,6 +1034,28 @@ func _process_wild_ecology(delta: float) -> void:
 func _queue_wild_respawn(species: String) -> void:
     var home := _wild_home_for_species(species)
     wild_respawn_queue.append({"species": species, "home": home, "timer": randf_range(35.0, 55.0)})
+
+func _least_crowded_wild_habitat(current_home: Vector2) -> Dictionary:
+    var habitats: Array[Dictionary] = [
+        {"name": "Hutan Barat", "home": Vector2(2.0, 13.0)},
+        {"name": "Reruntuhan Utara", "home": Vector2(17.0, 5.0)},
+        {"name": "Perkemahan Timur", "home": Vector2(17.0, 16.0)},
+        {"name": "Lembah Orc", "home": Vector2(2.0, 17.0)}
+    ]
+    var best: Dictionary = habitats[0]
+    var best_population := 2147483647
+    for habitat in habitats:
+        var habitat_home: Vector2 = habitat["home"]
+        var population := 0
+        for resident in wild_monsters:
+            var resident_home: Vector2 = resident.get("home", resident["position"])
+            if resident_home.distance_to(habitat_home) < 1.0:
+                population += 1
+        # Prefer a different region when populations are equally sparse.
+        if population < best_population or (population == best_population and habitat_home.distance_to(current_home) > best["home"].distance_to(current_home)):
+            best_population = population
+            best = habitat
+    return best
 
 func _wild_home_for_species(species: String) -> Vector2:
     match species:
