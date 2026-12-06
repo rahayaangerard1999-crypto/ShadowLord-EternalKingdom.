@@ -1058,7 +1058,8 @@ func _process_enemy_kingdom(delta: float) -> void:
                     troop_position = troop_position.move_toward(enemy_target_position, float(troop.get("speed", 0.72)) * delta)
                 elif float(troop["cooldown"]) <= 0.0:
                     troop["cooldown"] = 1.6
-                    enemy_target["hp"] = maxi(0, int(enemy_target.get("hp", 1)) - int(troop.get("attack", 4)))
+                    var commander_bonus := _enemy_commander_bonus(troop_position)
+                    enemy_target["hp"] = maxi(0, int(enemy_target.get("hp", 1)) - int(troop.get("attack", 4)) - commander_bonus)
                     if int(enemy_target["hp"]) <= 0:
                         var fallen_name := str(enemy_target.get("species", "Shadow"))
                         shadows.remove_at(nearest_shadow)
@@ -1093,13 +1094,18 @@ func _process_enemy_kingdom(delta: float) -> void:
             clampf(float(region_centers[target_region].x) + randf_range(-2.5, 2.5), 0.5, MAP_SIZE - 0.5),
             clampf(float(region_centers[target_region].y) + randf_range(-2.5, 2.5), 0.5, MAP_SIZE - 0.5)
         )
+        var is_commander := troop_index == 0 and threat >= 3
+        var troop_hp := 52 if is_commander else 24 + troop_index * 3
         enemy_kingdom_troops.append({
-            "position": troop_spawn, "hp": 24 + troop_index * 3,
-            "max_hp": 24 + troop_index * 3, "attack": 4 + (1 if target_region == "Lembah Orc" else 0),
-            "speed": 0.68 + float(troop_index % 2) * 0.12, "cooldown": 0.8 + float(troop_index) * 0.25
+            "position": troop_spawn, "role": "komandan" if is_commander else "penyerbu",
+            "hp": troop_hp, "max_hp": troop_hp,
+            "attack": (7 if is_commander else 4) + (1 if target_region == "Lembah Orc" else 0),
+            "speed": 0.56 if is_commander else 0.68 + float(troop_index % 2) * 0.12,
+            "cooldown": 1.0 if is_commander else 0.8 + float(troop_index) * 0.25
         })
     enemy_kingdom_timer = randf_range(75.0, 105.0)
-    _set_status("PASUKAN KERAJAAN MUSUH MENYERANG %s! Bertahan selama 20 detik!" % target_region)
+    var commander_warning := " Dipimpin KOMANDAN MUSUH!" if threat >= 3 else ""
+    _set_status("PASUKAN KERAJAAN MUSUH MENYERANG %s!%s Bertahan selama 20 detik!" % [target_region, commander_warning])
     if kingdom_panel and kingdom_panel.visible:
         _refresh_kingdom_panel()
     queue_redraw()
@@ -1152,16 +1158,28 @@ func _resolve_enemy_siege() -> void:
         _refresh_territory_panel()
     queue_redraw()
 
+func _enemy_commander_bonus(position: Vector2) -> int:
+    for troop in enemy_kingdom_troops:
+        if str(troop.get("role", "")) == "komandan" and int(troop.get("hp", 0)) > 0:
+            var commander_position: Vector2 = troop.get("position", Vector2.ZERO)
+            if position.distance_to(commander_position) <= 3.0:
+                return 1
+    return 0
+
 func _draw_enemy_troops() -> void:
     for troop in enemy_kingdom_troops:
         var p: Vector2 = _iso(troop.get("position", Vector2.ZERO))
         var bob := sin(world_time * 5.0 + p.x * 0.08) * 1.2
-        _draw_ground_ellipse(p + Vector2(0, 3), Vector2(10, 4), Color("#101015"))
-        draw_rect(Rect2(p + Vector2(-6, -17 + bob), Vector2(12, 13)), Color("#7b3038"))
-        draw_rect(Rect2(p + Vector2(-5, -25 + bob), Vector2(10, 9)), Color("#a94b45"))
-        draw_rect(Rect2(p + Vector2(-4, -23 + bob), Vector2(2, 2)), Color("#f2c078"))
-        draw_rect(Rect2(p + Vector2(2, -23 + bob), Vector2(2, 2)), Color("#f2c078"))
+        var is_commander := str(troop.get("role", "")) == "komandan"
+        _draw_ground_ellipse(p + Vector2(0, 3), Vector2(12 if is_commander else 10, 4), Color("#101015"))
+        draw_rect(Rect2(p + Vector2(-7 if is_commander else -6, -18 + bob), Vector2(14 if is_commander else 12, 14 if is_commander else 13)), Color("#59313a") if is_commander else Color("#7b3038"))
+        draw_rect(Rect2(p + Vector2(-6 if is_commander else -5, -28 + bob), Vector2(12 if is_commander else 10, 10 if is_commander else 9)), Color("#c08a38") if is_commander else Color("#a94b45"))
+        draw_rect(Rect2(p + Vector2(-4, -25 + bob), Vector2(2, 2)), Color("#f2c078"))
+        draw_rect(Rect2(p + Vector2(2, -25 + bob), Vector2(2, 2)), Color("#f2c078"))
         draw_line(p + Vector2(6, -12 + bob), p + Vector2(12, -3 + bob), Color("#c5c0b4"), 2.0)
+        if is_commander:
+            draw_line(p + Vector2(-7, -17 + bob), p + Vector2(-7, -36 + bob), Color("#c8c2b4"), 1.5)
+            draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -36 + bob), p + Vector2(2, -33 + bob), p + Vector2(-7, -29 + bob)]), Color("#e0b34e"))
         var hp_ratio := clampf(float(troop.get("hp", 0)) / maxf(1.0, float(troop.get("max_hp", 1))), 0.0, 1.0)
         draw_rect(Rect2(p + Vector2(-8, -30 + bob), Vector2(16, 2)), Color("#2a2022"))
         draw_rect(Rect2(p + Vector2(-8, -30 + bob), Vector2(16 * hp_ratio, 2)), Color("#d95750"))
