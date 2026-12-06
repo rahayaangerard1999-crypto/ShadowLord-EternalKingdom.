@@ -45,7 +45,7 @@ Keep the PostgreSQL volume if you want to preserve local development data. To in
 
 ## Current integration status
 
-The Godot project contains both an ENet LAN prototype and an initial Nakama realtime integration. The Nakama integration authenticates with email/password, restores a saved session, opens a realtime socket, and joins the named match `eternal_kingdom_global`. It is still an early relay prototype, not a persistent global MMORPG. Server-authoritative player profiles, validated movement, persistent world state, and production security are not implemented.
+The legacy Godot project contains both an ENet LAN prototype and an initial Nakama realtime integration. Unity is the active client migration target; it is not yet connected to this backend. The Nakama integration authenticates with email/password, restores a saved session, opens a realtime socket, and joins the named match `eternal_kingdom_global`. It is still an early relay prototype, not a persistent global MMORPG. Server-authoritative player profiles, validated movement, persistent world state, and production security are not implemented.
 
 
 ## Nakama Godot SDK used by Android CI
