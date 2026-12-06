@@ -38,6 +38,9 @@ var player_attack_cooldown := 0.0
 var mana_regen_accumulator := 0.0
 var hit_flash := 0.0
 var world_time := 0.0
+var visual_refresh_accumulator := 0.0
+var hud_refresh_accumulator := 0.0
+var panel_refresh_accumulator := 0.0
 var movement_phase := 0.0
 var shadow_formation := "follow"
 var shadows: Array[Dictionary] = []
@@ -223,13 +226,22 @@ func _process(delta: float) -> void:
     _process_wild_ecology(delta)
     _process_wild_territory_dominance(delta)
     _process_slime_reproduction(delta)
-    if xp_label:
-        xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Core %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, int(PlayerProgression.inventory.get("slime_core", 0)), shadows.size()]
-    if territory_panel and territory_panel.visible:
-        _refresh_territory_panel()
-    if kingdom_panel and kingdom_panel.visible:
-        _refresh_kingdom_panel()
-    queue_redraw()
+    hud_refresh_accumulator += delta
+    if hud_refresh_accumulator >= 0.15:
+        hud_refresh_accumulator = 0.0
+        if xp_label:
+            xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Core %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, int(PlayerProgression.inventory.get("slime_core", 0)), shadows.size()]
+    panel_refresh_accumulator += delta
+    if panel_refresh_accumulator >= 0.35:
+        panel_refresh_accumulator = 0.0
+        if territory_panel and territory_panel.visible:
+            _refresh_territory_panel()
+        if kingdom_panel and kingdom_panel.visible:
+            _refresh_kingdom_panel()
+    visual_refresh_accumulator += delta
+    if visual_refresh_accumulator >= 0.033:
+        visual_refresh_accumulator = 0.0
+        queue_redraw()
 
 func _iso(cell: Vector2) -> Vector2:
     var viewport_size := get_viewport_rect().size
