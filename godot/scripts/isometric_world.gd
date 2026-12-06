@@ -22,11 +22,12 @@ var slime_growth := [1.0, 1.0, 1.0]
 var slime_attack_timer := [0.0, 0.0, 0.0]
 var slime_reproduction_timer := 0.0
 var wild_monsters: Array[Dictionary] = [
-    {"species": "Dread Wolf", "position": Vector2(2.0, 13.0), "hp": 34, "max_hp": 34, "attack": 7, "speed": 0.78, "cooldown": 0.0, "wander": 0.0},
-    {"species": "Skeleton", "position": Vector2(17.0, 5.0), "hp": 42, "max_hp": 42, "attack": 6, "speed": 0.48, "cooldown": 0.0, "wander": 1.0},
-    {"species": "Goblin Raider", "position": Vector2(17.0, 16.0), "hp": 30, "max_hp": 30, "attack": 8, "speed": 0.62, "cooldown": 0.0, "wander": 2.0},
-    {"species": "Orc Brute", "position": Vector2(2.0, 17.0), "hp": 68, "max_hp": 68, "attack": 11, "speed": 0.38, "cooldown": 0.0, "wander": 3.0}
+    {"species": "Dread Wolf", "position": Vector2(2.0, 13.0), "home": Vector2(2.0, 13.0), "habitat": "Hutan Barat", "hp": 34, "max_hp": 34, "attack": 7, "speed": 0.78, "cooldown": 0.0, "wander": 0.0},
+    {"species": "Skeleton", "position": Vector2(17.0, 5.0), "home": Vector2(17.0, 5.0), "habitat": "Reruntuhan Utara", "hp": 42, "max_hp": 42, "attack": 6, "speed": 0.48, "cooldown": 0.0, "wander": 1.0},
+    {"species": "Goblin Raider", "position": Vector2(17.0, 16.0), "home": Vector2(17.0, 16.0), "habitat": "Perkemahan Timur", "hp": 30, "max_hp": 30, "attack": 8, "speed": 0.62, "cooldown": 0.0, "wander": 2.0},
+    {"species": "Orc Brute", "position": Vector2(2.0, 17.0), "home": Vector2(2.0, 17.0), "habitat": "Lembah Orc", "hp": 68, "max_hp": 68, "attack": 11, "speed": 0.38, "cooldown": 0.0, "wander": 3.0}
 ]
+var wild_respawn_queue: Array[Dictionary] = []
 var player_hp := 100
 var player_max_hp := 100
 var player_attack_cooldown := 0.0
@@ -130,6 +131,7 @@ func _process(delta: float) -> void:
                     slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
                     slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
     _process_wild_monsters(delta)
+    _process_wild_respawns(delta)
     _process_slime_reproduction(delta)
     if xp_label:
         xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Core %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, int(PlayerProgression.inventory.get("slime_core", 0)), shadows.size()]
@@ -681,6 +683,7 @@ func _attack() -> void:
             if int(wild["hp"]) <= 0:
                 var defeated_species := str(wild["species"])
                 wild_monsters.remove_at(i)
+                _queue_wild_respawn(defeated_species)
                 _award_xp(20, defeated_species + " dikalahkan! +20 XP")
                 _grant_wild_loot(defeated_species)
                 if PlayerProgression.awakened:
@@ -833,7 +836,9 @@ func _process_shadow_squad(delta: float) -> void:
                     wild["hp"] = maxi(0, int(wild["hp"]) - wild_strike_damage)
                     if int(wild["hp"]) <= 0:
                         var defeated_species := str(wild["species"])
+                        var defeated_species := str(wild["species"])
                         wild_monsters.remove_at(wild_index)
+                        _queue_wild_respawn(defeated_species)
                         shadow["xp"] = int(shadow.get("xp", 0)) + 16
                         shadow["farm_kills"] = int(shadow.get("farm_kills", 0)) + 1
                         shadows[i] = shadow
@@ -877,6 +882,7 @@ func _process_wild_monsters(delta: float) -> void:
         var monster: Dictionary = wild_monsters[i]
         monster["cooldown"] = maxf(0.0, float(monster.get("cooldown", 0.0)) - delta)
         var position: Vector2 = monster["position"]
+        var home: Vector2 = monster.get("home", position)
         var distance := position.distance_to(player_cell)
         if distance < 4.0:
             if distance > 0.85:
@@ -891,11 +897,56 @@ func _process_wild_monsters(delta: float) -> void:
             monster["wander"] = float(monster.get("wander", 0.0)) + delta
             if float(monster["wander"]) >= 3.2:
                 monster["wander"] = 0.0
-                position += Vector2(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
+                var drift := Vector2(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
+                var candidate := position + drift
+                if candidate.distance_to(home) <= 3.2:
+                    position = candidate
+        if position.distance_to(home) > 4.2:
+            position = position.move_toward(home, float(monster["speed"]) * delta * 1.4)
         position.x = clampf(position.x, 0.7, MAP_SIZE - 0.7)
         position.y = clampf(position.y, 0.7, MAP_SIZE - 0.7)
         monster["position"] = position
         wild_monsters[i] = monster
+
+func _queue_wild_respawn(species: String) -> void:
+    var home := _wild_home_for_species(species)
+    wild_respawn_queue.append({"species": species, "home": home, "timer": randf_range(35.0, 55.0)})
+
+func _wild_home_for_species(species: String) -> Vector2:
+    match species:
+        "Dread Wolf": return Vector2(2.0, 13.0)
+        "Skeleton": return Vector2(17.0, 5.0)
+        "Goblin Raider": return Vector2(17.0, 16.0)
+        "Orc Brute": return Vector2(2.0, 17.0)
+    return Vector2(10.0, 10.0)
+
+func _wild_stats_for_species(species: String) -> Dictionary:
+    match species:
+        "Dread Wolf": return {"hp": 34, "attack": 7, "speed": 0.78, "habitat": "Hutan Barat"}
+        "Skeleton": return {"hp": 42, "attack": 6, "speed": 0.48, "habitat": "Reruntuhan Utara"}
+        "Goblin Raider": return {"hp": 30, "attack": 8, "speed": 0.62, "habitat": "Perkemahan Timur"}
+        "Orc Brute": return {"hp": 68, "attack": 11, "speed": 0.38, "habitat": "Lembah Orc"}
+    return {"hp": 20, "attack": 4, "speed": 0.4, "habitat": "Liar"}
+
+func _process_wild_respawns(delta: float) -> void:
+    for i in range(wild_respawn_queue.size() - 1, -1, -1):
+        var pending: Dictionary = wild_respawn_queue[i]
+        pending["timer"] = float(pending["timer"]) - delta
+        if float(pending["timer"]) <= 0.0:
+            var species := str(pending["species"])
+            var home: Vector2 = pending["home"]
+            var stats := _wild_stats_for_species(species)
+            var spawn := home + Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
+            wild_monsters.append({
+                "species": species, "position": spawn, "home": home,
+                "habitat": str(stats["habitat"]), "hp": int(stats["hp"]),
+                "max_hp": int(stats["hp"]), "attack": int(stats["attack"]),
+                "speed": float(stats["speed"]), "cooldown": 0.0, "wander": 0.0
+            })
+            wild_respawn_queue.remove_at(i)
+            _set_status("%s kembali muncul di habitat: %s." % [species, str(stats["habitat"])])
+        else:
+            wild_respawn_queue[i] = pending
 
 func _nearest_wild_monster_index(from: Vector2) -> int:
     var best_distance := 7.0
