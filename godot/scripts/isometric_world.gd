@@ -28,6 +28,8 @@ var wild_monsters: Array[Dictionary] = [
     {"species": "Orc Brute", "position": Vector2(2.0, 17.0), "home": Vector2(2.0, 17.0), "habitat": "Lembah Orc", "hp": 68, "max_hp": 68, "attack": 11, "speed": 0.38, "cooldown": 0.0, "wander": 3.0}
 ]
 var wild_respawn_queue: Array[Dictionary] = []
+var territory_review_timer := 0.0
+var territory_control: Dictionary = {}
 var wild_monster_reproduction_cooldowns: Dictionary = {"Dread Wolf": 0.0, "Skeleton": 0.0, "Goblin Raider": 0.0, "Orc Brute": 0.0}
 var player_hp := 100
 var player_max_hp := 100
@@ -134,6 +136,7 @@ func _process(delta: float) -> void:
     _process_wild_monsters(delta)
     _process_wild_respawns(delta)
     _process_wild_ecology(delta)
+    _process_wild_territory_dominance(delta)
     _process_slime_reproduction(delta)
     if xp_label:
         xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Core %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, int(PlayerProgression.inventory.get("slime_core", 0)), shadows.size()]
@@ -188,7 +191,7 @@ func _draw() -> void:
     for i in range(slimes.size()):
         _draw_slime(_iso(slimes[i]), float(slime_growth[i]))
     for monster in wild_monsters:
-        _draw_wild_monster(_iso(monster["position"]), str(monster["species"]), float(monster.get("growth", 1.0)))
+        _draw_wild_monster(_iso(monster["position"]), str(monster["species"]), float(monster.get("growth", 1.0)), bool(monster.get("territory_leader", false)))
     for shadow in shadows:
         _draw_shadow(_iso(shadow["position"]))
     _draw_player(_iso(player_cell))
@@ -1039,6 +1042,61 @@ func _process_wild_territory_conflicts(delta: float) -> void:
             wild_monsters.remove_at(index)
             _queue_wild_respawn(defeated_species)
 
+func _process_wild_territory_dominance(delta: float) -> void:
+    # Habitat control is recalculated periodically from living, settled residents.
+    territory_review_timer = maxf(0.0, territory_review_timer - delta)
+    if territory_review_timer > 0.0:
+        return
+    territory_review_timer = 8.0
+    var habitats: Array[Dictionary] = [
+        {"name": "Hutan Barat", "home": Vector2(2.0, 13.0)},
+        {"name": "Reruntuhan Utara", "home": Vector2(17.0, 5.0)},
+        {"name": "Perkemahan Timur", "home": Vector2(17.0, 16.0)},
+        {"name": "Lembah Orc", "home": Vector2(2.0, 17.0)}
+    ]
+    for monster_index in range(wild_monsters.size()):
+        var resident: Dictionary = wild_monsters[monster_index]
+        resident["territory_leader"] = false
+        wild_monsters[monster_index] = resident
+    for habitat in habitats:
+        var center: Vector2 = habitat["home"]
+        var scores: Dictionary = {}
+        var leaders: Dictionary = {}
+        for i in range(wild_monsters.size()):
+            var resident: Dictionary = wild_monsters[i]
+            if float(resident.get("hunger", 0.0)) >= 65.0:
+                continue
+            var resident_home: Vector2 = resident.get("home", resident["position"])
+            if resident_home.distance_to(center) > 1.0 or resident["position"].distance_to(center) > 4.5:
+                continue
+            var species := str(resident["species"])
+            scores[species] = float(scores.get(species, 0.0)) + 10.0 + float(resident.get("hp", 0)) * 0.1
+            if not leaders.has(species) or int(resident.get("hp", 0)) > int(leaders[species]["hp"]):
+                leaders[species] = resident
+        var controller := ""
+        var winning_score := 0.0
+        for species_key in scores:
+            if float(scores[species_key]) > winning_score:
+                winning_score = float(scores[species_key])
+                controller = str(species_key)
+        var old_controller := str(territory_control.get(str(habitat["name"]), ""))
+        territory_control[str(habitat["name"])] = controller
+        if controller != "":
+            var leader_data: Dictionary = leaders[controller]
+            for i in range(wild_monsters.size()):
+                var resident: Dictionary = wild_monsters[i]
+                if resident == leader_data:
+                    resident["territory_leader"] = true
+                    wild_monsters[i] = resident
+                    break
+        if controller != old_controller:
+            if controller == "":
+                _set_status("Wilayah %s kehilangan penguasaan monster." % str(habitat["name"]))
+            elif old_controller == "":
+                _set_status("%s mulai menguasai %s." % [controller, str(habitat["name"])])
+            else:
+                _set_status("%s merebut dominasi %s dari %s!" % [controller, str(habitat["name"]), old_controller])
+
 func _process_wild_ecology(delta: float) -> void:
     # Growth, hunger and lifespan regulate population naturally; there is no artificial population cap.
     for i in range(wild_monsters.size() - 1, -1, -1):
@@ -1202,7 +1260,7 @@ func _grant_wild_loot(species: String) -> void:
     PlayerProgression.add_item(reward_item, 1)
     _set_status("Loot %s: +%d Gold, +1 %s" % [species, gold_drop, reward_item.replace("_", " ").capitalize()])
 
-func _draw_wild_monster(p: Vector2, species: String, growth: float = 1.0) -> void:
+func _draw_wild_monster(p: Vector2, species: String, growth: float = 1.0, is_leader: bool = false) -> void:
     var bob := sin(world_time * 3.4 + p.x * 0.05) * 1.5
     var scale_factor := lerpf(0.58, 1.0, clampf(growth, 0.25, 1.0))
     var body := p + Vector2(0, bob)
@@ -1234,6 +1292,9 @@ func _draw_wild_monster(p: Vector2, species: String, growth: float = 1.0) -> voi
         draw_rect(Rect2(body + Vector2(-5, -27), Vector2(3, 2)), Color("#f0a64c"))
         draw_rect(Rect2(body + Vector2(3, -27), Vector2(3, 2)), Color("#f0a64c"))
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+    if is_leader:
+        draw_colored_polygon(PackedVector2Array([p + Vector2(-5, -25), p + Vector2(-5, -32), p + Vector2(-1, -28), p + Vector2(2, -34), p + Vector2(5, -25)]), Color("#e6bd58"))
+        draw_line(p + Vector2(-6, -24), p + Vector2(6, -24), Color("#f5df91"), 1.5)
 func _nearest_slime_index(from: Vector2) -> int:
     var best_distance := 7.0
     var best_index := -1
