@@ -884,6 +884,10 @@ func _process_wild_monsters(delta: float) -> void:
         monster["cooldown"] = maxf(0.0, float(monster.get("cooldown", 0.0)) - delta)
         var position: Vector2 = monster["position"]
         var home: Vector2 = monster.get("home", position)
+        var migration_active := float(monster.get("hunger", 0.0)) >= 65.0 and monster.has("migration_target")
+        if migration_active:
+            # Follow the destination leash while migrating; never pull the monster back to its old habitat.
+            home = monster["migration_target"]
         var distance := position.distance_to(player_cell)
         if distance < 4.0:
             if distance > 0.85:
@@ -894,6 +898,9 @@ func _process_wild_monsters(delta: float) -> void:
                 player_hp = PlayerProgression.hp
                 hit_flash = 0.18
                 _set_status("%s menyerang! HP %d/%d" % [str(monster["species"]), player_hp, player_max_hp])
+        elif migration_active:
+            # Ecology already moves the monster toward its destination.
+            pass
         elif str(monster["species"]) == "Dread Wolf":
             var prey_index := -1
             var prey_distance := 3.8
@@ -1086,7 +1093,8 @@ func _process_wild_respawns(delta: float) -> void:
                 "species": species, "position": spawn, "home": home,
                 "habitat": str(stats["habitat"]), "hp": int(stats["hp"]),
                 "max_hp": int(stats["hp"]), "attack": int(stats["attack"]),
-                "speed": float(stats["speed"]), "cooldown": 0.0, "wander": 0.0
+                "speed": float(stats["speed"]), "cooldown": 0.0, "wander": 0.0,
+                "age": 0.0, "growth": 0.25, "hunger": 12.0, "generation": 0
             })
             wild_respawn_queue.remove_at(i)
             _set_status("%s kembali muncul di habitat: %s." % [species, str(stats["habitat"])])
