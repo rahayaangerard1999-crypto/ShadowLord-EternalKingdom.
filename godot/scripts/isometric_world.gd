@@ -60,6 +60,10 @@ var kingdom_label: Label
 var kingdom_income_timer := 0.0
 var kingdom_buildings: Dictionary = {"hall": 0, "barracks": 0, "watchtower": 0, "treasury": 0}
 var kingdom_claims: Dictionary = {"Hutan Barat": false, "Reruntuhan Utara": false, "Perkemahan Timur": false, "Lembah Orc": false}
+var kingdom_region_integrity: Dictionary = {"Hutan Barat": 3, "Reruntuhan Utara": 3, "Perkemahan Timur": 3, "Lembah Orc": 3}
+var enemy_kingdom_timer := 55.0
+var enemy_kingdom_siege: Dictionary = {}
+var enemy_kingdom_raids_repulsed := 0
 
 func _ready() -> void:
     texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -100,6 +104,7 @@ func _process(delta: float) -> void:
             player_cell = next_cell
     _process_shadow_squad(delta)
     _process_kingdom_economy(delta)
+    _process_enemy_kingdom(delta)
     for i in range(slimes.size()):
         slime_attack_timer[i] = maxf(0.0, slime_attack_timer[i] - delta)
         var distance_to_player: float = slimes[i].distance_to(player_cell)
@@ -203,6 +208,7 @@ func _draw() -> void:
     _draw_training_props()
     _draw_kingdom_claims()
     _draw_kingdom_buildings()
+    _draw_enemy_siege()
     _draw_forest_edges()
     _draw_food_patches()
     # Simple roaming monsters are deliberately separate from the training props.
@@ -912,7 +918,19 @@ func _refresh_kingdom_panel() -> void:
     lines.append("PERLUASAN KERAJAAN")
     lines.append("Butuh Balai Kerajaan Lv.1, 100 Gold, dan 5 material wilayah.")
     for region_name in ["Hutan Barat", "Reruntuhan Utara", "Perkemahan Timur", "Lembah Orc"]:
-        lines.append("%s: %s" % [region_name, "Wilayah kerajaan" if bool(kingdom_claims.get(region_name, false)) else "Belum diklaim"])
+        var owned := bool(kingdom_claims.get(region_name, false))
+        var integrity := int(kingdom_region_integrity.get(region_name, 3))
+        var region_status := "Wilayah Elarion | Pertahanan %d/3" % integrity if owned else "Belum diklaim"
+        lines.append("%s: %s" % [region_name, region_status])
+    lines.append("")
+    lines.append("PERTAHANAN PERBATASAN")
+    lines.append("Serangan musuh diperkirakan setiap 55–105 detik.")
+    lines.append("Serangan dipukul mundur: %d" % enemy_kingdom_raids_repulsed)
+    if not enemy_kingdom_siege.is_empty():
+        lines.append("DISERANG: %s | tersisa %d detik" % [str(enemy_kingdom_siege.get("region", "?")), ceili(float(enemy_kingdom_siege.get("timer", 0.0)))])
+        lines.append("Kirim Shadow atau datang ke pos sebelum waktu habis!")
+    else:
+        lines.append("Bayangi pos dengan Shadow untuk memperkuat pertahanan.")
     kingdom_label.text = "\n".join(lines)
 
 func _construct_kingdom_building(building_id: String) -> void:
@@ -993,6 +1011,92 @@ func _claim_kingdom_region(region_name: String) -> void:
     queue_redraw()
     _set_status("Kerajaan memperluas wilayah! %s kini berada di bawah panji Elarion." % region_name)
 
+func _process_enemy_kingdom(delta: float) -> void:
+    if not enemy_kingdom_siege.is_empty():
+        enemy_kingdom_siege["timer"] = float(enemy_kingdom_siege.get("timer", 0.0)) - delta
+        if float(enemy_kingdom_siege["timer"]) <= 0.0:
+            _resolve_enemy_siege()
+        return
+    var owned_regions: Array[String] = []
+    for region_name in kingdom_claims.keys():
+        if bool(kingdom_claims[region_name]):
+            owned_regions.append(str(region_name))
+    if owned_regions.is_empty():
+        enemy_kingdom_timer = 55.0
+        return
+    enemy_kingdom_timer -= delta
+    if enemy_kingdom_timer > 0.0:
+        return
+    var target_region := owned_regions[randi_range(0, owned_regions.size() - 1)]
+    var threat := 2 + (1 if target_region == "Lembah Orc" else 0) + randi_range(0, 2)
+    enemy_kingdom_siege = {"region": target_region, "timer": 20.0, "threat": threat}
+    enemy_kingdom_timer = randf_range(75.0, 105.0)
+    _set_status("PASUKAN KERAJAAN MUSUH MENYERANG %s! Bertahan selama 20 detik!" % target_region)
+    if kingdom_panel and kingdom_panel.visible:
+        _refresh_kingdom_panel()
+    queue_redraw()
+
+func _resolve_enemy_siege() -> void:
+    if enemy_kingdom_siege.is_empty():
+        return
+    var region_name := str(enemy_kingdom_siege.get("region", ""))
+    var threat := int(enemy_kingdom_siege.get("threat", 2))
+    var region_centers: Dictionary = {
+        "Hutan Barat": Vector2(2, 13),
+        "Reruntuhan Utara": Vector2(17, 5),
+        "Perkemahan Timur": Vector2(17, 16),
+        "Lembah Orc": Vector2(2, 17)
+    }
+    var center: Vector2 = region_centers.get(region_name, Vector2(10, 10))
+    var garrison := 0
+    for shadow in shadows:
+        var shadow_position: Vector2 = shadow.get("position", Vector2(-100, -100))
+        if shadow_position.distance_to(center) <= 5.0:
+            garrison += 1 + int(int(shadow.get("level", 1)) >= 10)
+    var player_support := 2 if player_cell.distance_to(center) <= 4.5 else 0
+    var defense := garrison + player_support + int(kingdom_buildings.get("watchtower", 0)) * 2 + int(kingdom_buildings.get("barracks", 0))
+    enemy_kingdom_siege.clear()
+    if defense >= threat:
+        enemy_kingdom_raids_repulsed += 1
+        var reward := randi_range(12, 20)
+        PlayerProgression.add_gold(reward)
+        var reward_item := "wolf_pelt" if region_name == "Hutan Barat" else "bone_shard" if region_name == "Reruntuhan Utara" else "raider_token" if region_name == "Perkemahan Timur" else "orc_fang"
+        PlayerProgression.add_item(reward_item, 1)
+        PlayerProgression.save_data()
+        _save_kingdom()
+        _set_status("Serangan %s dipukul mundur! Pertahanan %d vs %d. +%d Gold dan +1 %s." % [region_name, defense, threat, reward, reward_item.replace("_", " ").capitalize()])
+    else:
+        var integrity := maxi(0, int(kingdom_region_integrity.get(region_name, 3)) - 1)
+        kingdom_region_integrity[region_name] = integrity
+        if integrity <= 0:
+            kingdom_claims[region_name] = false
+            kingdom_region_integrity[region_name] = 3
+            _set_status("%s jatuh ke tangan kerajaan musuh! Wilayah harus direbut kembali." % region_name)
+        else:
+            _set_status("Pertahanan %s ditembus! Daya tahan pos tersisa %d/3 (pertahanan %d vs ancaman %d)." % [region_name, integrity, defense, threat])
+        _save_kingdom()
+    if kingdom_panel and kingdom_panel.visible:
+        _refresh_kingdom_panel()
+    if territory_panel and territory_panel.visible:
+        _refresh_territory_panel()
+    queue_redraw()
+
+func _draw_enemy_siege() -> void:
+    if enemy_kingdom_siege.is_empty():
+        return
+    var region_centers: Dictionary = {
+        "Hutan Barat": Vector2(2, 13),
+        "Reruntuhan Utara": Vector2(17, 5),
+        "Perkemahan Timur": Vector2(17, 16),
+        "Lembah Orc": Vector2(2, 17)
+    }
+    var region_name := str(enemy_kingdom_siege.get("region", ""))
+    var center: Vector2 = region_centers.get(region_name, Vector2(10, 10))
+    var p := _iso(center + Vector2(0, 1))
+    draw_line(p + Vector2(0, -4), p + Vector2(0, -34), Color("#c8c2b4"), 2.0)
+    draw_colored_polygon(PackedVector2Array([p + Vector2(0, -33), p + Vector2(19, -28), p + Vector2(0, -21)]), Color("#b84a45"))
+    draw_circle(p + Vector2(0, -39), 4.0 + sin(world_time * 7.0) * 1.5, Color("#f06a55"))
+
 func _process_kingdom_economy(delta: float) -> void:
     var treasury_level := int(kingdom_buildings.get("treasury", 0))
     if treasury_level <= 0:
@@ -1009,6 +1113,8 @@ func _save_kingdom() -> void:
     var cfg := ConfigFile.new()
     cfg.set_value("kingdom", "buildings", kingdom_buildings)
     cfg.set_value("kingdom", "claims", kingdom_claims)
+    cfg.set_value("kingdom", "region_integrity", kingdom_region_integrity)
+    cfg.set_value("kingdom", "enemy_raids_repulsed", enemy_kingdom_raids_repulsed)
     cfg.save("user://shadowlord_kingdom.cfg")
 
 func _load_kingdom() -> void:
@@ -1019,8 +1125,11 @@ func _load_kingdom() -> void:
     for building_id in ["hall", "barracks", "watchtower", "treasury"]:
         kingdom_buildings[building_id] = clampi(int(saved.get(building_id, 0)), 0, 3)
     var saved_claims: Dictionary = cfg.get_value("kingdom", "claims", {})
+    var saved_integrity: Dictionary = cfg.get_value("kingdom", "region_integrity", {})
     for region_name in kingdom_claims.keys():
         kingdom_claims[region_name] = bool(saved_claims.get(region_name, false))
+        kingdom_region_integrity[region_name] = clampi(int(saved_integrity.get(region_name, 3)), 0, 3)
+    enemy_kingdom_raids_repulsed = int(cfg.get_value("kingdom", "enemy_raids_repulsed", 0))
 
 func _toggle_inventory() -> void:
     inventory_panel.visible = not inventory_panel.visible
