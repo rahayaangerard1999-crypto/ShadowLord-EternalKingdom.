@@ -660,6 +660,20 @@ func _refresh_territory_panel() -> void:
             lines.append("  Total penghuni: %d" % population_total)
         if controller != "":
             lines.append("  Alpha: %s (Gen %d)" % [alpha_name, alpha_level])
+            for resident in wild_monsters:
+                if bool(resident.get("territory_leader", false)) and str(resident.get("species", "")) == controller and str(resident.get("habitat", "")) == habitat_name:
+                    lines.append("  Sifat Alpha: %s" % str(resident.get("alpha_trait", _wild_alpha_trait_for_species(controller))))
+                    break
+        var bloodlines: Dictionary = {}
+        for resident in wild_monsters:
+            var resident_home: Vector2 = resident.get("home", resident["position"])
+            if resident_home.distance_to(center) <= 1.0 and resident["position"].distance_to(center) <= 4.5:
+                var trait_name := str(resident.get("bloodline_trait", ""))
+                if trait_name != "":
+                    bloodlines[trait_name] = int(bloodlines.get(trait_name, 0)) + 1
+        if not bloodlines.is_empty():
+            for trait_name in bloodlines:
+                lines.append("  Keturunan %s: %d" % [trait_name, int(bloodlines[trait_name])])
     territory_label.text = "\n".join(lines)
 
 func _toggle_inventory() -> void:
@@ -1175,6 +1189,8 @@ func _process_wild_territory_dominance(delta: float) -> void:
             var leader_index := int(leader_indices[controller])
             var new_leader: Dictionary = wild_monsters[leader_index]
             new_leader["territory_leader"] = true
+            if str(new_leader.get("alpha_trait", "")) == "":
+                new_leader["alpha_trait"] = _wild_alpha_trait_for_species(str(new_leader.get("species", "")))
             wild_monsters[leader_index] = new_leader
         if controller != old_controller:
             if controller == "":
@@ -1183,6 +1199,22 @@ func _process_wild_territory_dominance(delta: float) -> void:
                 _set_status("%s mulai menguasai %s." % [controller, str(habitat["name"])])
             else:
                 _set_status("%s merebut dominasi %s dari %s!" % [controller, str(habitat["name"]), old_controller])
+
+func _wild_alpha_trait_for_species(species: String) -> String:
+    match species:
+        "Dread Wolf": return "Feral"
+        "Skeleton": return "Ancient Bone"
+        "Goblin Raider": return "Swift"
+        "Orc Brute": return "Warborn"
+    return "Resilient"
+
+func _wild_trait_bonuses(trait_name: String) -> Dictionary:
+    match trait_name:
+        "Feral": return {"attack": 1.15, "hp": 1.0, "speed": 1.05}
+        "Ancient Bone": return {"attack": 1.0, "hp": 1.15, "speed": 0.98}
+        "Swift": return {"attack": 1.0, "hp": 1.0, "speed": 1.15}
+        "Warborn": return {"attack": 1.10, "hp": 1.10, "speed": 0.95}
+    return {"attack": 1.05, "hp": 1.05, "speed": 1.0}
 
 func _wild_pack_leader_position(monster_index: int) -> Vector2:
     if monster_index < 0 or monster_index >= wild_monsters.size():
@@ -1273,13 +1305,23 @@ func _process_wild_ecology(delta: float) -> void:
                 var home: Vector2 = _wild_home_for_species(species)
                 var stats := _wild_stats_for_species(species)
                 var child_position := (parent_position + other_position) * 0.5 + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3))
-                var child_hp := maxi(8, int(stats["hp"]) / 2)
+                var alpha_parent: Dictionary = parent_a if bool(parent_a.get("territory_leader", false)) else parent_b if bool(parent_b.get("territory_leader", false)) else parent_a if int(parent_a.get("attack", 0)) + int(parent_a.get("hp", 0)) >= int(parent_b.get("attack", 0)) + int(parent_b.get("hp", 0)) else parent_b
+                var inherited_trait := str(alpha_parent.get("alpha_trait", alpha_parent.get("bloodline_trait", "")))
+                if inherited_trait == "":
+                    inherited_trait = _wild_alpha_trait_for_species(species)
+                var trait_bonus := _wild_trait_bonuses(inherited_trait)
+                var child_max_hp := int(float(stats["hp"]) * 0.5 * float(trait_bonus.get("hp", 1.0)))
+                var child_attack := maxi(1, int(float(stats["attack"]) * 0.5 * float(trait_bonus.get("attack", 1.0))))
+                var child_speed := float(stats["speed"]) * 0.75 * float(trait_bonus.get("speed", 1.0))
+                var child_hp := maxi(8, child_max_hp)
                 wild_monsters.append({
                     "species": species, "position": child_position, "home": home,
                     "habitat": str(stats["habitat"]), "hp": child_hp,
-                    "max_hp": int(stats["hp"]), "attack": maxi(1, int(stats["attack"]) / 2),
-                    "speed": float(stats["speed"]) * 0.75, "cooldown": 0.0,
-                    "wander": 0.0, "age": 0.0, "growth": 0.25, "hunger": 12.0, "generation": maxi(int(parent_a.get("generation", 0)), int(parent_b.get("generation", 0))) + 1
+                    "max_hp": child_max_hp, "attack": child_attack,
+                    "speed": child_speed, "cooldown": 0.0,
+                    "wander": 0.0, "age": 0.0, "growth": 0.25, "hunger": 12.0,
+                    "generation": maxi(int(parent_a.get("generation", 0)), int(parent_b.get("generation", 0))) + 1,
+                    "bloodline_trait": inherited_trait, "inherited_from_alpha": bool(alpha_parent.get("territory_leader", false))
                 })
                 parent_a["hunger"] = 28.0
                 parent_b["hunger"] = 28.0
