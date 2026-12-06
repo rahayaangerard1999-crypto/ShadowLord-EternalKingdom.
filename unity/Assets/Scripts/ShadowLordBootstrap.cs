@@ -56,6 +56,7 @@ namespace ShadowLord {
             Primitive(PrimitiveType.Cylinder,"Whispering Forest Portal Pillar R",p+new Vector3(2,2,0),new Vector3(.6f,4,.6f),stone);
             Primitive(PrimitiveType.Cube,"Portal Header",p+new Vector3(0,4,0),new Vector3(4.6f,.6f,.7f),stone);
             Primitive(PrimitiveType.Quad,"Portal Veil",p+new Vector3(0,2,.1f),new Vector3(3.7f,3.7f,1),magic);
+            var gate=Primitive(PrimitiveType.Cylinder,"Whispering Forest Gate Trigger",p+new Vector3(0,.4f,0),new Vector3(5,.8f,5),magic);gate.GetComponent<Collider>().isTrigger=true;gate.AddComponent<ShadowLordPortal>().destinationIndex=1;
         }
         public static GameObject BuildHumanoid(string name,Vector3 p,bool isPlayer) {
             var root=new GameObject(name); root.transform.position=p;
