@@ -13,6 +13,8 @@ namespace ShadowLord {
   static float nextWaveTime;
   static bool runActive;
   static bool insideDungeon;
+  static int activeTier;
+  static string activeTierName="Normal";
   const string CooldownKey="shadowlord_hidden_dungeon_next_utc";
   void OnTriggerEnter(Collider other){
    if(!other.CompareTag("Player"))return;
@@ -24,11 +26,15 @@ namespace ShadowLord {
    if(runActive)return;
    PlayerPrefs.SetString(CooldownKey,DateTime.UtcNow.AddMinutes(cooldownMinutes).Ticks.ToString());PlayerPrefs.Save();
    other.transform.position=roomPoint+Vector3.up;
+   activeTier=gm.data.level>=50?3:gm.data.level>=40?2:1;
+   activeTierName=activeTier==3?"Nightmare":activeTier==2?"Hard":"Normal";
    BeginRun();
   }
   void BeginRun(){
    runActive=true;insideDungeon=true;activeWave=1;nextWaveTime=Time.time+1.5f;
-   if(dungeonSpawner==null){var go=new GameObject("Hidden Dungeon Wave Controller");go.transform.position=roomPoint;dungeonSpawner=go.AddComponent<ShadowLordMonsterSpawner>();dungeonSpawner.zoneLevel=35;dungeonSpawner.maxMonsters=0;dungeonSpawner.manualWaves=true;}
+   if(dungeonSpawner==null){var go=new GameObject("Hidden Dungeon Wave Controller");go.transform.position=roomPoint;dungeonSpawner=go.AddComponent<ShadowLordMonsterSpawner>();dungeonSpawner.maxMonsters=0;dungeonSpawner.manualWaves=true;}
+   dungeonSpawner.zoneLevel=activeTier==3?55:activeTier==2?45:35;
+   Debug.Log("Hidden Dungeon tier: "+activeTierName);
    SpawnWave(activeWave);
   }
   void Update(){
@@ -40,10 +46,10 @@ namespace ShadowLord {
   int CountDungeonMonsters(){int count=0;foreach(var monster in FindObjectsOfType<ShadowLordMonster>())if(Vector3.Distance(monster.transform.position,roomPoint)<65f)count++;return count;}
   void SpawnWave(int wave){
    if(dungeonSpawner==null)return;
-   if(wave==1){for(int i=0;i<4;i++)dungeonSpawner.Spawn(i%2==0?"skeleton":"abyss_demon");}
-   else if(wave==2){for(int i=0;i<5;i++)dungeonSpawner.Spawn(i%2==0?"abyss_demon":"skeleton_guardian");}
-   else {dungeonSpawner.Spawn("demon_king");for(int i=0;i<2;i++)dungeonSpawner.Spawn("abyss_demon");}
-   Debug.Log("Hidden Dungeon wave "+wave+"/3");
+   if(wave==1){int count=activeTier==3?6:activeTier==2?5:4;for(int i=0;i<count;i++)dungeonSpawner.Spawn(i%2==0?"skeleton":"abyss_demon");}
+   else if(wave==2){int count=activeTier==3?7:activeTier==2?6:5;for(int i=0;i<count;i++)dungeonSpawner.Spawn(i%2==0?"abyss_demon":"skeleton_guardian");}
+   else {dungeonSpawner.Spawn("demon_king");int adds=activeTier==3?4:activeTier==2?3:2;for(int i=0;i<adds;i++)dungeonSpawner.Spawn("abyss_demon");}
+   Debug.Log("Hidden Dungeon "+activeTierName+" wave "+wave+"/3");
   }
  }
 }
