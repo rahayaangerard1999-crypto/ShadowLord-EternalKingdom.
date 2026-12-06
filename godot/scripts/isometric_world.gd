@@ -683,15 +683,22 @@ func _draw_soul_target(p: Vector2) -> void:
     draw_line(p + Vector2(-14, -22), p + Vector2(14, -22), Color("#68458f"), 1.0)
 
 func _draw_forest_edges() -> void:
-    for cell in [Vector2(2, 3), Vector2(3, 14), Vector2(16, 3), Vector2(17, 15), Vector2(2, 17), Vector2(15, 18), Vector2(18, 7)]:
-        var p := _iso(cell)
-        draw_rect(Rect2(p + Vector2(-3, -3), Vector2(6, 20)), Color("#4c382c"))
-        draw_rect(Rect2(p + Vector2(-13, -25), Vector2(26, 23)), Color("#244333"))
-        draw_rect(Rect2(p + Vector2(-9, -31), Vector2(18, 12)), Color("#315b3e"))
-        draw_rect(Rect2(p + Vector2(-4, -27), Vector2(7, 8)), Color("#47734a"))
-        draw_rect(Rect2(p + Vector2(-10, -18), Vector2(4, 3)), Color("#537d4b"))
-        draw_rect(Rect2(p + Vector2(5, -24), Vector2(5, 4)), Color("#1b382b"))
-        draw_rect(Rect2(p + Vector2(-2, -2), Vector2(4, 17)), Color("#36291f"))
+    var trees := [Vector2(2, 3), Vector2(3, 14), Vector2(16, 3), Vector2(17, 15), Vector2(2, 17), Vector2(15, 18), Vector2(18, 7), Vector2(7, 1), Vector2(12, 1), Vector2(19, 11), Vector2(0, 8)]
+    for i in range(trees.size()):
+        _draw_dark_fantasy_tree(_iso(trees[i]), i)
+
+func _draw_dark_fantasy_tree(p: Vector2, seed_value: int) -> void:
+    var sway := sin(world_time * 1.1 + float(seed_value)) * 1.2
+    _draw_ground_ellipse(p + Vector2(0, 4), Vector2(17, 6), Color("#111a18", 0.82))
+    draw_rect(Rect2(p + Vector2(-4, -12), Vector2(8, 17)), Color("#35251f"))
+    draw_line(p + Vector2(-1, -9), p + Vector2(-2, -25), Color("#79533a"), 2.0)
+    var crown := p + Vector2(sway, -35)
+    draw_colored_polygon(PackedVector2Array([crown + Vector2(-18, 8), crown + Vector2(-15, -9), crown + Vector2(-7, -21), crown + Vector2(2, -26), crown + Vector2(15, -17), crown + Vector2(19, -3), crown + Vector2(12, 11), crown + Vector2(-7, 15)]), Color("#142b24"))
+    draw_colored_polygon(PackedVector2Array([crown + Vector2(-13, 0), crown + Vector2(-9, -13), crown + Vector2(-1, -20), crown + Vector2(10, -15), crown + Vector2(14, -4), crown + Vector2(7, 8), crown + Vector2(-5, 10)]), Color("#234536"))
+    draw_colored_polygon(PackedVector2Array([crown + Vector2(-8, -7), crown + Vector2(-4, -16), crown + Vector2(3, -19), crown + Vector2(9, -11), crown + Vector2(3, -5), crown + Vector2(-4, -4)]), Color("#315c43"))
+    draw_line(crown + Vector2(-7, 3), crown + Vector2(3, -7), Color("#47704b"), 1.5)
+    if seed_value % 3 == 0:
+        draw_circle(crown + Vector2(7, 3), 2.0, Color("#bd8c55"))
 
 func _draw_ground_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
     # Godot CanvasItem has no draw_ellipse helper; approximate soft ground shadows with a polygon.
@@ -818,8 +825,50 @@ func _draw_title_marks() -> void:
     draw_rect(Rect2(gate + Vector2(-14, -22), Vector2(28, 3)), Color("#a77a45"))
     draw_string(ThemeDB.fallback_font, _iso(Vector2(8, 3)) + Vector2(-46, -35), "SHADOW TRAINING GROUNDS", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#e6d6a8"))
 
+func _build_dark_fantasy_theme() -> Theme:
+    var theme := Theme.new()
+    var panel := StyleBoxFlat.new()
+    panel.bg_color = Color(0.035, 0.045, 0.075, 0.96)
+    panel.border_color = Color("#9a7444")
+    panel.set_border_width_all(2)
+    panel.set_corner_radius_all(9)
+    panel.content_margin_left = 10
+    panel.content_margin_right = 10
+    panel.content_margin_top = 8
+    panel.content_margin_bottom = 8
+    panel.shadow_color = Color(0.0, 0.0, 0.0, 0.48)
+    panel.shadow_size = 6
+    theme.set_stylebox("panel", "PanelContainer", panel)
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color(0.075, 0.085, 0.13, 0.96)
+    normal.border_color = Color("#66513b")
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(7)
+    normal.content_margin_left = 7
+    normal.content_margin_right = 7
+    normal.content_margin_top = 5
+    normal.content_margin_bottom = 5
+    var hover := normal.duplicate() as StyleBoxFlat
+    hover.bg_color = Color("#302744")
+    hover.border_color = Color("#c39a5b")
+    var pressed := normal.duplicate() as StyleBoxFlat
+    pressed.bg_color = Color("#49345f")
+    pressed.border_color = Color("#d2b477")
+    theme.set_stylebox("normal", "Button", normal)
+    theme.set_stylebox("hover", "Button", hover)
+    theme.set_stylebox("pressed", "Button", pressed)
+    theme.set_stylebox("focus", "Button", hover)
+    theme.set_color("font_color", "Button", Color("#e8d7b5"))
+    theme.set_color("font_hover_color", "Button", Color("#fff0c8"))
+    theme.set_color("font_pressed_color", "Button", Color("#ffffff"))
+    theme.set_font_size("font_size", "Button", 12)
+    theme.set_color("font_color", "Label", Color("#e5e1e8"))
+    theme.set_font_size("font_size", "Label", 12)
+    return theme
+
 func _build_mobile_ui() -> void:
     ui_layer = CanvasLayer.new()
+    ui_layer.theme = _build_dark_fantasy_theme()
     add_child(ui_layer)
     var panel := PanelContainer.new()
     hud_panel = panel
