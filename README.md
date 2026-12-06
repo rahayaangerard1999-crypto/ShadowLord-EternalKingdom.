@@ -53,3 +53,8 @@ The current design target is now an open-world survival MMORPG. New characters b
 The world is intended to be one continuous traversable land: normal region travel should use roads and wilderness, not portal teleports. Villages are safe zones; PvP is reserved for clearly marked wilderness/contested areas. Real player combat, shared guild wars, and persistent shared territories require an authoritative online backend. Until then, hostile player encounters can only be simulated by AI.
 
 Detailed design and implementation order: [docs/OPEN_WORLD_SURVIVAL_DESIGN.md](docs/OPEN_WORLD_SURVIVAL_DESIGN.md). This is the new target design, not a claim that the current prototype already implements it.
+
+
+## Single class direction: Necromancer specializations
+
+ShadowLord now targets one playable class only: **Necromancer**. Characters begin unclassed in Desa Pemutih, awaken as Necromancers through progression, then specialize into one of six paths: Shadow Monarch (Shadow army commander), Soul Reaper (direct dark-magic burst), Bone Commander (durable skeleton frontline), Plague Necromancer (poison and curses), Blood Necromancer (life-drain and sustain), or Wraith Caller (spectral summons and control). All paths retain the core ability to extract eligible defeated monsters into Shadows, but their skills, passives, army behavior, and combat roles differ. Suggested unlock: Necromancer awakening at level 10; specialization trial at level 20. These are design targets; the current prototype does not yet implement all six specializations. See [the full design](docs/OPEN_WORLD_SURVIVAL_DESIGN.md).
