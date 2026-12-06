@@ -99,7 +99,7 @@ func _show_loading_screen() -> CanvasLayer:
     title.offset_right = 190
     title.offset_top = -58
     title.offset_bottom = -18
-    title.add_theme_font_size_override("font_size",  thirty_two())
+    title.add_theme_font_size_override("font_size", 32)
     title.add_theme_color_override("font_color", Color("#e7c987"))
     backdrop.add_child(title)
     var subtitle := Label.new()
@@ -129,8 +129,6 @@ func _show_loading_screen() -> CanvasLayer:
     pulse.tween_property(progress, "value", 42.0, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
     return layer
 
-func thirty_two() -> int:
-    return 32
 
 func _finish_loading_screen(layer: CanvasLayer) -> void:
     if not is_instance_valid(layer):
