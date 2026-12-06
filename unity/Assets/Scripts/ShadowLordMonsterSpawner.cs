@@ -3,7 +3,9 @@ using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordMonsterSpawner:MonoBehaviour {
   public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;public int bossGuardCount=3;public float bossTerritoryRadius=22f;public string dominantFaction="";public int territoryPressure;public string territoryStatus="Stable";static readonly List<ShadowLordMonsterSpawner> activeSpawners=new List<ShadowLordMonsterSpawner>();float raidTimer;readonly List<ShadowLordMonster> bossGuards=new List<ShadowLordMonster>();GameObject bossTerritoryMarker;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;Material slimeMat,wolfMat,bossMat;
-  void OnEnable(){if(!activeSpawners.Contains(this))activeSpawners.Add(this);}\n  void OnDisable(){activeSpawners.Remove(this);}\n  void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
+  void OnEnable(){if(!activeSpawners.Contains(this))activeSpawners.Add(this);}
+void OnDisable(){activeSpawners.Remove(this);}
+void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
   void Start(){if(manualWaves)return;if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId)){SpawnWorldBoss();}}}
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
   void Update(){if(manualWaves)return;UpdateTerritoryRaids();if(worldBoss&&string.IsNullOrEmpty(bossId)==false){if(activeWorldBoss==null){ClearBossTerritory();bossRespawnTimer+=Time.deltaTime;if(bossRespawnTimer>=bossRespawnSeconds){bossRespawnTimer=0f;SpawnWorldBoss();Debug.Log("WORLD BOSS RESPAWNED: "+bossId);}}}timer+=Time.deltaTime;if(timer>8f){timer=0;if(CountLocalMonsters()<maxMonsters)Spawn(GetTerritoryMonsterId());}}
