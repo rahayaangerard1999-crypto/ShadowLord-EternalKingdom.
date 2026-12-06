@@ -104,10 +104,10 @@ func _setup_gameplay() -> void:
 func _refresh_progression_hud() -> void:
 	if not is_instance_valid(progression_label):
 		return
-	var class_name := "Necromancer" if PlayerProgression.awakened else "Adventurer"
+	var class_title := "Necromancer" if PlayerProgression.awakened else "Adventurer"
 	if not PlayerProgression.specialization.is_empty():
-		class_name = PlayerProgression.specialization
-	progression_label.text = "%s  Lv.%d  HP %d/%d  MP %d/%d  Gold %d" % [class_name, PlayerProgression.level, PlayerProgression.hp, PlayerProgression.max_hp, PlayerProgression.mana, PlayerProgression.max_mana, PlayerProgression.gold]
+		class_title = PlayerProgression.specialization
+	progression_label.text = "%s  Lv.%d  HP %d/%d  MP %d/%d  Gold %d" % [class_title, PlayerProgression.level, PlayerProgression.hp, PlayerProgression.max_hp, PlayerProgression.mana, PlayerProgression.max_mana, PlayerProgression.gold]
 
 func _combat_action(action: String) -> void:
 	if not is_instance_valid(local_player):
@@ -128,6 +128,19 @@ func _combat_action(action: String) -> void:
 		"follow": shadow_army.set_formation("follow")
 		"guard": shadow_army.set_formation("guard")
 		"hunt": shadow_army.set_formation("hunt")
+		"awaken":
+			if PlayerProgression.awaken_necromancer():
+				_set_status("Kebangkitan berhasil: Necromancer!")
+		"monarch":
+			if PlayerProgression.choose_specialization("Shadow Monarch"):
+				_set_status("Spesialisasi: Shadow Monarch")
+		"plague":
+			if PlayerProgression.choose_specialization("Plague Necromancer"):
+				_set_status("Spesialisasi: Plague Necromancer")
+		"special":
+			var combat := local_player.get_node_or_null("NecromancerCombat")
+			if combat != null:
+				combat.cast_specialization(local_player)
 
 func _build_world() -> void:
     var environment := WorldEnvironment.new()
@@ -410,6 +423,27 @@ func _build_ui() -> void:
     subtitle.text = "3D ONLINE RPG • PROTOTYPE"
     subtitle.add_theme_font_size_override("font_size", 11)
     menu.add_child(subtitle)
+
+    var class_title := Label.new()
+    class_title.text = "PROGRESI NECROMANCER"
+    class_title.add_theme_font_size_override("font_size", 14)
+    menu.add_child(class_title)
+    var awaken_button := Button.new()
+    awaken_button.text = "Awaken Necromancer (Lv.10)"
+    awaken_button.pressed.connect(func(): _combat_action("awaken"))
+    menu.add_child(awaken_button)
+    var monarch_button := Button.new()
+    monarch_button.text = "Pilih Shadow Monarch (Lv.20)"
+    monarch_button.pressed.connect(func(): _combat_action("monarch"))
+    menu.add_child(monarch_button)
+    var plague_button := Button.new()
+    plague_button.text = "Pilih Plague Necromancer (Lv.20)"
+    plague_button.pressed.connect(func(): _combat_action("plague"))
+    menu.add_child(plague_button)
+    var special_button := Button.new()
+    special_button.text = "Gunakan Skill Spesialisasi"
+    special_button.pressed.connect(func(): _combat_action("special"))
+    menu.add_child(special_button)
 
     var audio_title := Label.new()
     audio_title.text = "AUDIO KERAJAAN"
