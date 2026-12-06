@@ -12,7 +12,7 @@ Primary engine: Unity 6 (6000.0.32f1), Android landscape target. This folder is 
 - Monster chase/attack/health/reward loop, regional spawns, and boss prototypes. Slimes now pulse and bob, wolves animate their legs/tails, skeletons sway their arms, and bosses hover subtly; these are lightweight procedural idle motions on placeholder meshes, not final rigged animations.
 - EXP, level progression, HP/MP, coins, material inventory, death penalty and town respawn.
 - Local quest chain, quest progress and map unlock requirements.
-- Shadow extraction that clones the defeated monster's visible form, purple tint, bounded auto-hunting with a home-territory leash, configurable patrol radius (8–40m), recall-all command, and permanent removal when killed. Mobile Shadow Army panel shows recruited count, each shadow's level/HP, patrol radius, and auto-farm state, with Recall All and farm toggle controls.
+- Shadow extraction that clones the defeated monster's visible form, purple tint, bounded auto-hunting with a home-territory leash, configurable patrol radius (8–40m), recall-all command, and permanent removal when killed. Mobile Shadow Army panel shows recruited count, each shadow's level/HP, patrol radius, and auto-farm state, with Recall All and farm toggle controls. Formation commands now include Follow (stay with the player), Guard (defend a 10m home radius), and Hunt (patrol the configured territory and engage nearby monsters).
 - Local save data through PlayerPrefs.
 - Generated ambient placeholder audio.
 
