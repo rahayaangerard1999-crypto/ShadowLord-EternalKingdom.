@@ -31,16 +31,17 @@ var market_quantity_input: LineEdit
 var market_price_input: LineEdit
 var market_listing_id_input: LineEdit
 var market_log: RichTextLabel
+var shadow_army: ShadowArmy
+var monster_spawner: Node3D
+var progression_label: Label
 
 func _ready() -> void:
     _show_loading_screen()
     await get_tree().process_frame
     _build_world()
     _spawn_local_player()
+    _setup_gameplay()
     _build_ui()
-    kingdom_hud = preload("res://scripts/kingdom_manager.gd").new()
-    add_child(kingdom_hud)
-    kingdom_hud.visible = false if menu_panel.visible else true
     var args := OS.get_cmdline_user_args()
     if args.has("--server"):
         is_server_mode = true
@@ -85,6 +86,48 @@ func _hide_loading_screen() -> void:
     var loading := get_node_or_null("StartupLoading")
     if loading != null:
         loading.queue_free()
+
+
+func _setup_gameplay() -> void:
+	if shadow_army == null:
+		shadow_army = ShadowArmy.new()
+		shadow_army.name = "ShadowArmy"
+		add_child(shadow_army)
+	if monster_spawner == null:
+		monster_spawner = Node3D.new()
+		monster_spawner.name = "MonsterEcologySpawner"
+		monster_spawner.set_script(preload("res://scripts/monster_spawner.gd"))
+		add_child(monster_spawner)
+	PlayerProgression.stats_changed.connect(_refresh_progression_hud)
+	_refresh_progression_hud()
+
+func _refresh_progression_hud() -> void:
+	if not is_instance_valid(progression_label):
+		return
+	var class_name := "Necromancer" if PlayerProgression.awakened else "Adventurer"
+	if not PlayerProgression.specialization.is_empty():
+		class_name = PlayerProgression.specialization
+	progression_label.text = "%s  Lv.%d  HP %d/%d  MP %d/%d  Gold %d" % [class_name, PlayerProgression.level, PlayerProgression.hp, PlayerProgression.max_hp, PlayerProgression.mana, PlayerProgression.max_mana, PlayerProgression.gold]
+
+func _combat_action(action: String) -> void:
+	if not is_instance_valid(local_player):
+		return
+	var combat := local_player.get_node_or_null("NecromancerCombat")
+	if combat == null:
+		return
+	match action:
+		"attack":
+			combat.basic_attack(local_player)
+			local_player.trigger_attack()
+		"bolt":
+			combat.cast_soul_bolt(local_player)
+			local_player.trigger_attack()
+		"nova":
+			combat.cast_dark_nova(local_player)
+			local_player.trigger_attack()
+		"follow": shadow_army.set_formation("follow")
+		"guard": shadow_army.set_formation("guard")
+		"hunt": shadow_army.set_formation("hunt")
 
 func _build_world() -> void:
     var environment := WorldEnvironment.new()
@@ -151,7 +194,7 @@ func _build_world() -> void:
     # Forest edge, training meadow and the first monster hunting route.
     _build_starter_forest()
     _build_starter_training_ground()
-    _build_starter_portal()
+    # The open world has no forced dungeon portal.
     _build_starter_crystals()
 
 func _add_starter_box(pos: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
@@ -695,6 +738,27 @@ func _build_touch_controls(layer: CanvasLayer) -> void:
     jump_button.button_up.connect(func(): Input.action_release("jump"))
     layer.add_child(jump_button)
 
+    progression_label = Label.new()
+    progression_label.position = Vector2(12, 58)
+    progression_label.add_theme_font_size_override("font_size", 13)
+    progression_label.add_theme_color_override("font_color", Color(0.95, 0.84, 0.62))
+    layer.add_child(progression_label)
+    _add_combat_button(layer, "ATTACK", Vector2(-112, -170), "attack")
+    _add_combat_button(layer, "SOUL BOLT", Vector2(-222, -170), "bolt")
+    _add_combat_button(layer, "DARK NOVA", Vector2(-332, -170), "nova")
+    _add_combat_button(layer, "FOLLOW", Vector2(-112, -112), "follow")
+    _add_combat_button(layer, "GUARD", Vector2(-222, -112), "guard")
+    _add_combat_button(layer, "HUNT", Vector2(-332, -112), "hunt")
+
+func _add_combat_button(layer: CanvasLayer, caption: String, offset: Vector2, action: String) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(96, 48)
+    button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    button.position = offset
+    button.pressed.connect(func(): _combat_action(action))
+    layer.add_child(button)
+
 func _add_action_button(parent: GridContainer, caption: String, action: String) -> void:
     var button := Button.new()
     button.text = caption
@@ -817,6 +881,11 @@ func _spawn_local_player() -> void:
     local_player.is_local = true
     local_player.position = Vector3(0, 0.1, 2)
     add_child(local_player)
+    local_player.add_to_group("players")
+    var combat := Node.new()
+    combat.name = "NecromancerCombat"
+    combat.set_script(preload("res://scripts/necromancer_combat.gd"))
+    local_player.add_child(combat)
     local_player.state_changed.connect(_on_local_state_changed)
     _refresh_online_player_list()
 
