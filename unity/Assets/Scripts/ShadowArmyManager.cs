@@ -10,9 +10,37 @@ namespace ShadowLord {
   void Tint(GameObject visual){foreach(var renderer in visual.GetComponentsInChildren<Renderer>()){var m=new Material(renderer.sharedMaterial);m.color=new Color(.22f,.10f,.38f);if(m.HasProperty("_EmissionColor")){m.EnableKeyword("_EMISSION");m.SetColor("_EmissionColor",new Color(.35f,.08f,.8f)*1.4f);}renderer.material=m;}}
   public bool DamageNearestShadow(Vector3 position,int damage){int nearest=-1;float best=2.8f;for(int i=0;i<army.Count;i++){var s=army[i];if(s.dead||!s.visual)continue;float d=Vector3.Distance(position,s.visual.transform.position);if(d<best){best=d;nearest=i;}}if(nearest<0)return false;army[nearest].hp-=damage;if(army[nearest].hp<=0)ShadowKilled(nearest);return true;}
   public void ShadowKilled(int index){if(index<0||index>=army.Count)return;var s=army[index];s.dead=true;if(s.visual)Destroy(s.visual);army.RemoveAt(index);}
-  void Update(){if(!autoFarm||army.Count==0)return;home=player?player.position:home;foreach(var s in army){if(s.dead||!s.visual)continue;if(s.target==null){var monsters=FindObjectsOfType<ShadowLordMonster>();float best=patrolRadius;foreach(var m in monsters){float d=Vector3.Distance(s.visual.transform.position,m.transform.position);if(d<best){best=d;s.target=m;}}}
-    if(s.target==null){var patrol=home+new Vector3(Mathf.Sin(Time.time*.18f+s.level)*patrolRadius,0,Mathf.Cos(Time.time*.15f+s.level)*patrolRadius);s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,patrol,2f*Time.deltaTime);continue;}
-    if(!s.target){s.target=null;continue;}float distance=Vector3.Distance(s.visual.transform.position,s.target.transform.position);if(distance>2.1f)s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,s.target.transform.position,2.8f*Time.deltaTime);else{s.attackTimer+=Time.deltaTime;if(s.attackTimer>=1.8f){s.attackTimer=0;s.target.TakeDamage(8+s.level*3);if(!s.target)s.target=null;}}
-   }}
+  public void SetAutoFarm(bool enabled){autoFarm=enabled;}
+  public void SetPatrolRadius(float radius){patrolRadius=Mathf.Clamp(radius,8f,40f);}
+  public void RecallAll(){foreach(var s in army){if(s.visual)s.visual.transform.position=home;if(s.target)s.target=null;s.attackTimer=0f;}}
+  void Update(){
+   home=player?player.position:home;
+   if(!autoFarm||army.Count==0)return;
+   foreach(var s in army){
+    if(s.dead||!s.visual)continue;
+    if(Vector3.Distance(s.visual.transform.position,home)>patrolRadius){
+     s.target=null;
+     s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,home,4f*Time.deltaTime);
+     continue;
+    }
+    if(s.target==null){
+     var monsters=FindObjectsOfType<ShadowLordMonster>();float best=patrolRadius;
+     foreach(var m in monsters){
+      if(Vector3.Distance(home,m.transform.position)>patrolRadius)continue;
+      float d=Vector3.Distance(s.visual.transform.position,m.transform.position);
+      if(d<best){best=d;s.target=m;}
+     }
+    }
+    if(s.target==null){
+     var patrol=home+new Vector3(Mathf.Sin(Time.time*.18f+s.level)*patrolRadius,0,Mathf.Cos(Time.time*.15f+s.level)*patrolRadius);
+     s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,patrol,2f*Time.deltaTime);
+     continue;
+    }
+    if(!s.target){s.target=null;continue;}
+    float distance=Vector3.Distance(s.visual.transform.position,s.target.transform.position);
+    if(distance>2.1f)s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,s.target.transform.position,2.8f*Time.deltaTime);
+    else{s.attackTimer+=Time.deltaTime;if(s.attackTimer>=1.8f){s.attackTimer=0;s.target.TakeDamage(8+s.level*3);if(!s.target)s.target=null;}}
+   }
+  }
  }
 }
