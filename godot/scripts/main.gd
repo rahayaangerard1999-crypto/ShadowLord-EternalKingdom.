@@ -783,6 +783,7 @@ func _build_ui() -> void:
     menu.add_child(help)
 
     _build_touch_controls(layer)
+    _refresh_progression_hud()
 
 func _build_touch_controls(layer: CanvasLayer) -> void:
     var pad := GridContainer.new()
