@@ -365,7 +365,7 @@ func _is_walkable_cell(cell: Vector2) -> bool:
     if cell.y <= 4.15 and cell.x >= 5.0 and cell.x <= 11.0:
         return false
     if cell.y >= 9.95 and cell.x >= 5.0 and cell.x <= 11.0:
-        return cell.x >= 7.0 and cell.x <= 9.0
+        return cell.x >= 5.5 and cell.x <= 10.5
     return true
 
 func _diamond(center: Vector2, color: Color, outline: Color = Color(0.10, 0.12, 0.13)) -> void:
@@ -433,7 +433,7 @@ func _draw_training_walls() -> void:
     # A single enclosed training yard, with one double gate on the south side.
     for x in range(5, 12):
         _draw_wall_segment(Vector2(x, 4), Vector2(0, -1))
-        _draw_wall_segment(Vector2(x, 10), Vector2(0, 1), x not in [7, 8, 9])
+        _draw_wall_segment(Vector2(x, 10), Vector2(0, 1), x not in [6, 7, 8, 9, 10])
     for y in range(5, 10):
         _draw_wall_segment(Vector2(5, y), Vector2(-1, 0))
         _draw_wall_segment(Vector2(11, y), Vector2(1, 0))
