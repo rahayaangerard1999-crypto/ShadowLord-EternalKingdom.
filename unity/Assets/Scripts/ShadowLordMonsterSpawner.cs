@@ -6,7 +6,7 @@ namespace ShadowLord {
   void OnEnable(){if(!activeSpawners.Contains(this))activeSpawners.Add(this);}
 void OnDisable(){activeSpawners.Remove(this);}
 void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
-  void Start(){if(manualWaves)return;habitatSaveKey="shadowlord_habitat_"+name+"_"+Mathf.RoundToInt(transform.position.x)+"_"+Mathf.RoundToInt(transform.position.z);LoadHabitatState();if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId)){SpawnWorldBoss();}}CreateTerritoryMarker();}
+  void Start(){if(manualWaves)return;habitatSaveKey="shadowlord_habitat_"+name+"_"+Mathf.RoundToInt(transform.position.x)+"_"+Mathf.RoundToInt(transform.position.z);LoadHabitatState();if(habitatExtinct){CreateTerritoryMarker();return;}if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId)){SpawnWorldBoss();}}CreateTerritoryMarker();}
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
   void Update(){if(manualWaves)return;UpdateTerritoryRaids();if(worldBoss&&string.IsNullOrEmpty(bossId)==false){if(activeWorldBoss==null){ClearBossTerritory();bossRespawnTimer+=Time.deltaTime;if(bossRespawnTimer>=bossRespawnSeconds){bossRespawnTimer=0f;SpawnWorldBoss();Debug.Log("WORLD BOSS RESPAWNED: "+bossId);}}}UpdateHabitatEcology();timer+=Time.deltaTime;float spawnInterval=8f+(100f-habitatHealth)*.18f;if(habitatExtinct)spawnInterval=999999f;if(timer>spawnInterval){timer=0;if(!habitatExtinct&&CountLocalMonsters()<maxMonsters)Spawn(GetTerritoryMonsterId());}}
   void UpdateHabitatEcology(){ecologyCycleTimer+=Time.deltaTime;if(ecologyCycleTimer<30f)return;ecologyCycleTimer=0f;int population=CountLocalMonsters();if(population==0)habitatHealth-=12f;else if(population<=2)habitatHealth-=7f;else if(population<=4)habitatHealth-=2f;else if(population>=Mathf.CeilToInt(maxMonsters*.75f))habitatHealth+=3f;else habitatHealth+=1f;habitatHealth=Mathf.Clamp(habitatHealth,0f,100f);
@@ -85,7 +85,7 @@ string GetTerritoryMonsterId(){
    if(bossTerritoryMarker!=null)Destroy(bossTerritoryMarker);
    bossTerritoryMarker=null;
   }
-  int CountLocalMonsters(){int count=0;foreach(var m in FindObjectsOfType<ShadowLordMonster>())if(Vector3.Distance(transform.position,m.transform.position)<48f)count++;return count;}
+  int CountLocalMonsters(){int count=0;foreach(var m in FindObjectsOfType<ShadowLordMonster>())if(m.IsOwnedBy(this)&&Vector3.Distance(transform.position,m.transform.position)<48f)count++;return count;}
   GameObject Part(Transform parent,PrimitiveType type,string name,Vector3 localPos,Vector3 scale,Material mat){var part=GameObject.CreatePrimitive(type);part.name=name;part.transform.SetParent(parent,false);part.transform.localPosition=localPos;part.transform.localScale=scale;part.GetComponent<Renderer>().sharedMaterial=mat;return part;}
   void BuildSlime(Transform root){
    var eye=Make(new Color(.06f,.025f,.1f));
