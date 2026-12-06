@@ -63,6 +63,7 @@ var kingdom_claims: Dictionary = {"Hutan Barat": false, "Reruntuhan Utara": fals
 var kingdom_region_integrity: Dictionary = {"Hutan Barat": 3, "Reruntuhan Utara": 3, "Perkemahan Timur": 3, "Lembah Orc": 3}
 var enemy_kingdom_timer := 55.0
 var enemy_kingdom_siege: Dictionary = {}
+var enemy_kingdom_troops: Array[Dictionary] = []
 var enemy_kingdom_raids_repulsed := 0
 
 func _ready() -> void:
@@ -209,6 +210,7 @@ func _draw() -> void:
     _draw_kingdom_claims()
     _draw_kingdom_buildings()
     _draw_enemy_siege()
+    _draw_enemy_troops()
     _draw_forest_edges()
     _draw_food_patches()
     # Simple roaming monsters are deliberately separate from the training props.
@@ -1014,6 +1016,46 @@ func _claim_kingdom_region(region_name: String) -> void:
 func _process_enemy_kingdom(delta: float) -> void:
     if not enemy_kingdom_siege.is_empty():
         enemy_kingdom_siege["timer"] = float(enemy_kingdom_siege.get("timer", 0.0)) - delta
+        var region_centers: Dictionary = {
+            "Hutan Barat": Vector2(2, 13),
+            "Reruntuhan Utara": Vector2(17, 5),
+            "Perkemahan Timur": Vector2(17, 16),
+            "Lembah Orc": Vector2(2, 17)
+        }
+        var target_region := str(enemy_kingdom_siege.get("region", ""))
+        var target_center: Vector2 = region_centers.get(target_region, Vector2(10, 10))
+        for troop_index in range(enemy_kingdom_troops.size()):
+            var troop: Dictionary = enemy_kingdom_troops[troop_index]
+            troop["cooldown"] = maxf(0.0, float(troop.get("cooldown", 0.0)) - delta)
+            var troop_position: Vector2 = troop.get("position", target_center)
+            var nearest_shadow := -1
+            var nearest_distance := 4.5
+            for shadow_index in range(shadows.size()):
+                var shadow_position: Vector2 = shadows[shadow_index].get("position", Vector2(-100, -100))
+                var shadow_distance := troop_position.distance_to(shadow_position)
+                if shadow_distance < nearest_distance:
+                    nearest_distance = shadow_distance
+                    nearest_shadow = shadow_index
+            if nearest_shadow >= 0:
+                var enemy_target: Dictionary = shadows[nearest_shadow]
+                var enemy_target_position: Vector2 = enemy_target.get("position", target_center)
+                if nearest_distance > 0.85:
+                    troop_position = troop_position.move_toward(enemy_target_position, float(troop.get("speed", 0.72)) * delta)
+                elif float(troop["cooldown"]) <= 0.0:
+                    troop["cooldown"] = 1.6
+                    enemy_target["hp"] = maxi(0, int(enemy_target.get("hp", 1)) - int(troop.get("attack", 4)))
+                    if int(enemy_target["hp"]) <= 0:
+                        var fallen_name := str(enemy_target.get("species", "Shadow"))
+                        shadows.remove_at(nearest_shadow)
+                        _save_shadows()
+                        _set_status("%s gugur saat mempertahankan %s!" % [fallen_name, target_region])
+                    else:
+                        shadows[nearest_shadow] = enemy_target
+            else:
+                var outpost_target := target_center + Vector2(0, 1)
+                troop_position = troop_position.move_toward(outpost_target, float(troop.get("speed", 0.72)) * delta * 0.65)
+            troop["position"] = troop_position
+            enemy_kingdom_troops[troop_index] = troop
         if float(enemy_kingdom_siege["timer"]) <= 0.0:
             _resolve_enemy_siege()
         return
@@ -1030,6 +1072,17 @@ func _process_enemy_kingdom(delta: float) -> void:
     var target_region := owned_regions[randi_range(0, owned_regions.size() - 1)]
     var threat := 2 + (1 if target_region == "Lembah Orc" else 0) + randi_range(0, 2)
     enemy_kingdom_siege = {"region": target_region, "timer": 20.0, "threat": threat}
+    enemy_kingdom_troops.clear()
+    for troop_index in range(threat):
+        var troop_spawn := Vector2(
+            clampf(float(region_centers[target_region].x) + randf_range(-2.5, 2.5), 0.5, MAP_SIZE - 0.5),
+            clampf(float(region_centers[target_region].y) + randf_range(-2.5, 2.5), 0.5, MAP_SIZE - 0.5)
+        )
+        enemy_kingdom_troops.append({
+            "position": troop_spawn, "hp": 24 + troop_index * 3,
+            "max_hp": 24 + troop_index * 3, "attack": 4 + (1 if target_region == "Lembah Orc" else 0),
+            "speed": 0.68 + float(troop_index % 2) * 0.12, "cooldown": 0.8 + float(troop_index) * 0.25
+        })
     enemy_kingdom_timer = randf_range(75.0, 105.0)
     _set_status("PASUKAN KERAJAAN MUSUH MENYERANG %s! Bertahan selama 20 detik!" % target_region)
     if kingdom_panel and kingdom_panel.visible:
@@ -1055,7 +1108,10 @@ func _resolve_enemy_siege() -> void:
             garrison += 1 + int(int(shadow.get("level", 1)) >= 10)
     var player_support := 2 if player_cell.distance_to(center) <= 4.5 else 0
     var defense := garrison + player_support + int(kingdom_buildings.get("watchtower", 0)) * 2 + int(kingdom_buildings.get("barracks", 0))
+    var surviving_raiders := enemy_kingdom_troops.size()
+    threat = maxi(1, surviving_raiders)
     enemy_kingdom_siege.clear()
+    enemy_kingdom_troops.clear()
     if defense >= threat:
         enemy_kingdom_raids_repulsed += 1
         var reward := randi_range(12, 20)
@@ -1080,6 +1136,20 @@ func _resolve_enemy_siege() -> void:
     if territory_panel and territory_panel.visible:
         _refresh_territory_panel()
     queue_redraw()
+
+func _draw_enemy_troops() -> void:
+    for troop in enemy_kingdom_troops:
+        var p: Vector2 = _iso(troop.get("position", Vector2.ZERO))
+        var bob := sin(world_time * 5.0 + p.x * 0.08) * 1.2
+        _draw_ground_ellipse(p + Vector2(0, 3), Vector2(10, 4), Color("#101015"))
+        draw_rect(Rect2(p + Vector2(-6, -17 + bob), Vector2(12, 13)), Color("#7b3038"))
+        draw_rect(Rect2(p + Vector2(-5, -25 + bob), Vector2(10, 9)), Color("#a94b45"))
+        draw_rect(Rect2(p + Vector2(-4, -23 + bob), Vector2(2, 2)), Color("#f2c078"))
+        draw_rect(Rect2(p + Vector2(2, -23 + bob), Vector2(2, 2)), Color("#f2c078"))
+        draw_line(p + Vector2(6, -12 + bob), p + Vector2(12, -3 + bob), Color("#c5c0b4"), 2.0)
+        var hp_ratio := clampf(float(troop.get("hp", 0)) / maxf(1.0, float(troop.get("max_hp", 1))), 0.0, 1.0)
+        draw_rect(Rect2(p + Vector2(-8, -30 + bob), Vector2(16, 2)), Color("#2a2022"))
+        draw_rect(Rect2(p + Vector2(-8, -30 + bob), Vector2(16 * hp_ratio, 2)), Color("#d95750"))
 
 func _draw_enemy_siege() -> void:
     if enemy_kingdom_siege.is_empty():
