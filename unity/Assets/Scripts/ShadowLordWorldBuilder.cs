@@ -38,26 +38,18 @@ namespace ShadowLord {
    var wm=FindObjectOfType<ShadowLordWorldManager>();if(!wm||wm.zones==null)return;
    for(int i=1;i<wm.zones.Length;i++){
     Vector3 c=wm.zones[i].portal;
-    string site=i==1?"Ancient Wolf Den":i==2?"Forgotten Grave Hollow":i==3?"Abyss Ore Cavern":i==4?"Lost Kingdom Outpost":"Demon Rift Nest";
-    Vector3 den=c+new Vector3(38,0,-34);
-    BuildCaveLandmark(site,den,i);
-    var hunt=new GameObject(wm.zones[i].name+" Remote Hunting Ground");hunt.transform.position=c+new Vector3(-38,0,34);
-    var spawner=hunt.AddComponent<ShadowLordMonsterSpawner>();spawner.maxMonsters=4;spawner.zoneLevel=wm.zones[i].monsterLevel+2;
+    string site=i==1?"Wolf Hunting Grounds":i==2?"Forgotten Bonefield":i==3?"Abyss Scavenger Flats":i==4?"Fallen Kingdom Battlefield":"Demon Ashlands";
+    Vector3 center=c+new Vector3(38,0,-34);
+    var marker=GameObject.CreatePrimitive(PrimitiveType.Cylinder);marker.name=site+" Landmark";marker.transform.position=center+Vector3.up*.12f;marker.transform.localScale=new Vector3(12f,.24f,12f);marker.GetComponent<Renderer>().sharedMaterial=i>=3?glow:stone;Destroy(marker.GetComponent<Collider>());
+    for(int n=0;n<3;n++){
+     Vector3 offset=new Vector3((n-1)*9f,0,(n%2==0?7f:-7f));
+     var nest=new GameObject(site+" Roaming Spawn "+(n+1));nest.transform.position=center+offset;
+     var spawner=nest.AddComponent<ShadowLordMonsterSpawner>();spawner.maxMonsters=2;spawner.zoneLevel=wm.zones[i].monsterLevel+2;
+    }
+    var resourcePos=center+new Vector3(0,0,-15);
+    BuildResourceNode(site+" Resource Cache",resourcePos,i>=3?"iron_ore":"healing_herb",3,35f,i>=3?new Color(.42f,.43f,.48f):new Color(.18f,.62f,.22f));
    }
   }
-  void BuildCaveLandmark(string site,Vector3 p,int tier){
-   var cave=new GameObject(site);cave.transform.position=p;
-   Color rockColor=tier==1?new Color(.20f,.29f,.22f):tier==2?new Color(.22f,.22f,.24f):tier==3?new Color(.12f,.09f,.19f):tier==4?new Color(.34f,.29f,.22f):new Color(.20f,.055f,.07f);
-   var rock=Make(rockColor);
-   for(int side=-1;side<=1;side+=2){var pillar=Cube(site+" Cave Pillar",p+new Vector3(side*5f,2.5f,0),new Vector3(3f,5f,5f),rock);pillar.transform.SetParent(cave.transform,true);}
-   var lintel=Cube(site+" Cave Arch",p+new Vector3(0,5f,0),new Vector3(12f,2f,5f),rock);lintel.transform.SetParent(cave.transform,true);
-   var darkness=Cube(site+" Cave Darkness",p+new Vector3(0,1.8f,2.1f),new Vector3(5.8f,3.6f,.25f),Make(new Color(.025f,.018f,.035f)));darkness.transform.SetParent(cave.transform,true);
-   var glowNode=GameObject.CreatePrimitive(PrimitiveType.Sphere);glowNode.name=site+" Strange Glow";glowNode.transform.SetParent(cave.transform,false);glowNode.transform.localPosition=new Vector3(0,1.2f,5f);glowNode.transform.localScale=Vector3.one*.8f;glowNode.GetComponent<Renderer>().sharedMaterial=glow;Destroy(glowNode.GetComponent<Collider>());
-   var spawnObject=new GameObject(site+" Monster Nest");spawnObject.transform.position=p+new Vector3(0,0,14);
-   var spawner=spawnObject.AddComponent<ShadowLordMonsterSpawner>();spawner.maxMonsters=3;spawner.zoneLevel=wmLevelForTier(tier)+4;
-  }
-  int wmLevelForTier(int tier){return tier==1?5:tier==2?15:tier==3?25:tier==4?40:55;}
-
   void BuildTownNPCs(){
    BuildTownNPC("Village Merchant",new Vector3(13,0,14.5f),new Color(.16f,.38f,.42f),ShadowLordTownNPC.Service.Merchant);
    BuildTownNPC("Village Blacksmith",new Vector3(-13,0,-1.5f),new Color(.48f,.22f,.12f),ShadowLordTownNPC.Service.Blacksmith);
