@@ -29,7 +29,17 @@ The core loop is exploration, hunting, gathering, looting, leveling, equipping, 
 - Hidden caves, resource nodes, monster nests, elites and bosses are discovered by exploration, not quest markers.
 - Monster habitats have controlled spawn caps and respawn timers. Rare bosses have longer respawn windows.
 
-## Open-world freedom\n- Desa Elarion is the only starting safe settlement. Once players leave its boundary, they can explore any outdoor region in any order.\n- Ordinary regions do not require levels, quests, keys or portal activation.\n- Players travel continuously on foot along roads and terrain; no ordinary zone-to-zone teleportation.\n- High-level areas remain dangerous through enemy strength, not invisible access restrictions.\n\n## NPC roles
+## Open-world freedom\n- Desa Elarion is the only starting safe settlement. Once players leave its boundary, they can explore any outdoor region in any order.\n- Ordinary regions do not require levels, quests, keys or portal activation.\n- Players travel continuously on foot along roads and terrain; no ordinary zone-to-zone teleportation.\n- High-level areas remain dangerous through enemy strength, not invisible access restrictions.\n\n## Living monster ecosystem
+- Monsters of the same species can naturally breed when they meet, subject to habitat population caps and breeding cooldowns.
+- Offspring inherit part of their parents' level and strength.
+- Monsters gain hunting XP and level up when they kill other monsters. Their health, damage, movement speed, size and rewards scale with level.
+- Strong individuals can evolve into Alpha leaders and, at higher levels, Territory Guardians.
+- Nearby same-species monsters coordinate around the strongest pack leader and share hostile targets when possible.
+- Habitat spawners periodically send small raid groups toward nearby habitats. Raiders must kill local defenders to build territory pressure.
+- After repeated successful raids, a habitat can be conquered by the attacking faction. Its territory marker changes color and future normal spawns adopt the new dominant faction; the habitat also gains population capacity and danger.
+- Breeding, leveling, raids and territorial control are currently simulated in the active Unity session. Persistent world-state saving and authoritative online simulation remain future work.
+
+## NPC roles
 - Merchant: buys materials, consumables and unwanted equipment from players.
 - Blacksmith: upgrades and later crafts gear from gathered/looted materials.
 - Guild Master: handles guild creation, recruitment, contributions, boss hunts and offline simulated wars. Guild growth comes from hunting and contributions, not guild quests.
