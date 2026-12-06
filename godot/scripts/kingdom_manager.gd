@@ -46,6 +46,7 @@ var current_monster_name := ""
 var current_monster_hp := 0
 var current_monster_max_hp := 0
 var current_monster_attack := 0
+var current_monster_is_boss := false
 var battle_visual: Node3D
 var battle_visual_body: MeshInstance3D
 var battle_visual_hp_fill: MeshInstance3D
@@ -88,6 +89,12 @@ func _spawn_battle_visual(monster_name: String) -> void:
 	var body_material := StandardMaterial3D.new()
 	var body_mesh: Mesh
 	match monster_name:
+		"Slime King":
+			var king_mesh := SphereMesh.new()
+			king_mesh.radius = 1.35
+			king_mesh.height = 2.7
+			body_mesh = king_mesh
+			body_material.albedo_color = Color(0.12, 0.82, 0.58)
 		"Forest Wolf":
 			var wolf_mesh := CapsuleMesh.new()
 			wolf_mesh.radius = 0.55
@@ -477,11 +484,25 @@ func _on_hunt_tick() -> void:
 		_refresh()
 		return
 
+	var defeated_boss := current_monster_is_boss
 	current_monster_name = ""
 	current_monster_hp = 0
 	current_monster_max_hp = 0
 	current_monster_attack = 0
+	current_monster_is_boss = false
 	_remove_battle_visual()
+	if defeated_boss:
+		boss_phase += 1
+		if boss_phase < 3:
+			_log("SLIME KING Phase %d cleared! The king mutates. Challenge the next phase when ready." % (boss_phase))
+		else:
+			gold += 180
+			inventory["Wolf Fang"] += 2
+			event_kills = 0
+			boss_phase = 0
+			_log("SLIME KING DEFEATED! +180 Gold and 2 Wolf Fangs.")
+		_refresh()
+		return
 	defeats += 1
 	event_kills += 1
 	quest_progress = mini(25, quest_progress + 1)
@@ -624,6 +645,9 @@ func _on_toggle_hunt() -> void:
 	_refresh()
 
 func _on_boss() -> void:
+	if current_monster_hp > 0:
+		_log("Selesaikan pertarungan saat ini sebelum menantang Slime King.")
+		return
 	if event_kills < 10 and boss_phase == 0:
 		_log("Slime King appears after 10 auto-hunt defeats. Progress: %d/10." % event_kills)
 		return
@@ -635,17 +659,14 @@ func _on_boss() -> void:
 	if total_power < required_power:
 		_log("Slime King Phase %d needs squad power %d. Current: %d." % [next_phase, required_power, total_power])
 		return
-	boss_phase = next_phase
-	if boss_phase == 1:
-		_log("SLIME KING: Phase 1 cleared! The boss enters Corrupted Armor. Challenge again.")
-	elif boss_phase == 2:
-		_log("SLIME KING: Phase 2 cleared! The boss unleashes Toxic Storm. Final phase remains.")
-	else:
-		gold += 180
-		inventory["Wolf Fang"] += 2
-		event_kills = 0
-		boss_phase = 0
-		_log("SLIME KING DEFEATED! +180 Gold and 2 Wolf Fangs.")
+	current_monster_is_boss = true
+	current_monster_name = "Slime King"
+	current_monster_max_hp = 120 + next_phase * 80 + total_power * 2
+	current_monster_hp = current_monster_max_hp
+	current_monster_attack = 8 + next_phase * 5
+	_spawn_battle_visual(current_monster_name)
+	battle_status.text = "SLIME KING PHASE %d  •  HP %d/%d" % [next_phase, current_monster_hp, current_monster_max_hp]
+	_log("SLIME KING PHASE %d begins! Defeat the boss with your Hunters." % next_phase)
 	_refresh()
 
 func _on_guild_recruit() -> void:
@@ -877,7 +898,7 @@ func _refresh() -> void:
 	roster_status.text = roster + "Roster: %d/%d" % [hunters.size(), MAX_HUNTERS]
 	hunt_status.text = "AUTO HUNT: %s  •  Defeats: %d" % ["ON" if hunt_active else "OFF", defeats]
 	item_status.text = "Slime Gel %d  •  Iron Ore %d\nWolf Fang %d  •  Herb %d\nEquipment: Sword %d / Armor %d / Charm %d" % [inventory["Slime Gel"], inventory["Iron Ore"], inventory["Wolf Fang"], inventory["Healing Herb"], inventory.get("Iron Sword", 0), inventory.get("Guard Armor", 0), inventory.get("Moon Charm", 0)]
-	event_status.text = "SLIME KING INVASION\nBoss unlock: %d/10 defeats\nReward: 180 Gold + rare loot" % event_kills
+	event_status.text = "SLIME KING INVASION\nDefeats: %d/10  •  Boss phase: %d/3\n%s" % [event_kills, boss_phase, "Boss fighting!" if current_monster_is_boss else "Reward: 180 Gold + 2 Wolf Fangs"]
 	if is_instance_valid(quest_status):
 		var quest_state := "Claimed" if quest_claimed else ("READY TO CLAIM" if quest_progress >= 25 else "Reward: 250 Gold + 3 Herbs")
 		quest_status.text = "Defeats: %d/25  •  %s" % [quest_progress, quest_state]
