@@ -57,6 +57,9 @@ func _make_enemies() -> void:
         {"name":"Forest Slime", "kind":"slime", "pos":Vector2(5,7), "spawn_pos":Vector2(5,7), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0, "respawn":0.0},
         {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(19,18), "spawn_pos":Vector2(19,18), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0}
     ]
+    if kills >= 10 and not boss_defeated:
+        boss_spawned = false
+        _spawn_boss()
 
 func _build_mobile_controls() -> void:
     hud_layer = CanvasLayer.new()
@@ -277,7 +280,6 @@ func _register_kill(world_pos: Vector2, is_boss: bool = false) -> void:
         _spawn_loot(world_pos + Vector2(0.25, 0.15), "potion", 1)
     if is_boss:
         boss_defeated = true
-        crystals += 3
         _spawn_loot(world_pos + Vector2(0.35, 0.0), "crystal", 3)
         _spawn_text(_screen(hero) + Vector2(0, -112), "DREAD KING DEFEATED!", Color("#ffe28b"))
         _spawn_burst(_screen(hero), Color("#bd7cff"), 70)
@@ -391,8 +393,6 @@ func _draw_world() -> void:
         _draw_tree(_screen(tree), int(tree.x+tree.y))
     _draw_lantern(_screen(Vector2(9,8)))
     _draw_lantern(_screen(Vector2(14,8)))
-    if kills >= 10 and not boss_spawned and not boss_defeated:
-        _spawn_boss()
 
 func _draw_river_edge() -> void:
     var p := _screen(Vector2(2,14))
@@ -424,8 +424,6 @@ func _draw_actors() -> void:
             _draw_enemy(p,enemies[int(actor.index)])
 
 func _draw_sprite_shadow(p: Vector2, tex: Texture2D, size: Vector2, scale: float) -> void:
-    draw_set_transform(p+Vector2(0,9),0.0,Vector2(scale,scale))
-    draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
     draw_ellipse(p+Vector2(0,12),Vector2(size.x*0.31,10),Color(0,0,0,0.42))
     var bob := sin(elapsed*5.0)*2.2
     draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false)
@@ -551,6 +549,7 @@ func _save_progress() -> void:
     cfg.set_value("player","gold",gold)
     cfg.set_value("player","kills",kills)
     cfg.set_value("player","hp",hp)
+    cfg.set_value("player","mana",mana)
     cfg.set_value("player","quest_claimed",quest_claimed)
     cfg.set_value("player","potions",potions)
     cfg.set_value("player","crystals",crystals)
@@ -566,13 +565,16 @@ func _load_progress() -> void:
         gold = int(cfg.get_value("player","gold",500))
         kills = int(cfg.get_value("player","kills",0))
         hp = float(cfg.get_value("player","hp",100.0))
+        mana = float(cfg.get_value("player","mana",80.0))
         quest_claimed = bool(cfg.get_value("player","quest_claimed",false))
         potions = int(cfg.get_value("player","potions",3))
         crystals = int(cfg.get_value("player","crystals",0))
         boss_spawned = bool(cfg.get_value("player","boss_spawned",false))
         boss_defeated = bool(cfg.get_value("player","boss_defeated",false))
         max_hp = 100.0+float(maxi(0,level-1))*12.0
+        max_mana = 80.0+float(maxi(0,level-1))*6.0
         hp = clampf(hp,1.0,max_hp)
+        mana = clampf(mana,0.0,max_mana)
 
 func _exit_tree() -> void:
     _save_progress()
