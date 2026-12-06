@@ -36,10 +36,10 @@ func _start_invasion() -> void:
 		monster.attack_damage = 10 + wave * 2
 		monster.xp_reward = 45 + wave * 8
 		monster.coin_reward = 12 + wave * 2
-		add_child(monster)
 		var angle := TAU * float(i) / float(count)
 		var radius := randf_range(8.0, 11.0)
 		monster.global_position = assault_center + Vector3(cos(angle) * radius, 0, sin(angle) * radius)
+		add_child(monster)
 	if wave % 3 == 0:
 		var boss := MonsterScript.new()
 		boss.species = "Eternal Warbringer"
@@ -50,8 +50,8 @@ func _start_invasion() -> void:
 		boss.xp_reward = 500
 		boss.coin_reward = 250
 		boss.is_boss = true
-		add_child(boss)
 		boss.global_position = assault_center + Vector3(0, 0, 12)
+		add_child(boss)
 
 func _count_invaders() -> int:
 	var count := 0
