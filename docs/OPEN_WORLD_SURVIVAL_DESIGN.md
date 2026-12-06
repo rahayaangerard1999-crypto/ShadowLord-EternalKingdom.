@@ -62,3 +62,9 @@ This remains an offline prototype. Unity compilation, Play Mode, Android device 
 - Habitats can become depleted and, if their local population reaches zero after prolonged decline, enter temporary extinction.
 - Extinct habitats pause normal spawning, then recover through slime recolonization after a recovery period.
 - Habitat health, faction control, level, population cap, and extinction state persist locally with PlayerPrefs. This is local-device persistence, not shared server-authoritative world state.
+
+### Monster survival and evolving intelligence
+- Monsters consume hunger over time and autonomously seek other species as prey when hungry.
+- Successful hunts restore health and hunger; monsters gain hunting XP and levels from kills.
+- Intelligence scales with level: higher-level monsters scan farther, prioritize wounded prey, coordinate target choices through pack leaders, and retreat from stronger threats when badly injured.
+- Different monster species have different hunger rates. Starvation gradually damages health and can kill a monster without awarding player loot.
