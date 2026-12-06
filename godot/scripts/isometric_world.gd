@@ -863,6 +863,7 @@ func _level_shadow(index: int) -> void:
         shadow["hp"] = shadow["max_hp"]
         shadow["attack"] = int(shadow["attack"]) + 2
         shadows[index] = shadow
+        _try_evolve_shadow(index)
         _save_shadows()
 
 func _save_shadows() -> void:
