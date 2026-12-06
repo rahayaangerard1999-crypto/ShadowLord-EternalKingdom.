@@ -58,6 +58,15 @@ func _process(delta: float) -> void:
 			attack_clock = 1.8
 			if target.is_in_group("monsters") and target.has_method("take_damage"):
 				target.take_damage(maxi(1, attack_damage), self)
+				if is_instance_valid(target) and int(target.get("hp")) <= 0:
+					hunger = minf(100.0, hunger + 48.0)
+					hunt_xp += 1
+					if hunt_xp >= 3:
+						hunt_xp = 0
+						level += 1
+						max_hp += 8
+						attack_damage += 2
+						hp = min(max_hp, hp + 8)
 			elif target.is_in_group("shadows"):
 				var army := get_tree().get_first_node_in_group("shadow_army")
 				if army != null:
@@ -68,33 +77,36 @@ func _process(delta: float) -> void:
 func _choose_target() -> void:
 	target = null
 	var best := 9.0 if not is_boss else 20.0
+	# Hungry monsters prioritize prey rather than attacking the player.
+	if hunger < 60.0:
+		var food := _nearest_other_monster()
+		if food != null:
+			target = food
+			best = global_position.distance_to(food.global_position)
 	for candidate in get_tree().get_nodes_in_group("monsters"):
 		if candidate == self or not is_instance_valid(candidate):
 			continue
 		var other := candidate as Node3D
-		if other == null:
+		if other == null or str(other.get("faction")) == faction:
 			continue
-		var other_faction := str(other.get("faction"))
-		if other_faction != faction and global_position.distance_to(other.global_position) < best:
+		var distance := global_position.distance_to(other.global_position)
+		if distance < best and (target == null or hunger >= 60.0):
 			target = other
-			best = global_position.distance_to(other.global_position)
-	for shadow in get_tree().get_nodes_in_group("shadows"):
-		if not is_instance_valid(shadow):
-			continue
-		var shadow_node := shadow as Node3D
-		var shadow_distance := global_position.distance_to(shadow_node.global_position)
-		if shadow_distance < best:
-			target = shadow_node
-			best = shadow_distance
-	var player := get_tree().get_first_node_in_group("players") as Node3D
-	if is_instance_valid(player) and global_position.distance_to(player.global_position) < best + 4.0:
-		target = player
+			best = distance
+	if hunger >= 60.0:
+		for shadow in get_tree().get_nodes_in_group("shadows"):
+			if not is_instance_valid(shadow):
+				continue
+			var shadow_node := shadow as Node3D
+			var shadow_distance := global_position.distance_to(shadow_node.global_position)
+			if shadow_distance < best:
+				target = shadow_node
+				best = shadow_distance
+		var player := get_tree().get_first_node_in_group("players") as Node3D
+		if is_instance_valid(player) and global_position.distance_to(player.global_position) < best + 4.0:
+			target = player
 
 func _ecology(delta: float) -> void:
-	if hunger < 25.0 and target == null:
-		var food := _nearest_other_monster()
-		if food != null:
-			target = food
 	if hunger <= 0.0:
 		take_damage(1, null)
 	breed_clock -= delta
@@ -104,14 +116,16 @@ func _ecology(delta: float) -> void:
 
 func _nearest_other_monster() -> Node3D:
 	var nearest: Node3D
-	var best := 18.0
+	var best := 22.0
 	for candidate in get_tree().get_nodes_in_group("monsters"):
-		if candidate == self or not is_instance_valid(candidate) or str(candidate.get("faction")) != faction:
+		if candidate == self or not is_instance_valid(candidate):
 			continue
 		var node := candidate as Node3D
-		var d := global_position.distance_to(node.global_position)
-		if d < best:
-			best = d
+		if node == null or str(node.get("faction")) == faction:
+			continue
+		var distance := global_position.distance_to(node.global_position)
+		if distance < best:
+			best = distance
 			nearest = node
 	return nearest
 
