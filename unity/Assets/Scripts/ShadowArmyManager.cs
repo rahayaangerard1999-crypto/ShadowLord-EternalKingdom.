@@ -3,7 +3,7 @@ using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowArmyManager:MonoBehaviour {
   public enum Formation { Follow, Guard, Hunt }
-  [System.Serializable] public class Shadow { public string monsterName; public int level=1; public int hp=100; public int xp; public bool dead; public GameObject visual; [System.NonSerialized] public float attackTimer; [System.NonSerialized] public ShadowLordMonster target; [System.NonSerialized] public int evolutionStage; }
+  [System.Serializable] public class Shadow { public string monsterName; public int level=1; public int hp=100; public int xp; public bool dead; public GameObject visual; [System.NonSerialized] public float attackTimer; [System.NonSerialized] public ShadowLordMonster target; [System.NonSerialized] public int evolutionStage; [System.NonSerialized] public float skillTimer; }
   public List<Shadow> army=new List<Shadow>(); public bool autoFarm=true; public Formation formation=Formation.Hunt; public float patrolRadius=24f; public int materials; Vector3 home; Transform player;
   void Start(){var p=GameObject.FindGameObjectWithTag("Player");player=p?p.transform:transform;home=player.position;}
   public bool ExtractMonster(string monsterName,int level=1){if(army.Count>=12)return false;var s=new Shadow{monsterName=monsterName,level=level,hp=80+level*12};s.visual=ShadowLordBootstrap.BuildHumanoid("Undead "+monsterName,home+Random.insideUnitSphere*2f,false);Tint(s.visual);army.Add(s);return true;}
@@ -15,7 +15,7 @@ namespace ShadowLord {
   public void SetFormation(Formation value){formation=value;if(value==Formation.Hunt)autoFarm=true;if(value==Formation.Follow)foreach(var s in army)s.target=null;}
   public void SetPatrolRadius(float radius){patrolRadius=Mathf.Clamp(radius,8f,40f);}
   public void RecallAll(){foreach(var s in army){if(s.visual)s.visual.transform.position=home;if(s.target)s.target=null;s.attackTimer=0f;}}
-  void Update(){
+  public string GetShadowKind(Shadow s){if(s==null)return "unknown";string n=s.monsterName.ToLowerInvariant();if(n.Contains("wolf"))return "wolf";if(n.Contains("skeleton")||n.Contains("guardian"))return "skeleton";if(n.Contains("slime"))return "slime";return "unknown";}\n  public string GetShadowSkill(Shadow s){switch(GetShadowKind(s)){case "wolf":return "Pounce";case "skeleton":return "Bone Cleave";case "slime":return "Venom";default:return "Dark Strike";}}\n  void Update(){
    home=player?player.position:home;
    if(army.Count==0)return;
    for(int i=0;i<army.Count;i++){
@@ -54,7 +54,7 @@ namespace ShadowLord {
     if(!s.target){s.target=null;continue;}
     float distance=Vector3.Distance(s.visual.transform.position,s.target.transform.position);
     if(distance>2.1f)s.visual.transform.position=Vector3.MoveTowards(s.visual.transform.position,s.target.transform.position,2.8f*Time.deltaTime);
-    else{s.attackTimer+=Time.deltaTime;if(s.attackTimer>=1.8f){s.attackTimer=0;s.target.TakeDamage(8+s.level*3,s);if(!s.target)s.target=null;}}
+    else{s.attackTimer+=Time.deltaTime;s.skillTimer+=Time.deltaTime;if(s.attackTimer>=1.8f){s.attackTimer=0;int baseDamage=8+s.level*3;string kind=GetShadowKind(s);bool skillReady=s.skillTimer>=5f;if(skillReady){s.skillTimer=0;if(kind=="wolf"){s.target.TakeDamage(baseDamage*2,s);}else if(kind=="skeleton"){var primary=s.target;primary.TakeDamage(baseDamage,s);var nearby=FindObjectsOfType<ShadowLordMonster>();foreach(var other in nearby)if(other&&other!=primary&&Vector3.Distance(primary.transform.position,other.transform.position)<=3.2f)other.TakeDamage(Mathf.Max(1,baseDamage*2/3),s);}else{s.target.ApplyPoison(s,Mathf.Max(2,baseDamage/3),3);s.target.TakeDamage(baseDamage,s);}}else{s.target.TakeDamage(baseDamage,s);}if(!s.target)s.target=null;}}
    }
   }
  }
