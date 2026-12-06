@@ -1,0 +1,38 @@
+name: ShadowLord Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - unity-migration
+    paths:
+      - "unity/**"
+      - ".github/workflows/android-apk.yml"
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build with Unity
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          projectPath: unity
+          unityVersion: 6000.0.32f1
+          targetPlatform: Android
+          buildMethod: ShadowLord.EditorTools.ShadowLordSceneSetup.BuildAndroid
+          allowDirtyBuild: true
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowLord-Android-APK
+          path: unity/build/Android/ShadowLord.apk
+          if-no-files-found: error
+          retention-days: 14
