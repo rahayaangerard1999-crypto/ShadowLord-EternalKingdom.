@@ -26,7 +26,7 @@ namespace ShadowLord {
   public bool BuyAndEquip(string slot,string id,int price){if(price<0||data.coins<price)return false;if(!SpendCoins(price))return false;return EquipItem(slot,id);}
   public bool SpendCoins(int amount){if(amount<0||data.coins<amount)return false;data.coins-=amount;Save();return true;}
   public void Save(){PlayerPrefs.SetString("shadowlord_save",JsonUtility.ToJson(data));PlayerPrefs.Save();}
-  public void Load(){var json=PlayerPrefs.GetString("shadowlord_save","");if(!string.IsNullOrEmpty(json)){try{data=JsonUtility.FromJson<PlayerSaveData>(json)??new PlayerSaveData();}catch{data=new PlayerSaveData();}}if(data.completedQuests==null)data.completedQuests=new List<string>();if(data.activeQuestId==null)data.activeQuestId="";}
+  public void Load(){var json=PlayerPrefs.GetString("shadowlord_save","");if(!string.IsNullOrEmpty(json)){try{data=JsonUtility.FromJson<PlayerSaveData>(json)??new PlayerSaveData();}catch{data=new PlayerSaveData();}}if(data.completedQuests==null)data.completedQuests=new List<string>();if(data.completedHiddenQuests==null)data.completedHiddenQuests=new List<string>();if(data.activeQuestId==null)data.activeQuestId="";if(data.activeHiddenQuestId==null)data.activeHiddenQuestId="";}
   public void ResetProgress(){data=new PlayerSaveData();Save();}
  }
 }
