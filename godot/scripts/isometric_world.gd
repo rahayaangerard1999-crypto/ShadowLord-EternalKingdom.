@@ -376,8 +376,10 @@ func _process_shadow_squad(delta: float) -> void:
                         _remove_slime(prey_index)
                         shadow["xp"] = int(shadow["xp"]) + 8
                         _level_shadow(i)
+                        shadow = shadows[i]
                         _set_status("Shadow mengalahkan monster saat Hunt.")
-        shadow["position"] = (shadow["position"] as Vector2).lerp(destination, clampf(delta * 3.0, 0.0, 1.0))
+        var current_position: Vector2 = shadow["position"]
+        shadow["position"] = current_position.lerp(destination, clampf(delta * 3.0, 0.0, 1.0))
         shadows[i] = shadow
 
 func _nearest_slime_index(from: Vector2) -> int:
