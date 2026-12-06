@@ -47,6 +47,7 @@ namespace ShadowLord {
    int lv=id=="slime"?1:wolf?Mathf.Max(3,zoneLevel):Mathf.Max(10,zoneLevel+(boss?5:0));
    int hp=id=="slime"?50:lv*(boss?300:90);
    m.Configure(id,id.Replace("_"," "),lv,hp,id=="slime"?25:lv*(boss?100:40),lv*8,id=="slime"?"slime_gel":wolf?"wolf_fang":"iron_ore",boss);
+   var animator=g.AddComponent<ShadowLordMonsterAnimator>();animator.Configure(id,boss);
   }
 }
 }
