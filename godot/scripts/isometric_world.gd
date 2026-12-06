@@ -1097,7 +1097,7 @@ func _process_enemy_kingdom(delta: float) -> void:
         return
     var target_region := owned_regions[randi_range(0, owned_regions.size() - 1)]
     var threat := 2 + (1 if target_region == "Lembah Orc" else 0) + randi_range(0, 2)
-    enemy_kingdom_siege = {"region": target_region, "timer": 20.0, "threat": threat}
+    enemy_kingdom_siege = {"region": target_region, "timer": 20.0, "threat": threat, "initial_threat": threat, "wave": 1, "total_waves": 2}
     enemy_kingdom_troops.clear()
     for troop_index in range(threat):
         var is_commander := troop_index == 0 and threat >= 3
@@ -1155,6 +1155,30 @@ func _resolve_enemy_siege() -> void:
     var defense := garrison + player_support + int(kingdom_buildings.get("watchtower", 0)) * 2 + int(kingdom_buildings.get("barracks", 0))
     var surviving_raiders := enemy_kingdom_troops.size()
     threat = maxi(1, surviving_raiders)
+    var current_wave := int(enemy_kingdom_siege.get("wave", 1))
+    var total_waves := int(enemy_kingdom_siege.get("total_waves", 1))
+    if current_wave < total_waves:
+        var reinforcements := int(enemy_kingdom_siege.get("initial_threat", 2))
+        enemy_kingdom_siege["wave"] = current_wave + 1
+        enemy_kingdom_siege["timer"] = 8.0
+        for reinforcement_index in range(reinforcements):
+            var reinforcement_role := "penjaga" if reinforcement_index % 2 == 0 else "penyerbu"
+            var reinforcement_offset := Vector2(-0.8 if reinforcement_index % 2 == 0 else 0.8, 1.0 + float(reinforcement_index) * 0.2)
+            var reinforcement_position := target_center + reinforcement_offset + Vector2(randf_range(-0.15, 0.15), randf_range(-0.15, 0.15))
+            var reinforcement_hp := 34 if reinforcement_role == "penjaga" else 28
+            enemy_kingdom_troops.append({
+                "position": reinforcement_position,
+                "role": reinforcement_role,
+                "formation_offset": reinforcement_offset,
+                "hp": reinforcement_hp,
+                "max_hp": reinforcement_hp,
+                "attack": 5 if reinforcement_role == "penjaga" else 4,
+                "speed": 0.48 if reinforcement_role == "penjaga" else 0.68,
+                "cooldown": 0.8
+            })
+        _set_status("GELOMBANG 2/%d! Bala bantuan musuh tiba di %s! Bertahan 8 detik lagi!" % [total_waves, region_name])
+        queue_redraw()
+        return
     enemy_kingdom_siege.clear()
     enemy_kingdom_troops.clear()
     if defense >= threat:
