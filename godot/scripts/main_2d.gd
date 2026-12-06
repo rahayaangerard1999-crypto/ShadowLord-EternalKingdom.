@@ -54,7 +54,8 @@ var menu_page := "status"
 
 func _ready() -> void:
     _load_progress()
-    _make_enemies()
+    if enemies.is_empty():
+        _make_enemies()
     _build_mobile_controls()
     camera_offset = _iso(hero)
     get_viewport().size_changed.connect(queue_redraw)
@@ -746,6 +747,7 @@ func _update_dungeon() -> void:
     if dungeon_wave < 3:
         dungeon_wave += 1
         _spawn_dungeon_wave()
+        _save_progress()
     else:
         dungeon_active = false
         dungeon_wave = 0
@@ -760,10 +762,12 @@ func _update_dungeon() -> void:
 
 func _toggle_music_setting() -> void:
     AudioManager.set_music_enabled(not AudioManager.music_enabled)
+    _save_progress()
     _show_menu("audio")
 
 func _toggle_sfx_setting() -> void:
     AudioManager.set_sfx_enabled(not AudioManager.sfx_enabled)
+    _save_progress()
     _show_menu("audio")
 
 func _resume_game() -> void:
@@ -778,7 +782,9 @@ func _save_progress() -> void:
     cfg.set_value("player","gold",gold)
     cfg.set_value("player","kills",kills)
     cfg.set_value("player","hp",hp)
+    cfg.set_value("player","max_hp",max_hp)
     cfg.set_value("player","mana",mana)
+    cfg.set_value("player","max_mana",max_mana)
     cfg.set_value("player","quest_claimed",quest_claimed)
     cfg.set_value("player","potions",potions)
     cfg.set_value("player","crystals",crystals)
@@ -787,36 +793,73 @@ func _save_progress() -> void:
     cfg.set_value("player","weapon_level",weapon_level)
     cfg.set_value("player","armor_level",armor_level)
     cfg.set_value("player","dungeon_floor",dungeon_floor)
+    cfg.set_value("player","dungeon_active",dungeon_active)
+    cfg.set_value("player","dungeon_wave",dungeon_wave)
     cfg.set_value("player","hero_x",hero.x)
     cfg.set_value("player","hero_y",hero.y)
+    cfg.set_value("audio","music_enabled",AudioManager.music_enabled)
+    cfg.set_value("audio","sfx_enabled",AudioManager.sfx_enabled)
+    # Store complete world actors so boss health, dungeon wave enemies and their
+    # positions survive app termination. ConfigFile supports Vector2/Dictionary values.
+    cfg.set_value("world","enemies",enemies)
+    cfg.set_value("world","loot",loot)
     var save_error := cfg.save("user://shadow_lord_save.cfg")
     if save_error != OK:
         push_warning("Shadow Lord save failed: %s" % error_string(save_error))
 
 func _load_progress() -> void:
     var cfg := ConfigFile.new()
-    if cfg.load("user://shadow_lord_save.cfg") == OK:
-        level = int(cfg.get_value("player","level",1))
-        xp = int(cfg.get_value("player","xp",0))
-        gold = int(cfg.get_value("player","gold",500))
-        kills = int(cfg.get_value("player","kills",0))
-        hp = float(cfg.get_value("player","hp",100.0))
-        mana = float(cfg.get_value("player","mana",80.0))
-        quest_claimed = bool(cfg.get_value("player","quest_claimed",false))
-        potions = int(cfg.get_value("player","potions",3))
-        crystals = int(cfg.get_value("player","crystals",0))
-        boss_spawned = bool(cfg.get_value("player","boss_spawned",false))
-        boss_defeated = bool(cfg.get_value("player","boss_defeated",false))
-        weapon_level = clampi(int(cfg.get_value("player","weapon_level",0)),0,10)
-        armor_level = clampi(int(cfg.get_value("player","armor_level",0)),0,10)
-        dungeon_floor = clampi(int(cfg.get_value("player","dungeon_floor",1)),1,100)
-        hero = Vector2(float(cfg.get_value("player","hero_x",11.0)),float(cfg.get_value("player","hero_y",11.0)))
-        hero.x = clampf(hero.x,1.0,MAP_SIZE-2.0)
-        hero.y = clampf(hero.y,1.0,MAP_SIZE-2.0)
-        max_hp = 100.0+float(maxi(0,level-1))*12.0
-        max_mana = 80.0+float(maxi(0,level-1))*6.0
-        hp = clampf(hp,1.0,max_hp)
-        mana = clampf(mana,0.0,max_mana)
+    if cfg.load("user://shadow_lord_save.cfg") != OK:
+        return
+
+    level = clampi(int(cfg.get_value("player","level",1)),1,999)
+    xp = maxi(0,int(cfg.get_value("player","xp",0)))
+    gold = maxi(0,int(cfg.get_value("player","gold",500)))
+    kills = maxi(0,int(cfg.get_value("player","kills",0)))
+    quest_claimed = bool(cfg.get_value("player","quest_claimed",false))
+    potions = maxi(0,int(cfg.get_value("player","potions",3)))
+    crystals = maxi(0,int(cfg.get_value("player","crystals",0)))
+    boss_spawned = bool(cfg.get_value("player","boss_spawned",false))
+    boss_defeated = bool(cfg.get_value("player","boss_defeated",false))
+    weapon_level = clampi(int(cfg.get_value("player","weapon_level",0)),0,10)
+    armor_level = clampi(int(cfg.get_value("player","armor_level",0)),0,10)
+    dungeon_floor = clampi(int(cfg.get_value("player","dungeon_floor",1)),1,100)
+    dungeon_active = bool(cfg.get_value("player","dungeon_active",false))
+    dungeon_wave = clampi(int(cfg.get_value("player","dungeon_wave",0)),0,3)
+    if dungeon_active and dungeon_wave == 0:
+        dungeon_wave = 1
+    hero = Vector2(float(cfg.get_value("player","hero_x",11.0)),float(cfg.get_value("player","hero_y",11.0)))
+    hero.x = clampf(hero.x,1.0,MAP_SIZE-2.0)
+    hero.y = clampf(hero.y,1.0,MAP_SIZE-2.0)
+
+    max_hp = maxf(100.0,float(cfg.get_value("player","max_hp",100.0+float(level-1)*12.0)))
+    max_mana = maxf(80.0,float(cfg.get_value("player","max_mana",80.0+float(level-1)*6.0)))
+    hp = clampf(float(cfg.get_value("player","hp",max_hp)),1.0,max_hp)
+    mana = clampf(float(cfg.get_value("player","mana",max_mana)),0.0,max_mana)
+
+    AudioManager.set_music_enabled(bool(cfg.get_value("audio","music_enabled",true)))
+    AudioManager.set_sfx_enabled(bool(cfg.get_value("audio","sfx_enabled",true)))
+
+    # Old saves do not contain world arrays; keep their existing progress and
+    # create the standard world through _ready() instead of failing to load.
+    var saved_enemies: Variant = cfg.get_value("world","enemies",[])
+    if saved_enemies is Array:
+        for saved_enemy in saved_enemies:
+            if saved_enemy is Dictionary and saved_enemy.has("pos") and saved_enemy.has("hp"):
+                enemies.append(saved_enemy)
+    var saved_loot: Variant = cfg.get_value("world","loot",[])
+    if saved_loot is Array:
+        for saved_drop in saved_loot:
+            if saved_drop is Dictionary and saved_drop.has("pos") and saved_drop.has("kind"):
+                var drop: Dictionary = saved_drop
+                drop["life"] = clampf(float(drop.get("life",0.0)),0.0,35.0)
+                if float(drop["life"]) > 0.0:
+                    loot.append(drop)
+
+    # Repair inconsistent/partial saves without duplicating the boss.
+    if enemies.is_empty():
+        dungeon_active = false
+        dungeon_wave = 0
 
 func _exit_tree() -> void:
     _save_progress()
