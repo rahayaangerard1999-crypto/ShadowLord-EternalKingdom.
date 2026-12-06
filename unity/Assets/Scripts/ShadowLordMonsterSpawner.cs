@@ -12,7 +12,7 @@ namespace ShadowLord {
    if(activeWorldBoss==null)return;
    activeWorldBoss.SetWorldBoss(worldBossTier);
    CreateBossTerritory(activeWorldBoss.transform.position);
-   string guardId=bossId.Contains("wolf")?"wolf":bossId.Contains("skeleton")||bossId.Contains("guardian")?"skeleton":"abyss_demon";
+   string guardId=bossId.Contains("wolf")?"wolf":bossId.Contains("skeleton")||bossId.Contains("guardian")?"skeleton":"demon_guard";
    Vector3[] offsets={new Vector3(7,0,7),new Vector3(-7,0,7),new Vector3(0,0,-9),new Vector3(12,0,-4),new Vector3(-12,0,-4)};
    for(int i=0;i<Mathf.Clamp(bossGuardCount,0,offsets.Length);i++){
     var guard=Spawn(guardId,false);
