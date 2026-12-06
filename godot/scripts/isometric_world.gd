@@ -5,6 +5,7 @@ extends Node2D
 const TILE_W := 64.0
 const TILE_H := 32.0
 const MAP_SIZE := 20
+const FOOD_PATCHES: Array[Vector2] = [Vector2(3, 8), Vector2(15, 7), Vector2(13, 16), Vector2(5, 16)]
 
 var player_cell := Vector2(8.0, 8.0)
 var move_axis := Vector2.ZERO
@@ -16,6 +17,8 @@ var local_xp := 0
 var slimes := [Vector2(3.0, 5.0), Vector2(16.0, 12.0), Vector2(14.0, 4.0)]
 var slime_wander := [0.0, 1.2, 2.4]
 var slime_hp := [20, 20, 20]
+var slime_hunger := [18.0, 42.0, 58.0]
+var slime_growth := [1.0, 1.0, 1.0]
 var slime_attack_timer := [0.0, 0.0, 0.0]
 var player_hp := 100
 var player_max_hp := 100
@@ -70,6 +73,7 @@ func _process(delta: float) -> void:
     for i in range(slimes.size()):
         slime_attack_timer[i] = maxf(0.0, slime_attack_timer[i] - delta)
         var distance_to_player: float = slimes[i].distance_to(player_cell)
+        slime_hunger[i] = minf(100.0, slime_hunger[i] + delta * 1.4)
         var guarding_shadow := _nearest_shadow_index(slimes[i]) if shadow_formation == "guard" else -1
         if guarding_shadow >= 0 and slimes[i].distance_to(shadows[guarding_shadow]["position"]) < 0.9 and slime_attack_timer[i] <= 0.0:
             slime_attack_timer[i] = 1.6
@@ -95,13 +99,22 @@ func _process(delta: float) -> void:
                 hit_flash = 0.18
                 _set_status("Slime menyerang! HP %d/%d" % [player_hp, player_max_hp])
         else:
-            slime_wander[i] += delta
-            if slime_wander[i] >= 2.8 + float(i) * 0.4:
-                slime_wander[i] = 0.0
-                var drift := Vector2(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8))
-                slimes[i] += drift
-                slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
-                slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
+            if slime_hunger[i] >= 65.0:
+                var food_target := _nearest_food_patch(slimes[i])
+                if slimes[i].distance_to(food_target) <= 0.7:
+                    slime_hunger[i] = 0.0
+                    slime_growth[i] = minf(1.8, slime_growth[i] + 0.08)
+                    slime_hp[i] = mini(20 + int((slime_growth[i] - 1.0) * 10.0), slime_hp[i] + 3)
+                else:
+                    slimes[i] += (food_target - slimes[i]).normalized() * 0.62 * delta
+            else:
+                slime_wander[i] += delta
+                if slime_wander[i] >= 2.8 + float(i) * 0.4:
+                    slime_wander[i] = 0.0
+                    var drift := Vector2(randf_range(-0.8, 0.8), randf_range(-0.8, 0.8))
+                    slimes[i] += drift
+                    slimes[i].x = clampf(slimes[i].x, 1.0, MAP_SIZE - 1.0)
+                    slimes[i].y = clampf(slimes[i].y, 1.0, MAP_SIZE - 1.0)
     if xp_label:
         xp_label.text = "Lv.%d XP %d/%d  HP %d/%d  MP %d  Gold %d  Shadow %d" % [PlayerProgression.level, PlayerProgression.xp, PlayerProgression.xp_to_next, player_hp, player_max_hp, PlayerProgression.mana, PlayerProgression.gold, shadows.size()]
     queue_redraw()
@@ -150,9 +163,10 @@ func _draw() -> void:
     _draw_training_hall()
     _draw_training_props()
     _draw_forest_edges()
+    _draw_food_patches()
     # Simple roaming monsters are deliberately separate from the training props.
-    for slime in slimes:
-        _draw_slime(_iso(slime))
+    for i in range(slimes.size()):
+        _draw_slime(_iso(slimes[i]), float(slime_growth[i]))
     for shadow in shadows:
         _draw_shadow(_iso(shadow["position"]))
     _draw_player(_iso(player_cell))
@@ -263,17 +277,37 @@ func _draw_ground_ellipse(center: Vector2, radii: Vector2, color: Color) -> void
         points.append(center + Vector2(cos(angle) * radii.x, sin(angle) * radii.y))
     draw_colored_polygon(points, color)
 
-func _draw_slime(p: Vector2) -> void:
+func _draw_food_patches() -> void:
+    for patch in FOOD_PATCHES:
+        var p := _iso(patch)
+        draw_rect(Rect2(p + Vector2(-8, -2), Vector2(16, 5)), Color("#27452f"))
+        draw_rect(Rect2(p + Vector2(-5, -7), Vector2(4, 5)), Color("#6d984d"))
+        draw_rect(Rect2(p + Vector2(1, -8), Vector2(5, 6)), Color("#7eaa58"))
+        draw_rect(Rect2(p + Vector2(-2, -10), Vector2(3, 3)), Color("#b64c55"))
+        draw_rect(Rect2(p + Vector2(5, -5), Vector2(3, 3)), Color("#b64c55"))
+
+func _draw_slime(p: Vector2, growth: float = 1.0) -> void:
     var bob := sin(world_time * 4.0 + p.x * 0.07) * 2.0
     var body := p + Vector2(0, bob)
-    _draw_ground_ellipse(body + Vector2(0, 0), Vector2(12, 4), Color("#17251f"))
-    draw_rect(Rect2(body + Vector2(-10, -9), Vector2(20, 10)), Color("#263c35"))
-    draw_rect(Rect2(body + Vector2(-9, -15), Vector2(18, 12)), Color("#5f925c"))
-    draw_rect(Rect2(body + Vector2(-7, -17), Vector2(14, 5)), Color("#8bbd70"))
-    draw_rect(Rect2(body + Vector2(-6, -14), Vector2(4, 2)), Color("#a9d58a"))
-    draw_rect(Rect2(body + Vector2(-4, -11), Vector2(2, 3)), Color("#18251f"))
-    draw_rect(Rect2(body + Vector2(3, -11), Vector2(2, 3)), Color("#18251f"))
-    draw_rect(Rect2(body + Vector2(-1, -7), Vector2(3, 1)), Color("#34553c"))
+    var size := Vector2(20, 1) * growth
+    _draw_ground_ellipse(p, Vector2(12, 4) * growth, Color("#17251f"))
+    draw_rect(Rect2(body + Vector2(-10, -9) * growth, size * Vector2(1.0, 0.5)), Color("#263c35"))
+    draw_rect(Rect2(body + Vector2(-9, -15) * growth, size * Vector2(0.9, 0.6)), Color("#5f925c"))
+    draw_rect(Rect2(body + Vector2(-7, -17) * growth, size * Vector2(0.7, 0.25)), Color("#8bbd70"))
+    draw_rect(Rect2(body + Vector2(-6, -14) * growth, Vector2(4, 2) * growth), Color("#a9d58a"))
+    draw_rect(Rect2(body + Vector2(-4, -11) * growth, Vector2(2, 3) * growth), Color("#18251f"))
+    draw_rect(Rect2(body + Vector2(3, -11) * growth, Vector2(2, 3) * growth), Color("#18251f"))
+    draw_rect(Rect2(body + Vector2(-1, -7) * growth, Vector2(3, 1) * growth), Color("#34553c"))
+
+func _nearest_food_patch(from: Vector2) -> Vector2:
+    var nearest := FOOD_PATCHES[0]
+    var best_distance := from.distance_to(nearest)
+    for patch in FOOD_PATCHES:
+        var distance := from.distance_to(patch)
+        if distance < best_distance:
+            best_distance = distance
+            nearest = patch
+    return nearest
 
 func _draw_player(p: Vector2) -> void:
     var player_tint := Color("#a98be5") if hit_flash > 0.0 else Color("#69519a")
@@ -436,6 +470,8 @@ func _remove_slime(index: int) -> void:
         return
     slimes.remove_at(index)
     slime_hp.remove_at(index)
+    slime_hunger.remove_at(index)
+    slime_growth.remove_at(index)
     slime_wander.remove_at(index)
     slime_attack_timer.remove_at(index)
 
