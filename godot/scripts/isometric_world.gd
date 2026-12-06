@@ -558,6 +558,7 @@ func _refresh_army_panel() -> void:
             lines.append("%d. %s" % [i + 1, str(shadow.get("species", "Shadow"))])
             lines.append("Lv.%d | XP %d" % [int(shadow.get("level", 1)), int(shadow.get("xp", 0))])
             lines.append("HP %d/%d | ATK %d" % [int(shadow.get("hp", 0)), int(shadow.get("max_hp", 0)), int(shadow.get("attack", 0)) + PlayerProgression.shadow_attack_bonus])
+            lines.append("Skill: %s (+%d damage / 6s)" % [str(shadow.get("skill_name", "Shadow Skill")), int(shadow.get("skill_damage", 4))])
             lines.append("Kill: %d" % int(shadow.get("farm_kills", 0)))
             lines.append("Armor: %s" % ("Aktif" if PlayerProgression.crafted_shadow_armor else "Belum ada"))
     army_label.text = "\n".join(lines)
@@ -747,7 +748,9 @@ func _raise_shadow(species: String) -> void:
     if shadows.size() >= max_slots:
         _set_status("Kapasitas Shadow penuh (%d/%d)." % [shadows.size(), max_slots])
         return
-    shadows.append({"species": species, "level": 1, "hp": 20 + PlayerProgression.shadow_armor_bonus, "max_hp": 20 + PlayerProgression.shadow_armor_bonus, "attack": 5, "xp": 0, "farm_kills": 0, "position": player_cell + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), "cooldown": 0.0})
+    var skill_name := "Acid Burst" if species.to_lower().contains("slime") else "Shadow Slash"
+    var skill_damage := 4 if skill_name == "Acid Burst" else 6
+    shadows.append({"species": species, "level": 1, "hp": 20 + PlayerProgression.shadow_armor_bonus, "max_hp": 20 + PlayerProgression.shadow_armor_bonus, "attack": 5, "xp": 0, "farm_kills": 0, "skill_name": skill_name, "skill_damage": skill_damage, "skill_cooldown": 0.0, "position": player_cell + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), "cooldown": 0.0})
     _save_shadows()
     _set_status("%s berhasil dibangkitkan sebagai Shadow! (%d)" % [species, shadows.size()])
 
@@ -756,6 +759,7 @@ func _process_shadow_squad(delta: float) -> void:
     for i in range(shadows.size()):
         var shadow: Dictionary = shadows[i]
         shadow["cooldown"] = maxf(0.0, float(shadow.get("cooldown", 0.0)) - delta)
+        shadow["skill_cooldown"] = maxf(0.0, float(shadow.get("skill_cooldown", 0.0)) - delta)
         shadow["training_timer"] = maxf(0.0, float(shadow.get("training_timer", 0.0)) - delta)
         var destination: Vector2 = player_cell + Vector2(cos(float(i) * 2.4), sin(float(i) * 2.4)) * 1.25
         if shadow_formation == "guard":
@@ -779,7 +783,13 @@ func _process_shadow_squad(delta: float) -> void:
                 destination = slimes[prey_index]
                 if shadow["position"].distance_to(destination) < 1.1 and float(shadow["cooldown"]) <= 0.0:
                     shadow["cooldown"] = 1.2
-                    slime_hp[prey_index] = maxi(0, slime_hp[prey_index] - (int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus))
+                    var strike_damage := int(shadow["attack"]) + PlayerProgression.shadow_attack_bonus
+                    var skill_used := float(shadow.get("skill_cooldown", 0.0)) <= 0.0
+                    if skill_used:
+                        strike_damage += int(shadow.get("skill_damage", 4))
+                        shadow["skill_cooldown"] = 6.0
+                        _set_status("%s menggunakan %s!" % [str(shadow["species"]), str(shadow.get("skill_name", "Shadow Skill"))])
+                    slime_hp[prey_index] = maxi(0, slime_hp[prey_index] - strike_damage)
                     if slime_hp[prey_index] <= 0:
                         _remove_slime(prey_index)
                         shadow["xp"] = int(shadow["xp"]) + 8
@@ -848,6 +858,10 @@ func _load_shadows() -> void:
             entry["cooldown"] = 0.0
             entry["farm_kills"] = int(entry.get("farm_kills", 0))
             entry["training_timer"] = float(entry.get("training_timer", 0.0))
+            var saved_species := str(entry.get("species", ""))
+            entry["skill_name"] = str(entry.get("skill_name", "Acid Burst" if saved_species.to_lower().contains("slime") else "Shadow Slash"))
+            entry["skill_damage"] = int(entry.get("skill_damage", 4 if saved_species.to_lower().contains("slime") else 6))
+            entry["skill_cooldown"] = 0.0
             shadows.append(entry)
     shadow_formation = str(cfg.get_value("army", "formation", "follow"))
 
