@@ -35,7 +35,7 @@ namespace ShadowLord {
             var cameraGo=new GameObject("Main Camera"); cameraGo.tag="MainCamera"; var cam=cameraGo.AddComponent<Camera>(); cam.fieldOfView=58; camGoFix(cameraGo,player.transform);
             cameraGo.AddComponent<AudioListener>();
             var game=new GameObject("ShadowLord Game Systems");
-            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowLordClassProgression>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordInvasionManager>(); game.AddComponent<ShadowLordGuildManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
+            game.AddComponent<ShadowLordGameManager>(); game.AddComponent<ShadowLordWorldClock>(); game.AddComponent<ShadowLordClassProgression>(); game.AddComponent<ShadowArmyManager>(); game.AddComponent<ShadowLordInvasionManager>(); game.AddComponent<ShadowLordGuildManager>(); game.AddComponent<ShadowLordWorldManager>(); game.AddComponent<ShadowLordWorldBuilder>(); game.AddComponent<ShadowLordMonsterSpawner>(); game.AddComponent<ShadowLordAudio>();
             var actions=new GameObject("Mobile Actions"); actions.AddComponent<ShadowLordMobileActions>().combat=combat;
             BuildHUD();
         }
@@ -113,6 +113,7 @@ namespace ShadowLord {
             TextLabel(canvas.transform,"ADVENTURER  Lv. 1     HP 100%     CLASS NOT AWAKENED",new Vector2(.02f,.87f),new Vector2(.98f,.93f),22);
             TextLabel(canvas.transform,"GUILD: Visit the Guild Hall",new Vector2(.02f,.59f),new Vector2(.98f,.64f),16);
             TextLabel(canvas.transform,"DESA ELARION  |  OPEN WORLD • EXPLORE FREELY",new Vector2(.1f,.04f),new Vector2(.9f,.10f),20);
+            TextLabel(canvas.transform,"WORLD: 08:00  •  CLEAR",new Vector2(.72f,.92f),new Vector2(.98f,.97f),18);
             TextLabel(canvas.transform,"AUTO HUNT     SHADOW ARMY     INVENTORY     TRADE",new Vector2(.03f,.12f),new Vector2(.97f,.18f),18);
         }
         static void TextLabel(Transform parent,string value,Vector2 min,Vector2 max,int size) { var go=new GameObject("HUD "+value); go.transform.SetParent(parent,false); var rt=go.AddComponent<RectTransform>(); rt.anchorMin=min;rt.anchorMax=max;rt.offsetMin=Vector2.zero;rt.offsetMax=Vector2.zero;var t=go.AddComponent<Text>();t.text=value;t.font=Resources.GetBuiltinResource<Font>("Arial.ttf");t.fontSize=size;t.alignment=TextAnchor.MiddleCenter;t.color=new Color(.96f,.84f,.61f); }
