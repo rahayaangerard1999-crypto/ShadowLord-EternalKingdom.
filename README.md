@@ -5,14 +5,14 @@
 ShadowLord is designed as a questless open-world MMORPG. There are no main quests, side quests, daily quests, weekly quests, hidden quests, quest boards or mandatory task chains.
 
 ## Core gameplay
-- Start as an Adventurer in Desa Pemutih with an empty inventory and no starting coins.
+- Start as an Adventurer in Desa Elarion with an empty inventory and no starting coins.
 - Hunt monsters, gather loot, earn XP and coins, level up and move into more dangerous regions.
 - Monster farming is the source of materials, consumables, rare equipment and dungeon keys.
 - Equip weapons, armor and accessories obtained from monster drops.
 - Sell unwanted loot to the village Merchant.
 - Upgrade equipped gear at the Blacksmith using monster-dropped materials and coins.
 - At level 10, awaken as a Necromancer. At level 20, choose one of six Necromancer specializations.
-- Explore a continuous world connected by roads; region access is based on level, not quests.
+- Leave Desa Elarion and freely explore every outdoor region in any order. All regions are open from the start; dangerous monsters, not level gates, create the challenge. Travel between regions on foot along connected roads.
 - Develop Shadow Army, guilds, dungeons and farming routes.
 
 ## NPC economy
