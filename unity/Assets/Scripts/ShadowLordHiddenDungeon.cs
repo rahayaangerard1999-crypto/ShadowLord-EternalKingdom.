@@ -6,7 +6,7 @@ namespace ShadowLord {
   public Vector3 returnPoint=new Vector3(160,0,35);
   public Vector3 roomPoint=new Vector3(600,0,600);
   public int requiredLevel=30;
-  public float cooldownMinutes=30f;
+  public float cooldownMinutes=0f;
   static ShadowLordMonsterSpawner dungeonSpawner;
   static int activeWave;
   static float nextWaveTime;
@@ -23,10 +23,10 @@ namespace ShadowLord {
    int keyCost=gm.data.level>=50?3:gm.data.level>=40?1:0;
    if(gm.data.abyssSigils<keyCost){Debug.Log("You need "+keyCost+" Abyss Sigils to enter "+(keyCost==3?"Nightmare":"Hard")+" difficulty.");return;}
    long next=0;long.TryParse(PlayerPrefs.GetString(CooldownKey,"0"),out next);
-   if(DateTime.UtcNow.Ticks<next){Debug.Log("Hidden Dungeon is recovering. Try again later.");return;}
+   if(cooldownMinutes>0f&&DateTime.UtcNow.Ticks<next){Debug.Log("Hidden Dungeon is recovering. Try again later.");return;}
    if(runActive)return;
    if(keyCost>0){gm.data.abyssSigils-=keyCost;gm.Save();Debug.Log("Used "+keyCost+" Abyss Sigil(s).");}
-   PlayerPrefs.SetString(CooldownKey,DateTime.UtcNow.AddMinutes(cooldownMinutes).Ticks.ToString());PlayerPrefs.Save();
+   if(cooldownMinutes>0f){PlayerPrefs.SetString(CooldownKey,DateTime.UtcNow.AddMinutes(cooldownMinutes).Ticks.ToString());PlayerPrefs.Save();}
    other.transform.position=roomPoint+Vector3.up;
    activeTier=gm.data.level>=50?3:gm.data.level>=40?2:1;
    activeTierName=activeTier==3?"Nightmare":activeTier==2?"Hard":"Normal";
