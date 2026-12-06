@@ -24,3 +24,13 @@ A secret dungeon entrance is placed off the main path in Abyss Dungeon and is in
 
 
 The world also contains three hidden quest shrines: Echoes Beneath the Roots (level 8, hunt 5 wolves), The Forgotten Oath (level 22, defeat 6 skeletons), and Whispers from Below (level 35, defeat 3 Abyss Demons). These quests are discovered by exploring secret sites, track kill progress on the HUD, award XP/coins/materials, and save discovery, progress and completion locally. Hidden quests remain separate from the main quest chain.
+
+
+## Guild System (offline prototype)
+
+- A Guild Hall and Guild Master NPC are generated in Shadow Village.
+- Players can create one local guild (3-20 character name), donate coins for Guild EXP, and level the guild.
+- Guild Patrol quest: defeat 10 monsters for 300 Guild EXP, 300 coins, and 5 Iron Ore (one-time per local save).
+- Guild Warden challenge unlocks at Guild Level 2. Defeating the Guild Guardian awards 1,200 player XP, 800 coins, 1 Abyss Sigil, and 500 Guild EXP.
+- Guild name, level, EXP, contribution, quest progress, and boss wins are saved locally with PlayerPrefs.
+- This is a solo/offline guild simulation: membership, chat, invitations, guild wars, and shared online boss instances require a server-authoritative multiplayer backend and are not implemented yet.
