@@ -90,97 +90,71 @@ func _build_world() -> void:
     var environment := WorldEnvironment.new()
     var env := Environment.new()
     env.background_mode = Environment.BG_COLOR
-    env.background_color = Color(0.035, 0.045, 0.075, 1.0)
+    env.background_color = Color(0.035, 0.055, 0.09, 1.0)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.48, 0.53, 0.68)
-    env.ambient_light_energy = 0.65
+    env.ambient_light_color = Color(0.62, 0.67, 0.78)
+    env.ambient_light_energy = 0.8
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     environment.environment = env
     add_child(environment)
 
     var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-52, -28, 0)
-    sun.light_energy = 1.15
+    sun.rotation_degrees = Vector3(-48, -32, 0)
+    sun.light_energy = 1.25
+    sun.shadow_enabled = true
     add_child(sun)
 
     var ground := StaticBody3D.new()
-    ground.name = "Ground"
+    ground.name = "StarterVillage_Ground"
     var ground_mesh := MeshInstance3D.new()
     var plane := PlaneMesh.new()
-    plane.size = Vector2(100, 100)
+    plane.size = Vector2(120, 120)
     ground_mesh.mesh = plane
     var ground_material := StandardMaterial3D.new()
-    ground_material.albedo_color = Color(0.12, 0.19, 0.16)
+    ground_material.albedo_color = Color(0.16, 0.25, 0.19)
     ground_material.roughness = 1.0
     ground_mesh.material_override = ground_material
     ground.add_child(ground_mesh)
     var ground_collision := CollisionShape3D.new()
     var ground_shape := BoxShape3D.new()
-    ground_shape.size = Vector3(100, 0.2, 100)
+    ground_shape.size = Vector3(120, 0.2, 120)
     ground_collision.shape = ground_shape
     ground_collision.position.y = -0.1
     ground.add_child(ground_collision)
     add_child(ground)
 
-    # Central keep, market, forge, and glowing ancient monuments.
-    _add_landmark(Vector3(0, 2.0, -12), Vector3(7, 4, 4), Color(0.20, 0.23, 0.34))
-    _add_landmark(Vector3(-2.4, 4.5, -12), Vector3(1.2, 5, 1.2), Color(0.31, 0.34, 0.46))
-    _add_landmark(Vector3(2.4, 4.5, -12), Vector3(1.2, 5, 1.2), Color(0.31, 0.34, 0.46))
-    _add_landmark(Vector3(0, 5.4, -12), Vector3(2.0, 1.0, 2.0), Color(0.66, 0.47, 0.22))
-    _add_landmark(Vector3(-10, 1.0, -5), Vector3(3, 2, 3), Color(0.34, 0.22, 0.16))
-    _add_landmark(Vector3(10, 1.0, -5), Vector3(3, 2, 3), Color(0.20, 0.30, 0.34))
-    _add_landmark(Vector3(-7, 1.4, -14), Vector3(2.5, 2.8, 2.5), Color(0.24, 0.28, 0.24))
-    _add_landmark(Vector3(7, 1.4, -14), Vector3(2.5, 2.8, 2.5), Color(0.24, 0.28, 0.24))
-    _build_forest()
-    _build_crystal_shrines()
+    # Starter village square and stone roads.
+    _add_starter_box(Vector3(0, 0.08, 0), Vector3(18, 0.16, 16), Color(0.34, 0.34, 0.32))
+    _add_starter_box(Vector3(0, 0.06, 11), Vector3(5, 0.12, 24), Color(0.43, 0.39, 0.31))
+    _add_starter_box(Vector3(0, 0.06, -10), Vector3(5, 0.12, 22), Color(0.43, 0.39, 0.31))
+    _add_starter_box(Vector3(-13, 0.06, 0), Vector3(12, 0.12, 4), Color(0.43, 0.39, 0.31))
+    _add_starter_box(Vector3(13, 0.06, 0), Vector3(12, 0.12, 4), Color(0.43, 0.39, 0.31))
 
- 
-func _build_forest() -> void:
-    for x in range(-4, 5):
-        for z in range(-3, 4):
-            if abs(x) < 2 and abs(z) < 2:
-                continue
-            if (x * 7 + z * 11) % 3 != 0:
-                continue
-            var trunk := MeshInstance3D.new()
-            var trunk_mesh := CylinderMesh.new()
-            trunk_mesh.top_radius = 0.18
-            trunk_mesh.bottom_radius = 0.28
-            trunk_mesh.height = 1.8
-            trunk.mesh = trunk_mesh
-            trunk.position = Vector3(float(x) * 5.5, 0.9, float(z) * 5.5)
-            var bark := StandardMaterial3D.new()
-            bark.albedo_color = Color(0.22, 0.13, 0.09)
-            trunk.material_override = bark
-            add_child(trunk)
-            var crown := MeshInstance3D.new()
-            var crown_mesh := SphereMesh.new()
-            crown_mesh.radius = 1.35
-            crown_mesh.height = 2.5
-            crown.mesh = crown_mesh
-            crown.position = trunk.position + Vector3(0, 1.65, 0)
-            var leaves := StandardMaterial3D.new()
-            leaves.albedo_color = Color(0.08, 0.22, 0.16)
-            crown.material_override = leaves
-            add_child(crown)
+    # Town hall, gatehouse and four readable village buildings.
+    _add_starter_building(Vector3(0, 0, -18), Vector3(12, 7, 8), Color(0.34, 0.39, 0.48), Color(0.25, 0.12, 0.10), true)
+    _add_starter_building(Vector3(-12, 0, -5), Vector3(7, 4.2, 6), Color(0.55, 0.39, 0.25), Color(0.34, 0.13, 0.10), false)
+    _add_starter_building(Vector3(12, 0, -5), Vector3(7, 4.2, 6), Color(0.39, 0.48, 0.48), Color(0.20, 0.15, 0.12), false)
+    _add_starter_building(Vector3(-12, 0, 10), Vector3(7, 4.2, 6), Color(0.48, 0.43, 0.34), Color(0.29, 0.16, 0.10), false)
+    _add_starter_building(Vector3(12, 0, 10), Vector3(7, 4.2, 6), Color(0.45, 0.39, 0.34), Color(0.25, 0.12, 0.10), false)
 
-func _build_crystal_shrines() -> void:
-    for index in range(4):
-        var crystal := MeshInstance3D.new()
-        var crystal_mesh := PrismMesh.new()
-        crystal_mesh.size = Vector3(0.9, 2.8, 0.9)
-        crystal.mesh = crystal_mesh
-        var angle := TAU * float(index) / 4.0
-        crystal.position = Vector3(cos(angle) * 17.0, 1.5, sin(angle) * 17.0)
-        crystal.rotation_degrees.y = float(index) * 35.0
-        var glow := StandardMaterial3D.new()
-        glow.albedo_color = Color(0.12, 0.62, 0.72)
-        glow.emission_enabled = true
-        glow.emission = Color(0.08, 0.48, 0.65)
-        glow.emission_energy_multiplier = 1.4
-        crystal.material_override = glow
-        add_child(crystal)
+    # Central fountain, notice board, market stalls and lanterns.
+    _add_starter_fountain(Vector3(0, 0, 0))
+    _add_starter_box(Vector3(-5.2, 1.0, -1.0), Vector3(3.2, 2.0, 2.4), Color(0.45, 0.19, 0.13))
+    _add_starter_box(Vector3(5.2, 1.0, -1.0), Vector3(3.2, 2.0, 2.4), Color(0.16, 0.31, 0.35))
+    _add_starter_box(Vector3(-5.2, 2.08, -1.0), Vector3(3.5, 0.18, 2.7), Color(0.72, 0.48, 0.19))
+    _add_starter_box(Vector3(5.2, 2.08, -1.0), Vector3(3.5, 0.18, 2.7), Color(0.62, 0.22, 0.17))
+    _add_starter_sign(Vector3(0, 0, 7), "NOTICE BOARD")
+    for x in [-8.0, 8.0]:
+        for z in [-8.0, 8.0]:
+            _add_starter_lantern(Vector3(x, 0, z))
 
-func _add_landmark(pos: Vector3, dimensions: Vector3, tint: Color) -> void:
+    # Forest edge, training meadow and the first monster hunting route.
+    _build_starter_forest()
+    _build_starter_training_ground()
+    _build_starter_portal()
+    _build_starter_crystals()
+
+func _add_starter_box(pos: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
     var block := MeshInstance3D.new()
     var mesh := BoxMesh.new()
     mesh.size = dimensions
@@ -188,8 +162,169 @@ func _add_landmark(pos: Vector3, dimensions: Vector3, tint: Color) -> void:
     block.position = pos
     var material := StandardMaterial3D.new()
     material.albedo_color = tint
+    material.roughness = 0.92
     block.material_override = material
     add_child(block)
+    return block
+
+func _add_starter_building(pos: Vector3, dimensions: Vector3, wall_color: Color, roof_color: Color, is_hall: bool) -> void:
+    _add_starter_box(pos + Vector3(0, dimensions.y * 0.5, 0), dimensions, wall_color)
+    var roof := MeshInstance3D.new()
+    var roof_mesh := PrismMesh.new()
+    roof_mesh.size = Vector3(dimensions.x + 1.0, dimensions.y * 0.55, dimensions.z + 1.0)
+    roof.mesh = roof_mesh
+    roof.position = pos + Vector3(0, dimensions.y + dimensions.y * 0.22, 0)
+    roof.material_override = _starter_material(roof_color)
+    add_child(roof)
+    var door_width := 1.5 if is_hall else 1.1
+    _add_starter_box(pos + Vector3(0, 1.25, dimensions.z * 0.5 + 0.035), Vector3(door_width, 2.5, 0.12), Color(0.12, 0.075, 0.055))
+    for side in [-1.0, 1.0]:
+        _add_starter_box(pos + Vector3(side * dimensions.x * 0.29, dimensions.y * 0.58, dimensions.z * 0.5 + 0.08), Vector3(0.85, 1.0, 0.12), Color(0.17, 0.35, 0.43))
+    if is_hall:
+        for side in [-1.0, 1.0]:
+            _add_starter_box(pos + Vector3(side * (dimensions.x * 0.5 - 0.7), dimensions.y + 1.5, 0), Vector3(1.0, 3.0, 1.0), Color(0.27, 0.30, 0.38))
+        _add_starter_box(pos + Vector3(0, dimensions.y + 2.2, 0), Vector3(2.2, 0.55, 2.2), Color(0.76, 0.57, 0.23))
+
+func _starter_material(tint: Color) -> StandardMaterial3D:
+    var material := StandardMaterial3D.new()
+    material.albedo_color = tint
+    material.roughness = 0.85
+    return material
+
+func _add_starter_fountain(pos: Vector3) -> void:
+    var base := MeshInstance3D.new()
+    var base_mesh := CylinderMesh.new()
+    base_mesh.top_radius = 2.2
+    base_mesh.bottom_radius = 2.5
+    base_mesh.height = 0.55
+    base.mesh = base_mesh
+    base.position = pos + Vector3(0, 0.28, 0)
+    base.material_override = _starter_material(Color(0.48, 0.52, 0.57))
+    add_child(base)
+    var water := MeshInstance3D.new()
+    var water_mesh := CylinderMesh.new()
+    water_mesh.top_radius = 1.95
+    water_mesh.bottom_radius = 1.95
+    water_mesh.height = 0.08
+    water.mesh = water_mesh
+    water.position = pos + Vector3(0, 0.57, 0)
+    var water_mat := _starter_material(Color(0.10, 0.48, 0.64))
+    water_mat.emission_enabled = true
+    water_mat.emission = Color(0.04, 0.20, 0.32)
+    water.material_override = water_mat
+    add_child(water)
+    _add_starter_box(pos + Vector3(0, 1.1, 0), Vector3(0.55, 1.2, 0.55), Color(0.58, 0.61, 0.65))
+
+func _add_starter_sign(pos: Vector3, sign_text: String) -> void:
+    _add_starter_box(pos + Vector3(0, 1.1, 0), Vector3(0.18, 2.2, 0.18), Color(0.24, 0.14, 0.08))
+    _add_starter_box(pos + Vector3(0, 2.0, 0), Vector3(3.6, 1.0, 0.22), Color(0.30, 0.17, 0.09))
+    var label := Label3D.new()
+    label.text = sign_text
+    label.font_size = 32
+    label.position = pos + Vector3(0, 2.0, 0.14)
+    label.modulate = Color(1.0, 0.83, 0.52)
+    add_child(label)
+
+func _add_starter_lantern(pos: Vector3) -> void:
+    _add_starter_box(pos + Vector3(0, 1.4, 0), Vector3(0.16, 2.8, 0.16), Color(0.20, 0.14, 0.10))
+    var lamp := MeshInstance3D.new()
+    var lamp_mesh := SphereMesh.new()
+    lamp_mesh.radius = 0.32
+    lamp_mesh.height = 0.55
+    lamp.mesh = lamp_mesh
+    lamp.position = pos + Vector3(0, 2.75, 0)
+    var glow := _starter_material(Color(1.0, 0.62, 0.22))
+    glow.emission_enabled = true
+    glow.emission = Color(1.0, 0.30, 0.06)
+    glow.emission_energy_multiplier = 1.8
+    lamp.material_override = glow
+    add_child(lamp)
+
+func _build_starter_forest() -> void:
+    for x in range(-7, 8):
+        for z in range(-7, 8):
+            if abs(x) < 4 and abs(z) < 4:
+                continue
+            if (x * 13 + z * 7) % 4 == 0:
+                continue
+            var tree_pos := Vector3(float(x) * 5.0, 0, float(z) * 5.0 + 24.0)
+            if abs(tree_pos.x) < 13.0 and tree_pos.z < 28.0:
+                continue
+            var trunk := MeshInstance3D.new()
+            var trunk_mesh := CylinderMesh.new()
+            trunk_mesh.top_radius = 0.22
+            trunk_mesh.bottom_radius = 0.38
+            trunk_mesh.height = 2.8
+            trunk.mesh = trunk_mesh
+            trunk.position = tree_pos + Vector3(0, 1.4, 0)
+            trunk.material_override = _starter_material(Color(0.25, 0.14, 0.085))
+            add_child(trunk)
+            for crown_index in range(3):
+                var crown := MeshInstance3D.new()
+                var crown_mesh := SphereMesh.new()
+                crown_mesh.radius = 1.45 - float(crown_index) * 0.12
+                crown_mesh.height = 2.4
+                crown.mesh = crown_mesh
+                crown.position = tree_pos + Vector3((float(crown_index) - 1.0) * 0.55, 3.0 + float(crown_index % 2) * 0.45, 0)
+                crown.material_override = _starter_material(Color(0.08, 0.24 + float(crown_index) * 0.025, 0.15))
+                add_child(crown)
+
+func _build_starter_training_ground() -> void:
+    _add_starter_box(Vector3(0, 0.035, 31), Vector3(27, 0.07, 20), Color(0.20, 0.29, 0.17))
+    for x in [-8.0, 0.0, 8.0]:
+        _add_starter_box(Vector3(x, 1.1, 24), Vector3(0.22, 2.2, 0.22), Color(0.28, 0.17, 0.09))
+        _add_starter_box(Vector3(x, 2.0, 24), Vector3(2.2, 0.22, 0.22), Color(0.42, 0.24, 0.12))
+    for index in range(14):
+        var rock := MeshInstance3D.new()
+        var rock_mesh := SphereMesh.new()
+        rock_mesh.radius = 0.45 + float(index % 3) * 0.12
+        rock_mesh.height = 0.65
+        rock.mesh = rock_mesh
+        rock.position = Vector3(float((index * 7) % 23) - 11.0, 0.25, 18.0 + float((index * 11) % 25))
+        rock.material_override = _starter_material(Color(0.34, 0.37, 0.34))
+        add_child(rock)
+
+func _build_starter_portal() -> void:
+    var arch_mat := _starter_material(Color(0.20, 0.24, 0.34))
+    var glow_mat := _starter_material(Color(0.20, 0.62, 0.82))
+    glow_mat.emission_enabled = true
+    glow_mat.emission = Color(0.08, 0.38, 0.75)
+    glow_mat.emission_energy_multiplier = 2.0
+    _add_starter_box(Vector3(-4.0, 2.3, 43), Vector3(0.8, 4.6, 0.9), Color(0.25, 0.28, 0.37))
+    _add_starter_box(Vector3(4.0, 2.3, 43), Vector3(0.8, 4.6, 0.9), Color(0.25, 0.28, 0.37))
+    _add_starter_box(Vector3(0, 4.5, 43), Vector3(8.0, 0.8, 0.9), Color(0.25, 0.28, 0.37))
+    var portal := MeshInstance3D.new()
+    var portal_mesh := CylinderMesh.new()
+    portal_mesh.top_radius = 2.6
+    portal_mesh.bottom_radius = 2.6
+    portal_mesh.height = 0.18
+    portal.mesh = portal_mesh
+    portal.rotation_degrees.x = 90
+    portal.position = Vector3(0, 2.4, 43)
+    portal.material_override = glow_mat
+    add_child(portal)
+    var title := Label3D.new()
+    title.text = "WHISPERING FOREST  •  LOCKED"
+    title.font_size = 30
+    title.position = Vector3(0, 5.6, 43)
+    title.modulate = Color(0.62, 0.82, 0.95)
+    add_child(title)
+
+func _build_starter_crystals() -> void:
+    for index in range(4):
+        var crystal := MeshInstance3D.new()
+        var crystal_mesh := PrismMesh.new()
+        crystal_mesh.size = Vector3(0.65, 2.2, 0.65)
+        crystal.mesh = crystal_mesh
+        var angle := TAU * float(index) / 4.0
+        crystal.position = Vector3(cos(angle) * 15.0, 1.1, sin(angle) * 15.0)
+        crystal.rotation_degrees.y = float(index) * 35.0
+        var glow := _starter_material(Color(0.12, 0.58, 0.72))
+        glow.emission_enabled = true
+        glow.emission = Color(0.04, 0.34, 0.55)
+        glow.emission_energy_multiplier = 1.5
+        crystal.material_override = glow
+        add_child(crystal)
 
 func _build_ui() -> void:
     var layer := CanvasLayer.new()
