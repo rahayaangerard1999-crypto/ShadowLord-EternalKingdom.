@@ -2,11 +2,33 @@ using System.Collections.Generic;
 using UnityEngine;
 namespace ShadowLord {
  public sealed class ShadowLordMonsterSpawner:MonoBehaviour {
-  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;public int bossGuardCount=3;public float bossTerritoryRadius=22f;readonly List<ShadowLordMonster> bossGuards=new List<ShadowLordMonster>();GameObject bossTerritoryMarker;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;Material slimeMat,wolfMat,bossMat;
-  void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
+  public int maxMonsters=12;public int zoneLevel=1;public string bossId="";public bool manualWaves;public bool worldBoss;public int worldBossTier=1;public float bossRespawnSeconds=300f;public int bossGuardCount=3;public float bossTerritoryRadius=22f;public string dominantFaction="";public int territoryPressure;public string territoryStatus="Stable";static readonly List<ShadowLordMonsterSpawner> activeSpawners=new List<ShadowLordMonsterSpawner>();float raidTimer;readonly List<ShadowLordMonster> bossGuards=new List<ShadowLordMonster>();GameObject bossTerritoryMarker;ShadowLordMonster activeWorldBoss;float bossRespawnTimer;float timer;Material slimeMat,wolfMat,bossMat;
+  void OnEnable(){if(!activeSpawners.Contains(this))activeSpawners.Add(this);}\n  void OnDisable(){activeSpawners.Remove(this);}\n  void Awake(){slimeMat=Make(new Color(.2f,.8f,.48f));wolfMat=Make(new Color(.32f,.34f,.39f));bossMat=Make(new Color(.35f,.06f,.12f));}
   void Start(){if(manualWaves)return;if(zoneLevel<=1){for(int i=0;i<7;i++)Spawn("slime");for(int i=0;i<3;i++)Spawn("wolf");}else{for(int i=0;i<5;i++)Spawn(zoneLevel<20?"wolf":"skeleton");if(!string.IsNullOrEmpty(bossId)){SpawnWorldBoss();}}}
   Material Make(Color c){var m=new Material(Shader.Find("Standard"));m.color=c;return m;}
-  void Update(){if(manualWaves)return;if(worldBoss&&string.IsNullOrEmpty(bossId)==false){if(activeWorldBoss==null){ClearBossTerritory();bossRespawnTimer+=Time.deltaTime;if(bossRespawnTimer>=bossRespawnSeconds){bossRespawnTimer=0f;SpawnWorldBoss();Debug.Log("WORLD BOSS RESPAWNED: "+bossId);}}}timer+=Time.deltaTime;if(timer>8f){timer=0;if(CountLocalMonsters()<maxMonsters)Spawn(zoneLevel<10?"wolf":zoneLevel<30?"skeleton":"abyss_demon");}}
+  void Update(){if(manualWaves)return;UpdateTerritoryRaids();if(worldBoss&&string.IsNullOrEmpty(bossId)==false){if(activeWorldBoss==null){ClearBossTerritory();bossRespawnTimer+=Time.deltaTime;if(bossRespawnTimer>=bossRespawnSeconds){bossRespawnTimer=0f;SpawnWorldBoss();Debug.Log("WORLD BOSS RESPAWNED: "+bossId);}}}timer+=Time.deltaTime;if(timer>8f){timer=0;if(CountLocalMonsters()<maxMonsters)Spawn(GetTerritoryMonsterId());}}
+  string GetTerritoryMonsterId(){
+   if(dominantFaction=="beast")return "wolf";if(dominantFaction=="undead")return "skeleton";if(dominantFaction=="demon")return "abyss_demon";if(dominantFaction=="slime")return "slime";
+   return zoneLevel<10?"wolf":zoneLevel<30?"skeleton":"abyss_demon";
+  }
+  string GetFactionForId(string id){if(id.Contains("wolf"))return "beast";if(id.Contains("skeleton")||id.Contains("guardian"))return "undead";if(id.Contains("demon")||id.Contains("abyss")||id.Contains("king"))return "demon";return "slime";}
+  void UpdateTerritoryRaids(){
+   raidTimer-=Time.deltaTime;if(raidTimer>0f||CountLocalMonsters()<3)return;
+   raidTimer=Random.Range(100f,160f);ShadowLordMonsterSpawner destination=null;float best=180f;
+   foreach(var candidate in activeSpawners){if(candidate==null||candidate==this||candidate.manualWaves)continue;float d=Vector3.Distance(transform.position,candidate.transform.position);if(d<best){best=d;destination=candidate;}}
+   if(destination==null||CountLocalMonsters()>=maxMonsters)return;
+   string id=GetTerritoryMonsterId();string faction=GetFactionForId(id);int count=Mathf.Clamp(2+zoneLevel/25,2,4);
+   Vector3 direction=destination.transform.position-transform.position;direction.y=0;if(direction.sqrMagnitude<.1f)return;direction.Normalize();
+   int sent=0;for(int i=0;i<count&&CountLocalMonsters()<maxMonsters;i++){var raider=Spawn(id,false);if(raider==null)continue;raider.transform.position=transform.position+direction*18f+new Vector3(Random.Range(-3f,3f),0,Random.Range(-3f,3f));raider.SetRaidTarget(destination.transform.position);sent++;}
+   if(sent>0)Debug.Log("TERRITORY RAID: "+faction+" pack sent from "+name+" to "+destination.name+" | group="+sent);
+  }
+  public void RegisterTerritoryRaidSuccess(ShadowLordMonsterSpawner target,int kills,string faction){if(target==null)return;target.ApplyTerritoryPressure(faction,kills);}
+  void ApplyTerritoryPressure(string faction,int amount){
+   if(dominantFaction==faction){territoryPressure=0;return;}
+   territoryPressure+=amount;territoryStatus="Under attack: "+faction+" ("+territoryPressure+"/6)";
+   Debug.Log(name+" territory pressure "+territoryPressure+"/6 from "+faction);
+   if(territoryPressure>=6){dominantFaction=faction;territoryPressure=0;territoryStatus="Conquered by "+faction;zoneLevel+=2;maxMonsters=Mathf.Min(24,maxMonsters+3);Debug.Log("TERRITORY CONQUERED: "+name+" is now controlled by "+faction+"!");}
+  }
   void SpawnWorldBoss(){
    activeWorldBoss=Spawn(bossId);
    if(activeWorldBoss==null)return;
