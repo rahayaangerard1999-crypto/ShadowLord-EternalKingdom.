@@ -16,6 +16,9 @@ var specialization := ""
 var inventory: Dictionary = {}
 var weapon_damage_bonus := 0
 var crafted_shadow_fang := false
+var shadow_attack_bonus := 0
+var shadow_armor_bonus := 0
+var crafted_shadow_armor := false
 
 func _ready() -> void:
 	load_data()
@@ -94,6 +97,9 @@ func save_data() -> void:
 	cfg.set_value("player", "inventory", inventory)
 	cfg.set_value("player", "weapon_damage_bonus", weapon_damage_bonus)
 	cfg.set_value("player", "crafted_shadow_fang", crafted_shadow_fang)
+	cfg.set_value("player", "shadow_attack_bonus", shadow_attack_bonus)
+	cfg.set_value("player", "shadow_armor_bonus", shadow_armor_bonus)
+	cfg.set_value("player", "crafted_shadow_armor", crafted_shadow_armor)
 	cfg.save(SAVE_PATH)
 
 func load_data() -> void:
@@ -113,3 +119,6 @@ func load_data() -> void:
 	inventory = cfg.get_value("player", "inventory", {})
 	weapon_damage_bonus = int(cfg.get_value("player", "weapon_damage_bonus", 0))
 	crafted_shadow_fang = bool(cfg.get_value("player", "crafted_shadow_fang", false))
+	shadow_attack_bonus = int(cfg.get_value("player", "shadow_attack_bonus", 0))
+	shadow_armor_bonus = int(cfg.get_value("player", "shadow_armor_bonus", 0))
+	crafted_shadow_armor = bool(cfg.get_value("player", "crafted_shadow_armor", false))
