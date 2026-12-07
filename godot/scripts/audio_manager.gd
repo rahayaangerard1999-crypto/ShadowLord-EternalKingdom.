@@ -28,6 +28,20 @@ func _ready() -> void:
         _music_player.play()
     get_tree().node_added.connect(_on_node_added)
 
+func _exit_tree() -> void:
+    # Explicitly stop playback before releasing generated WAV streams. This
+    # prevents dangling AudioStreamPlaybackWAV objects on Android app shutdown.
+    if is_instance_valid(_music_player):
+        _music_player.stop()
+        _music_player.stream = null
+    if is_instance_valid(_sfx_player):
+        _sfx_player.stop()
+        _sfx_player.stream = null
+    _music_stream = null
+    _click_stream = null
+    _success_stream = null
+    _combat_stream = null
+
 func _restart_music() -> void:
     if music_enabled and is_instance_valid(_music_player):
         _music_player.play()
@@ -54,6 +68,8 @@ func play_combat() -> void:
 
 func _play(stream: AudioStreamWAV) -> void:
     if sfx_enabled and is_instance_valid(_sfx_player):
+        # Stop the previous effect before replacing its generated stream.
+        _sfx_player.stop()
         _sfx_player.stream = stream
         _sfx_player.play()
 
