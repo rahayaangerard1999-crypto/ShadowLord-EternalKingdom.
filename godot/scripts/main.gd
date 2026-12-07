@@ -22,6 +22,7 @@ var attack_flash := 0.0
 var hit_flash := 0.0
 var notice := "WASD / arrows: move   SPACE: attack"
 var enemies: Array[Dictionary] = []
+var enemy_projectiles: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var touch_move_id := -1
 var hero_atlas: Texture2D
@@ -166,6 +167,7 @@ func _process(delta: float) -> void:
 	player_invulnerable = maxf(0.0, player_invulnerable - delta)
 	_handle_movement(delta)
 	_update_enemies(delta)
+	_update_enemy_projectiles(delta)
 	_update_summon(delta)
 	_update_vfx(delta)
 	_update_loot(delta)
@@ -349,6 +351,7 @@ func _enter_dungeon() -> void:
 	player_pos = Vector2.ZERO
 	loot_drops.clear()
 	enemies.clear()
+	enemy_projectiles.clear()
 	if not dungeon_boss_defeated:
 		enemies.append({"pos": Vector2(0, -190), "kind": "dungeon_boss", "hp": 900, "max_hp": 900, "speed": 42.0, "attack_cd": 1.4, "alive": true, "bob": 0.0, "respawn": 0.0})
 		dungeon_boss_spawned = true
@@ -359,6 +362,7 @@ func _enter_dungeon() -> void:
 func _leave_dungeon() -> void:
 	dungeon_active = false
 	player_pos = Vector2(650.0, 0.0)
+	enemy_projectiles.clear()
 	enemies.clear()
 	_spawn_initial_enemies()
 	notice = "Kembali ke Hutan Berbisik."
@@ -393,16 +397,28 @@ func _update_enemies(delta: float) -> void:
 		enemy.bob = fposmod(float(enemy.bob) + delta * 2.8, TAU)
 		var offset: Vector2 = player_pos - enemy.pos
 		var distance := offset.length()
-		if distance > 48.0 and distance < 560.0:
+		var enemy_kind := str(enemy.get("kind", "slime"))
+		var ranged := enemy_kind == "wraith" or enemy_kind == "ashen_wyvern" or enemy_kind == "void_stalker" or enemy_kind == "grave_marshal"
+		if ranged:
+			if distance < 145.0 and distance > 0.001:
+				enemy.pos -= offset.normalized() * float(enemy.speed) * 0.8 * delta
+			elif distance > 270.0 and distance < 560.0:
+				enemy.pos += offset.normalized() * float(enemy.speed) * delta
+			if distance <= 360.0 and distance > 70.0 and enemy.attack_cd <= 0.0:
+				var shot_color := Color(0.48, 0.24, 1.0) if enemy_kind == "void_stalker" else (Color(0.35, 0.82, 1.0) if enemy_kind == "wraith" else Color(1.0, 0.38, 0.18))
+				var shot_damage := 13 if enemy_kind == "grave_marshal" else (11 if enemy_kind == "ashen_wyvern" else 9)
+				enemy_projectiles.append({"pos": enemy.pos + Vector2(0, -22), "vel": offset.normalized() * (300.0 if enemy_kind == "ashen_wyvern" else 250.0), "life": 2.0, "damage": shot_damage, "tint": shot_color})
+				enemy.attack_cd = 2.0 if enemy_kind == "grave_marshal" else 2.35
+				_spawn_vfx("impact", enemy.pos + offset.normalized() * 18.0, shot_color, 0.22, 0.55)
+		elif distance > 48.0 and distance < 560.0:
 			enemy.pos += offset.normalized() * float(enemy.speed) * delta
 		elif distance <= 48.0 and enemy.attack_cd <= 0.0:
-			var enemy_kind := str(enemy.get("kind", "slime"))
-			var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else (7 if enemy_kind == "wraith" else 14)))
+			var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else 14))
 			if player_invulnerable <= 0.0:
 				player_hp -= maxi(1, enemy_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
 				_spawn_vfx("impact", player_pos, Color(1.0, 0.18, 0.28), 0.34, 1.1)
 				player_invulnerable = 0.75
-			enemy.attack_cd = 1.15 if enemy.get("kind") != "wraith" else 0.85
+			enemy.attack_cd = 1.15
 			hit_flash = 0.18
 			if player_hp <= 0:
 				player_hp = _max_player_hp()
@@ -410,6 +426,31 @@ func _update_enemies(delta: float) -> void:
 				coins = maxi(0, coins - 10)
 				_save_player_data()
 				notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
+
+func _update_enemy_projectiles(delta: float) -> void:
+	for i in range(enemy_projectiles.size() - 1, -1, -1):
+		var projectile: Dictionary = enemy_projectiles[i]
+		projectile.pos = projectile.pos + projectile.vel * delta
+		projectile.life = float(projectile.life) - delta
+		if float(projectile.life) <= 0.0:
+			enemy_projectiles.remove_at(i)
+			continue
+		if player_pos.distance_to(projectile.pos) <= 22.0:
+			if player_invulnerable <= 0.0:
+				var raw_damage := int(projectile.damage)
+				player_hp -= maxi(1, raw_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
+				_spawn_vfx("impact", player_pos, projectile.tint, 0.36, 1.0)
+				player_invulnerable = 0.75
+				hit_flash = 0.18
+				if player_hp <= 0:
+					player_hp = _max_player_hp()
+					player_pos = Vector2.ZERO
+					coins = maxi(0, coins - 10)
+					_save_player_data()
+					notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
+			enemy_projectiles.remove_at(i)
+		else:
+			enemy_projectiles[i] = projectile
 
 func _attack() -> void:
 	if attack_timer > 0.0:
@@ -751,6 +792,12 @@ func _draw() -> void:
 				draw_texture_rect(item_texture, Rect2(p - Vector2(13, 17), Vector2(26, 30)), false)
 			else:
 				draw_circle(p, 7.0, Color(0.78, 0.52, 1.0))
+	for projectile in enemy_projectiles:
+		var projectile_pos: Vector2 = center + _iso(projectile.pos - player_pos)
+		var projectile_tint: Color = projectile.tint
+		draw_line(projectile_pos - Vector2(0, 13), projectile_pos + Vector2(0, 5), Color(projectile_tint.r, projectile_tint.g, projectile_tint.b, 0.55), 5.0, true)
+		draw_circle(projectile_pos, 8.0, Color(projectile_tint.r, projectile_tint.g, projectile_tint.b, 0.25))
+		draw_circle(projectile_pos, 4.5, projectile_tint)
 	for enemy in enemies:
 		if enemy.alive:
 			_draw_slime(center + _iso(enemy.pos - player_pos), enemy)
