@@ -1211,14 +1211,17 @@ func _load_player_data() -> void:
 	player_hp = clampi(int(config.get_value("player", "hp", PLAYER_MAX_HP)), 1, _max_player_hp())
 
 func _combo_damage_bonus() -> float:
-	return float(mini(20, int(combo_count / 5) * 2)) / 100.0
+	return float(mini(20, int(combo_count / 5) * 2)) / 100.0 + (0.5 if combo_count > 0 and combo_count % 25 == 0 else 0.0)
 
 func _register_combat_hit(pos: Vector2) -> void:
-	combo_count = mini(combo_count + 1, 50)
+	combo_count = mini(combo_count + 1, 999)
 	combo_timer = 4.5
 	if combo_count >= 2 and combo_count % 5 == 0:
 		_spawn_combat_text("COMBO x%d" % combo_count, pos + Vector2(0, -28), Color(1.0, 0.76, 0.28))
 		_spawn_vfx("impact", pos, Color(1.0, 0.66, 0.22), 0.38, 0.9)
+	if combo_count > 0 and combo_count % 25 == 0:
+		_spawn_combat_text("SOUL CRITICAL!", pos + Vector2(0, -54), Color(1.0, 0.24, 0.38))
+		_spawn_vfx("impact", pos, Color(1.0, 0.18, 0.38), 0.55, 1.55)
 
 func _spawn_combat_text(label: String, pos: Vector2, tint: Color) -> void:
 	vfx.append({"kind": "number", "text": label, "pos": pos, "vel": Vector2(0.0, -34.0),
