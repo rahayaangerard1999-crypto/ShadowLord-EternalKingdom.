@@ -27,6 +27,13 @@ var touch_move_id := -1
 var hero_atlas: Texture2D
 var slime_texture: Texture2D
 var tree_texture: Texture2D
+var dungeon_floor_texture: Texture2D
+var dungeon_cracked_texture: Texture2D
+var dungeon_rune_texture: Texture2D
+var dungeon_pillar_texture: Texture2D
+var dungeon_brazier_texture: Texture2D
+var dungeon_gate_texture: Texture2D
+var dungeon_ruins_texture: Texture2D
 var hero_facing := 0 # 0 front, 1 left, 2 right, 3 back
 var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
@@ -54,6 +61,13 @@ func _ready() -> void:
 		slime_texture = load("res://assets/monsters/forest_slime.svg") as Texture2D
 	if ResourceLoader.exists("res://assets/environment/forest_pine.svg"):
 		tree_texture = load("res://assets/environment/forest_pine.svg") as Texture2D
+	dungeon_floor_texture = load("res://assets/environment/dungeon_floor.svg") as Texture2D
+	dungeon_cracked_texture = load("res://assets/environment/dungeon_floor_cracked.svg") as Texture2D
+	dungeon_rune_texture = load("res://assets/environment/dungeon_rune_tile.svg") as Texture2D
+	dungeon_pillar_texture = load("res://assets/environment/dungeon_pillar.svg") as Texture2D
+	dungeon_brazier_texture = load("res://assets/environment/dungeon_brazier.svg") as Texture2D
+	dungeon_gate_texture = load("res://assets/environment/dungeon_gate.svg") as Texture2D
+	dungeon_ruins_texture = load("res://assets/environment/dungeon_ruins.svg") as Texture2D
 	_load_player_data()
 	_spawn_initial_enemies()
 	queue_redraw()
@@ -408,13 +422,40 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 			if p.x < -TILE_W or p.x > viewport_size.x + TILE_W or p.y < -TILE_H or p.y > viewport_size.y + TILE_H:
 				continue
 			var points := PackedVector2Array([p + Vector2(0, -24), p + Vector2(48, 0), p + Vector2(0, 24), p + Vector2(-48, 0)])
+			if dungeon_active and dungeon_floor_texture != null:
+				var tile_texture: Texture2D = dungeon_floor_texture
+				var tile_seed := abs((x * 17 + y * 31) % 13)
+				if tile_seed == 0:
+					tile_texture = dungeon_rune_texture
+				elif tile_seed == 3:
+					tile_texture = dungeon_cracked_texture
+				draw_texture_rect(tile_texture, Rect2(p - Vector2(48, 24), Vector2(96, 48)), false)
+				continue
 			var variation := float((x + y) & 1) * 0.025
 			var floor_color := Color(0.075, 0.045 + variation, 0.105) if dungeon_active else Color(0.055, 0.16 + variation, 0.105)
 			draw_colored_polygon(points, floor_color)
 			var edge_color := Color(0.30, 0.12, 0.38, 0.55) if dungeon_active else Color(0.16, 0.28, 0.19, 0.55)
 			draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), edge_color, 1.0)
-	# Scattered forest silhouettes for depth.
+	# Imported environment art: pillars, braziers, ruins and the sealed gate.
 	if dungeon_active:
+		var pillars := [Vector2(-300, -220), Vector2(300, -220), Vector2(-300, 220), Vector2(300, 220), Vector2(-460, 0), Vector2(460, 0)]
+		for world_pos in pillars:
+			var screen_pos := center + _iso(world_pos - player_pos)
+			if screen_pos.distance_to(center) < 760.0:
+				draw_texture_rect(dungeon_pillar_texture, Rect2(screen_pos - Vector2(42, 110), Vector2(84, 126)), false)
+		var braziers := [Vector2(-190, -310), Vector2(190, -310), Vector2(-190, 310), Vector2(190, 310)]
+		for world_pos in braziers:
+			var screen_pos := center + _iso(world_pos - player_pos)
+			if screen_pos.distance_to(center) < 760.0:
+				draw_texture_rect(dungeon_brazier_texture, Rect2(screen_pos - Vector2(32, 82), Vector2(64, 82)), false)
+		var ruins := [Vector2(-390, -100), Vector2(390, 100), Vector2(-360, 170), Vector2(350, -170)]
+		for world_pos in ruins:
+			var screen_pos := center + _iso(world_pos - player_pos)
+			if screen_pos.distance_to(center) < 760.0:
+				draw_texture_rect(dungeon_ruins_texture, Rect2(screen_pos - Vector2(52, 64), Vector2(104, 75)), false)
+		var gate_pos := center + _iso(Vector2(0, -420) - player_pos)
+		if gate_pos.distance_to(center) < 760.0:
+			draw_texture_rect(dungeon_gate_texture, Rect2(gate_pos - Vector2(88, 190), Vector2(176, 198)), false)
 		return
 	for i in range(18):
 		var world := Vector2(float((i * 173) % 1100 - 550), float((i * 97) % 600 - 300))
