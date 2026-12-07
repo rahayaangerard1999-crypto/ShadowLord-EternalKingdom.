@@ -1078,6 +1078,10 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	if warning_distance <= 58.0 and attack_warning <= 0.32:
 		draw_arc(p + Vector2(0, 12), 29.0 + warning_pulse * 4.0, 0.0, TAU, 36, Color(1.0, 0.16, 0.24, 0.35 + warning_pulse * 0.5), 3.0, true)
 		draw_line(p + Vector2(-18, 15), p + Vector2(18, 15), Color(1.0, 0.22, 0.28, 0.45 + warning_pulse * 0.4), 2.0, true)
+	elif kind == "dungeon_boss" and int(enemy.get("phase", 1)) >= 2 and int(enemy.get("attack_pattern", 0)) % 2 == 1 and warning_distance <= 320.0 and warning_distance > 70.0 and attack_warning <= 0.42:
+		var radial_color := Color(1.0, 0.18, 0.34, 0.22 + warning_pulse * 0.36)
+		draw_arc(p + Vector2(0, 8), 48.0 + warning_pulse * 15.0, 0.0, TAU, 48, radial_color, 4.0, true)
+		draw_arc(p + Vector2(0, 8), 76.0 + warning_pulse * 22.0, 0.0, TAU, 48, radial_color * Color(1.0, 1.0, 1.0, 0.65), 2.0, true)
 	elif enemy_is_ranged and warning_distance <= (320.0 if kind == "dungeon_boss" else 360.0) and warning_distance > 70.0 and attack_warning <= 0.38:
 		var player_screen := get_viewport_rect().size * 0.5
 		var aim_color := Color(1.0, 0.2, 0.38, 0.24 + warning_pulse * 0.38) if kind == "dungeon_boss" else (Color(0.68, 0.34, 1.0, 0.2 + warning_pulse * 0.35))
