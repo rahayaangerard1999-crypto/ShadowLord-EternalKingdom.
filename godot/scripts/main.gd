@@ -102,7 +102,8 @@ func _handle_movement(delta: float) -> void:
 			hero_facing = 2 if direction.x > 0.0 else 1
 		else:
 			hero_facing = 3 if direction.y < 0.0 else 0
-		player_pos += Vector2(direction.x - direction.y, (direction.x + direction.y) * 0.5) * PLAYER_SPEED * delta
+		# Convert screen-relative input into the isometric world's two axes.
+		player_pos += Vector2(direction.x + direction.y * 2.0, -direction.x + direction.y * 2.0) * PLAYER_SPEED * delta
 		var bound := float(WORLD_RADIUS) * TILE_W * 0.5
 		player_pos.x = clampf(player_pos.x, -bound, bound)
 		player_pos.y = clampf(player_pos.y, -bound * 0.5, bound * 0.5)
@@ -188,13 +189,13 @@ func _attack() -> void:
 func _facing_vector() -> Vector2:
 	match hero_facing:
 		1:
-			return Vector2(-1.0, -0.5).normalized()
+			return Vector2(-1.0, 1.0).normalized()
 		2:
-			return Vector2(1.0, 0.5).normalized()
+			return Vector2(1.0, -1.0).normalized()
 		3:
-			return Vector2(-1.0, 0.5).normalized()
+			return Vector2(-1.0, -1.0).normalized()
 		_:
-			return Vector2(1.0, -0.5).normalized()
+			return Vector2(1.0, 1.0).normalized()
 
 func _check_level_up() -> void:
 	while player_xp >= xp_to_next:
