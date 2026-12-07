@@ -32,7 +32,7 @@ var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
 var vfx: Array[Dictionary] = []
 var loot_drops: Array[Dictionary] = []
-var inventory: Dictionary = {"slime_core": 0, "herb": 0, "dark_essence": 0}
+var inventory: Dictionary = {"slime_core": 0, "herb": 0, "dark_essence": 0, "abyss_seal": 0}
 var save_timer := 0.0
 var bag_open := false
 var specialization_open := false
@@ -41,6 +41,9 @@ var player_invulnerable := 0.0
 var equipment_level := 0
 var equipment_attack := 0
 var summon_cooldown := 0.0
+var dungeon_active := false
+var dungeon_boss_defeated := false
+var dungeon_boss_spawned := false
 var summon_phase := 0.0
 
 func _ready() -> void:
@@ -110,6 +113,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_SPACE:
 			_attack()
 		elif event.keycode == KEY_E:
+			if dungeon_active:
+				_leave_dungeon()
+			elif player_pos.distance_to(Vector2(650.0, 0.0)) <= 100.0:
+				_enter_dungeon()
+			else:
+				_collect_nearby_loot()		elif event.keycode == KEY_E:
 			_collect_nearby_loot()
 		elif event.keycode == KEY_I or event.keycode == KEY_TAB:
 			bag_open = not bag_open
@@ -144,6 +153,29 @@ func _handle_movement(delta: float) -> void:
 		player_pos.x = clampf(player_pos.x, -bound, bound)
 		player_pos.y = clampf(player_pos.y, -bound * 0.5, bound * 0.5)
 
+
+func _enter_dungeon() -> void:
+	if player_level < 10:
+		notice = "Gerbang Abyss terkunci. Minimal level 10."
+		return
+	dungeon_active = true
+	player_pos = Vector2.ZERO
+	loot_drops.clear()
+	enemies.clear()
+	if not dungeon_boss_defeated:
+		enemies.append({"pos": Vector2(0, -190), "kind": "dungeon_boss", "hp": 900, "max_hp": 900, "speed": 42.0, "attack_cd": 1.4, "alive": true, "bob": 0.0, "respawn": 0.0})
+		dungeon_boss_spawned = true
+		notice = "RUANGAN RAJA ABYSS — kalahkan penjaga kuno!"
+	else:
+		notice = "Ruang Raja Abyss telah ditaklukkan."
+
+func _leave_dungeon() -> void:
+	dungeon_active = false
+	player_pos = Vector2(650.0, 0.0)
+	enemies.clear()
+	_spawn_initial_enemies()
+	notice = "Kembali ke Hutan Berbisik."
+
 func _spawn_initial_enemies() -> void:
 	for i in range(9):
 		var angle := TAU * float(i) / 9.0
@@ -173,13 +205,15 @@ func _update_enemies(delta: float) -> void:
 		if distance > 48.0 and distance < 560.0:
 			enemy.pos += offset.normalized() * float(enemy.speed) * delta
 		elif distance <= 48.0 and enemy.attack_cd <= 0.0:
-			var enemy_damage := 6 if enemy.get("kind", "slime") == "slime" else (9 if enemy.get("kind") == "skeleton" else (7 if enemy.get("kind") == "wraith" else 14))
+			var enemy_kind := str(enemy.get("kind", "slime"))
+			var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else (7 if enemy_kind == "wraith" else 14)))
 			if player_invulnerable <= 0.0:
 				player_hp -= maxi(1, enemy_damage - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
 				player_invulnerable = 0.75
 			enemy.attack_cd = 1.15 if enemy.get("kind") != "wraith" else 0.85
 			hit_flash = 0.18
 			if player_hp <= 0:
+				player_hp = _max_player_hp()			if player_hp <= 0:
 				player_hp = _max_player_hp()
 				player_pos = Vector2.ZERO
 				coins = maxi(0, coins - 10)
@@ -213,6 +247,17 @@ func _attack() -> void:
 		_spawn_vfx("impact", enemies[target_index].pos, Color(0.82, 0.56, 1.0), 0.42, 1.0)
 		enemies[target_index].hp = int(enemies[target_index].hp) - (ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus())
 		if int(enemies[target_index].hp) <= 0:
+			if str(enemies[target_index].get("kind", "")) == "dungeon_boss":
+				dungeon_boss_defeated = true
+				enemies[target_index].alive = false
+				loot_drops.append({"pos": enemies[target_index].pos, "kind": "abyss_seal", "life": 9999.0, "bob": 0.0})
+				coins += 250
+				player_xp += 300
+				_check_level_up()
+				_save_player_data()
+				_spawn_vfx("death", enemies[target_index].pos, Color(0.72, 0.18, 1.0), 1.6, 2.8)
+				notice = "RAJA ABYSS TUMBANG! +300 XP, +250 koin. Ambil Segel Abyss!"
+				return
 			enemies[target_index].alive = false
 			enemies[target_index].respawn = 8.0
 			_spawn_vfx("death", enemies[target_index].pos, Color(0.48, 0.16, 0.86), 0.9, 1.8)
@@ -357,9 +402,13 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 				continue
 			var points := PackedVector2Array([p + Vector2(0, -24), p + Vector2(48, 0), p + Vector2(0, 24), p + Vector2(-48, 0)])
 			var variation := float((x + y) & 1) * 0.025
-			draw_colored_polygon(points, Color(0.055, 0.16 + variation, 0.105))
-			draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), Color(0.16, 0.28, 0.19, 0.55), 1.0)
+			var floor_color := Color(0.075, 0.045 + variation, 0.105) if dungeon_active else Color(0.055, 0.16 + variation, 0.105)
+			draw_colored_polygon(points, floor_color)
+			var edge_color := Color(0.30, 0.12, 0.38, 0.55) if dungeon_active else Color(0.16, 0.28, 0.19, 0.55)
+			draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), edge_color, 1.0)
 	# Scattered forest silhouettes for depth.
+	if dungeon_active:
+		return
 	for i in range(18):
 		var world := Vector2(float((i * 173) % 1100 - 550), float((i * 97) % 600 - 300))
 		var p := center + _iso(world - player_pos)
@@ -533,6 +582,11 @@ func _current_region() -> String:
 		return "WHISPERING FOREST: DEEP"
 	return "WHISPERING FOREST"
 
+	if not dungeon_active:
+		var gate_pos := center + _iso(Vector2(650.0, 0.0) - player_pos)
+		draw_circle(gate_pos + Vector2(0, -22), 24.0, Color(0.32, 0.05, 0.48, 0.22))
+		draw_arc(gate_pos + Vector2(0, -22), 22.0, 0.0, TAU, 36, Color(0.72, 0.28, 1.0, 0.9), 3.0)
+		draw_string(ThemeDB.fallback_font, gate_pos + Vector2(-48, -54), "ABYSS GATE", HORIZONTAL_ALIGNMENT_LEFT, 100, 11, Color(0.85, 0.62, 1.0))
 func _draw_hud(viewport_size: Vector2) -> void:
 	draw_rect(Rect2(16, 16, 360, 116), Color(0.025, 0.02, 0.055, 0.92))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 42), "SHADOW LORD: ETERNAL KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.95, 0.82, 0.61))
@@ -542,8 +596,8 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d" % [player_xp, xp_to_next, coins], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
 	draw_rect(Rect2(16, viewport_size.y - 48, viewport_size.x - 32, 32), Color(0.025, 0.02, 0.055, 0.82))
 	draw_string(ThemeDB.fallback_font, Vector2(28, viewport_size.y - 27), notice, HORIZONTAL_ALIGNMENT_LEFT, viewport_size.x - 56, 13, Color(0.88, 0.84, 0.93))
-	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 250, 34), _current_region(), HORIZONTAL_ALIGNMENT_LEFT, 230, 14, Color(0.75, 0.85, 0.72))
-	draw_string(ThemeDB.fallback_font, Vector2(30, 128), "BAG  CORE:%d  HERB:%d  ESSENCE:%d" % [inventory.slime_core, inventory.herb, inventory.dark_essence], HORIZONTAL_ALIGNMENT_LEFT, 330, 12, Color(0.72, 0.68, 0.82))
+	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 250, 34), "RUANG RAJA ABYSS" if dungeon_active else _current_region(), HORIZONTAL_ALIGNMENT_LEFT, 230, 14, Color(0.75, 0.85, 0.72))
+	draw_string(ThemeDB.fallback_font, Vector2(30, 128), "BAG  CORE:%d  HERB:%d  ESSENCE:%d  SEAL:%d" % [inventory.slime_core, inventory.herb, inventory.dark_essence, inventory.abyss_seal], HORIZONTAL_ALIGNMENT_LEFT, 420, 12, Color(0.72, 0.68, 0.82))
 	_draw_touch_controls(viewport_size)
 	if bag_open:
 		_draw_inventory_panel(viewport_size)
