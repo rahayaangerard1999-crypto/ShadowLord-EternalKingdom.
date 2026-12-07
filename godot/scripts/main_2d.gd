@@ -296,7 +296,8 @@ func _attack() -> void:
                 _register_kill(Vector2(e.pos), str(e.kind) == "boss")
     if not hit:
         _spawn_burst(_screen(hero) + Vector2(34, -30), Color("#dceaff"), 5)
-    _save_progress()
+    # Avoid writing the save file on every auto-attack; the 12-second autosave
+    # and _exit_tree() preserve progress without causing repeated disk I/O.
 
 func _cast_skill() -> void:
     if skill_cooldown > 0.0 or mana < 25.0:
