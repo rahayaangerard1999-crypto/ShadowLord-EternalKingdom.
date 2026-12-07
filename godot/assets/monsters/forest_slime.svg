@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="144" viewBox="0 0 160 144">
+<defs>
+ <radialGradient id="body" cx="34%" cy="20%" r="78%"><stop offset="0" stop-color="#c4ffd9"/><stop offset=".22" stop-color="#61f0a1"/><stop offset=".62" stop-color="#159b65"/><stop offset="1" stop-color="#063e36"/></radialGradient>
+ <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d5ffe7" stop-opacity=".9"/><stop offset="1" stop-color="#48d995" stop-opacity="0"/></linearGradient>
+ <radialGradient id="core"><stop stop-color="#d4fff0" stop-opacity=".8"/><stop offset="1" stop-color="#7affc0" stop-opacity="0"/></radialGradient>
+ <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<ellipse cx="80" cy="127" rx="48" ry="9" fill="#020d0b" opacity=".65"/>
+<ellipse cx="80" cy="112" rx="54" ry="17" fill="#18d98b" opacity=".18" filter="url(#glow)"/>
+<path d="M25 104 Q18 90 25 72 Q32 44 56 30 Q76 18 96 27 Q126 33 137 68 Q145 93 131 109 Q116 126 80 126 Q42 126 25 104Z" fill="url(#body)" stroke="#a1ffd0" stroke-width="2.5"/>
+<path d="M29 85 Q37 48 66 36 Q89 25 111 43" fill="none" stroke="url(#rim)" stroke-width="8" stroke-linecap="round"/>
+<ellipse cx="58" cy="56" rx="19" ry="10" fill="#e4fff0" opacity=".28" transform="rotate(-27 58 56)"/>
+<ellipse cx="107" cy="78" rx="18" ry="28" fill="url(#core)" opacity=".72"/>
+<path d="M48 78 Q57 70 66 79" fill="none" stroke="#eafff5" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+<ellipse cx="62" cy="82" rx="5.5" ry="8" fill="#082c28"/><ellipse cx="100" cy="82" rx="5.5" ry="8" fill="#082c28"/>
+<ellipse cx="63" cy="80" rx="1.8" ry="2.5" fill="#fff"/><ellipse cx="101" cy="80" rx="1.8" ry="2.5" fill="#fff"/>
+<path d="M72 98 Q81 105 91 97" fill="none" stroke="#063c31" stroke-width="3" stroke-linecap="round"/>
+<circle cx="43" cy="94" r="5" fill="#a4ffce" opacity=".45"/><circle cx="116" cy="95" r="5" fill="#a4ffce" opacity=".35"/>
+<path d="M42 113 Q80 132 119 112" fill="none" stroke="#d4ffea" stroke-width="2" opacity=".42"/>
+<circle cx="29" cy="65" r="3" fill="#baffdb"/><circle cx="130" cy="57" r="2.5" fill="#baffdb"/>
+</svg>
