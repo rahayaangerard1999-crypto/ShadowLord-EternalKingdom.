@@ -1338,6 +1338,15 @@ func _current_region() -> String:
 	return "WHISPERING FOREST"
 
 func _draw_hud(viewport_size: Vector2) -> void:
+	var player_hp_ratio := float(player_hp) / maxf(1.0, float(_max_player_hp()))
+	if player_hp_ratio <= 0.25:
+		var danger_pulse := 0.22 + 0.18 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012))
+		var danger_color := Color(0.95, 0.08, 0.16, danger_pulse)
+		draw_rect(Rect2(0, 0, viewport_size.x, 7), danger_color)
+		draw_rect(Rect2(0, viewport_size.y - 7, viewport_size.x, 7), danger_color)
+		draw_rect(Rect2(0, 0, 7, viewport_size.y), danger_color)
+		draw_rect(Rect2(viewport_size.x - 7, 0, 7, viewport_size.y), danger_color)
+		draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x * 0.5 - 74, viewport_size.y - 58), "BAHAYA! HP KRITIS", HORIZONTAL_ALIGNMENT_CENTER, 148, 14, Color(1.0, 0.42, 0.48, 0.8 + danger_pulse * 0.5))
 	if not dungeon_active:
 		var center := viewport_size * 0.5
 		var gate_pos := center + _iso(Vector2(650.0, 0.0) - player_pos)
