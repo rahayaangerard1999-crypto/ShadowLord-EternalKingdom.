@@ -839,7 +839,9 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d" % [player_xp, xp_to_next, coins], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
 	draw_rect(Rect2(16, viewport_size.y - 48, viewport_size.x - 32, 32), Color(0.025, 0.02, 0.055, 0.82))
 	draw_string(ThemeDB.fallback_font, Vector2(28, viewport_size.y - 27), notice, HORIZONTAL_ALIGNMENT_LEFT, viewport_size.x - 56, 13, Color(0.88, 0.84, 0.93))
-	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 250, 34), "RUANG RAJA ABYSS" if dungeon_active else _current_region(), HORIZONTAL_ALIGNMENT_LEFT, 230, 14, Color(0.75, 0.85, 0.72))
+	if logo_texture != null:
+		draw_texture_rect(logo_texture, Rect2(Vector2(viewport_size.x - 224, 14), Vector2(204, 102)), false)
+	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 220, 132), "RUANG RAJA ABYSS" if dungeon_active else _current_region(), HORIZONTAL_ALIGNMENT_LEFT, 210, 13, Color(0.85, 0.75, 1.0))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 128), "BAG  CORE:%d  HERB:%d  ESSENCE:%d  SEAL:%d" % [inventory.slime_core, inventory.herb, inventory.dark_essence, inventory.abyss_seal], HORIZONTAL_ALIGNMENT_LEFT, 420, 12, Color(0.72, 0.68, 0.82))
 	_draw_touch_controls(viewport_size)
 	if bag_open:
