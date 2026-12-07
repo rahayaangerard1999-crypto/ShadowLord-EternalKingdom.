@@ -90,7 +90,7 @@ func _build_mobile_controls() -> void:
     _make_action_button(root, "✦", Vector2(-194, -100), _cast_skill, Color("#4a9ee8"))
     _make_action_button(root, "⚔", Vector2(-104, -116), _attack, Color("#a83f55"))
     _make_action_button(root, "✚", Vector2(-194, -188), _use_potion, Color("#3d9b70"))
-    auto_button = _make_action_button(root, "AUTO", Vector2(-104, -204), _toggle_auto_battle, Color("#3d9b70"))
+    auto_button = _make_action_button(root, "AUTO" if auto_battle else "MAN", Vector2(-104, -204), _toggle_auto_battle, Color("#3d9b70"))
     auto_button.add_theme_font_size_override("font_size", 18)
     _build_game_menu(root)
 
