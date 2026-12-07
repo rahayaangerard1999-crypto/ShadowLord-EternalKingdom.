@@ -9,6 +9,9 @@ const SUMMON_TEX: Texture2D = preload("res://assets/2d/spirit_wolf.svg")
 const SLIME_TEX: Texture2D = preload("res://assets/2d/forest_slime.svg")
 const GOBLIN_TEX: Texture2D = preload("res://assets/2d/ash_goblin.svg")
 const WOLF_TEX: Texture2D = preload("res://assets/2d/dusk_wolf.svg")
+const BONE_HUNTER_TEX: Texture2D = preload("res://assets/2d/bone_hunter.svg")
+const EMBER_GOLEM_TEX: Texture2D = preload("res://assets/2d/ember_golem.svg")
+const VOID_REAPER_TEX: Texture2D = preload("res://assets/2d/void_reaper.svg")
 const BOSS_TEX: Texture2D = preload("res://assets/2d/dread_king.svg")
 
 var hero := Vector2(11.0, 11.0)
@@ -58,6 +61,7 @@ func _ready() -> void:
     _load_progress()
     if enemies.is_empty():
         _make_enemies()
+    _ensure_enemy_roster()
     _build_mobile_controls()
     camera_offset = _iso(hero)
     get_viewport().size_changed.connect(queue_redraw)
@@ -69,11 +73,31 @@ func _make_enemies() -> void:
         {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(17,12), "spawn_pos":Vector2(17,12), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0},
         {"name":"Dusk Wolf", "kind":"wolf", "pos":Vector2(7,16), "spawn_pos":Vector2(7,16), "hp":110.0, "max_hp":110.0, "speed":0.38, "damage":7.0, "attack":0.0, "respawn":0.0},
         {"name":"Forest Slime", "kind":"slime", "pos":Vector2(5,7), "spawn_pos":Vector2(5,7), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0, "respawn":0.0},
-        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(19,18), "spawn_pos":Vector2(19,18), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0}
+        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(19,18), "spawn_pos":Vector2(19,18), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0},
+        {"name":"Bone Hunter", "kind":"bone_hunter", "pos":Vector2(3,12), "spawn_pos":Vector2(3,12), "hp":115.0, "max_hp":115.0, "speed":0.28, "damage":9.0, "attack":0.0, "respawn":0.0},
+        {"name":"Ember Golem", "kind":"ember_golem", "pos":Vector2(20,7), "spawn_pos":Vector2(20,7), "hp":210.0, "max_hp":210.0, "speed":0.17, "damage":14.0, "attack":0.0, "respawn":0.0},
+        {"name":"Void Reaper", "kind":"void_reaper", "pos":Vector2(12,21), "spawn_pos":Vector2(12,21), "hp":175.0, "max_hp":175.0, "speed":0.36, "damage":12.0, "attack":0.0, "respawn":0.0}
     ]
     if kills >= 10 and not boss_defeated:
         boss_spawned = false
         _spawn_boss()
+
+func _ensure_enemy_roster() -> void:
+    if dungeon_active:
+        return
+    var required := [
+        {"name":"Bone Hunter", "kind":"bone_hunter", "pos":Vector2(3,12), "spawn_pos":Vector2(3,12), "hp":115.0, "max_hp":115.0, "speed":0.28, "damage":9.0, "attack":0.0, "respawn":0.0},
+        {"name":"Ember Golem", "kind":"ember_golem", "pos":Vector2(20,7), "spawn_pos":Vector2(20,7), "hp":210.0, "max_hp":210.0, "speed":0.17, "damage":14.0, "attack":0.0, "respawn":0.0},
+        {"name":"Void Reaper", "kind":"void_reaper", "pos":Vector2(12,21), "spawn_pos":Vector2(12,21), "hp":175.0, "max_hp":175.0, "speed":0.36, "damage":12.0, "attack":0.0, "respawn":0.0}
+    ]
+    for definition in required:
+        var already_present := false
+        for enemy in enemies:
+            if str(enemy.get("kind", "")) == str(definition.kind):
+                already_present = true
+                break
+        if not already_present:
+            enemies.append(definition.duplicate(true))
 
 func _build_mobile_controls() -> void:
     hud_layer = CanvasLayer.new()
@@ -508,6 +532,15 @@ func _draw_enemy(p: Vector2, e: Dictionary) -> void:
         "wolf":
             tex=WOLF_TEX
             size=Vector2(122,96)
+        "bone_hunter":
+            tex=BONE_HUNTER_TEX
+            size=Vector2(112,128)
+        "ember_golem":
+            tex=EMBER_GOLEM_TEX
+            size=Vector2(132,138)
+        "void_reaper":
+            tex=VOID_REAPER_TEX
+            size=Vector2(132,150)
         "boss", "dungeon_elite":
             tex=BOSS_TEX
             size=Vector2(166,186)
@@ -761,7 +794,7 @@ func _spawn_dungeon_wave() -> void:
     var count := 2 + dungeon_wave
     for i in range(count):
         var elite := dungeon_wave == 3 and i == 0
-        var kinds := ["slime", "goblin", "wolf"]
+        var kinds := ["slime", "goblin", "wolf", "bone_hunter", "ember_golem", "void_reaper"]
         var kind: String = "dungeon_elite" if elite else str(kinds[(i + dungeon_wave) % kinds.size()])
         var spawn_pos := hero + Vector2(randf_range(-5.0, 5.0), randf_range(-5.0, 5.0))
         spawn_pos.x = clampf(spawn_pos.x, 2.0, MAP_SIZE - 3.0)
