@@ -180,7 +180,7 @@ func _update_enemies(delta: float) -> void:
 			enemy.attack_cd = 1.15 if enemy.get("kind") != "wraith" else 0.85
 			hit_flash = 0.18
 			if player_hp <= 0:
-				player_hp = PLAYER_MAX_HP + (20 if specialization == 2 else (15 if specialization == 4 else 0))
+				player_hp = _max_player_hp()
 				player_pos = Vector2.ZERO
 				coins = maxi(0, coins - 10)
 				_save_player_data()
@@ -243,6 +243,9 @@ func _specialization_damage_bonus() -> int:
 		5: return 6
 		6: return 9
 	return 0
+
+func _max_player_hp() -> int:
+	return PLAYER_MAX_HP + (20 if specialization == 2 else (15 if specialization == 4 else 0))
 
 func _upgrade_equipment() -> void:
 	var cost_coins := 40 + equipment_level * 35
@@ -316,7 +319,7 @@ func _check_level_up() -> void:
 		player_xp -= xp_to_next
 		player_level += 1
 		xp_to_next = int(float(xp_to_next) * 1.35)
-		player_hp = PLAYER_MAX_HP
+		player_hp = _max_player_hp()
 		notice = "LEVEL UP! Sekarang level %d." % player_level
 
 func _draw() -> void:
@@ -526,7 +529,7 @@ func _current_region() -> String:
 func _draw_hud(viewport_size: Vector2) -> void:
 	draw_rect(Rect2(16, 16, 360, 116), Color(0.025, 0.02, 0.055, 0.92))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 42), "SHADOW LORD: ETERNAL KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.95, 0.82, 0.61))
-	draw_string(ThemeDB.fallback_font, Vector2(30, 68), "LEVEL %d     HP %d/%d     %s" % [player_level, player_hp, PLAYER_MAX_HP + (20 if specialization == 2 else (15 if specialization == 4 else 0)), _specialization_name(specialization)], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.92, 0.83, 0.92))
+	draw_string(ThemeDB.fallback_font, Vector2(30, 68), "LEVEL %d     HP %d/%d     %s" % [player_level, player_hp, _max_player_hp(), _specialization_name(specialization)], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.92, 0.83, 0.92))
 	draw_rect(Rect2(30, 78, 210, 8), Color(0.12, 0.08, 0.12))
 	draw_rect(Rect2(30, 78, 210.0 * float(player_xp) / float(xp_to_next), 8), Color(0.56, 0.32, 0.86))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d" % [player_xp, xp_to_next, coins], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
