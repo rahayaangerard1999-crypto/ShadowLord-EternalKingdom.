@@ -25,6 +25,7 @@ var enemies: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var touch_move_id := -1
 var hero_atlas: Texture2D
+var slime_texture: Texture2D
 var hero_facing := 0 # 0 front, 1 left, 2 right, 3 back
 var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
@@ -37,6 +38,8 @@ func _ready() -> void:
 	rng.randomize()
 	if ResourceLoader.exists("res://assets/characters/hero_directions.png"):
 		hero_atlas = load("res://assets/characters/hero_directions.png") as Texture2D
+	if ResourceLoader.exists("res://assets/monsters/forest_slime.svg"):
+		slime_texture = load("res://assets/monsters/forest_slime.svg") as Texture2D
 	_load_player_data()
 	_spawn_initial_enemies()
 	queue_redraw()
@@ -122,6 +125,7 @@ func _update_enemies(delta: float) -> void:
 				enemy.pos = player_pos + Vector2(rng.randf_range(-420.0, 420.0), rng.randf_range(-240.0, 240.0))
 			continue
 		enemy.attack_cd = maxf(0.0, float(enemy.attack_cd) - delta)
+		enemy.bob = fposmod(float(enemy.bob) + delta * 2.8, TAU)
 		var offset: Vector2 = player_pos - enemy.pos
 		var distance := offset.length()
 		if distance > 48.0 and distance < 560.0:
@@ -143,7 +147,7 @@ func _attack() -> void:
 	attack_flash = 0.28
 	var facing := _facing_vector()
 	var slash_pos := player_pos + facing * 34.0
-	_spawn_vfx("slash", slash_pos, Color(0.72, 0.35, 1.0), 0.34, 1.0, facing)
+	_spawn_vfx("slash", slash_pos, Color(0.72, 0.35, 1.0), 0.34, 1.0, _iso(facing).normalized())
 	var target_index := -1
 	var best_distance := ATTACK_RANGE
 	for i in range(enemies.size()):
@@ -243,9 +247,7 @@ func _draw_player(center: Vector2) -> void:
 		var source := Rect2(Vector2((hero_facing % 2) * 80, int(hero_facing / 2) * 92), Vector2(80, 92))
 		var destination := Rect2(center + Vector2(-66, -142), Vector2(132, 154))
 		if hit_flash > 0.0:
-			draw_set_transform(center, 0.0, Vector2.ONE)
-			draw_texture_rect_region(hero_atlas, destination, source, Color(1.0, 0.45, 0.55, 1.0))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			draw_texture_rect_region(hero_atlas, destination, source, Color(1.0, 0.58, 0.62, 1.0))
 		else:
 			draw_texture_rect_region(hero_atlas, destination, source)
 	else:
@@ -266,13 +268,21 @@ func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
 	draw_colored_polygon(points, color)
 
 func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
-	_draw_ellipse(screen_pos + Vector2(0, 9), Vector2(18, 7), Color(0.01, 0.025, 0.02, 0.55))
-	draw_colored_polygon(PackedVector2Array([screen_pos + Vector2(-19, 2), screen_pos + Vector2(-13, -15), screen_pos + Vector2(0, -22), screen_pos + Vector2(14, -14), screen_pos + Vector2(19, 2), screen_pos + Vector2(12, 10), screen_pos + Vector2(-12, 10)]), Color(0.18, 0.72, 0.43))
-	draw_circle(screen_pos + Vector2(-6, -7), 2.5, Color(0.025, 0.06, 0.04))
-	draw_circle(screen_pos + Vector2(6, -7), 2.5, Color(0.025, 0.06, 0.04))
+	var bob_offset := sin(float(enemy.bob)) * 3.5
+	var p := screen_pos + Vector2(0, bob_offset)
+	_draw_ellipse(p + Vector2(0, 12), Vector2(25, 8), Color(0.01, 0.025, 0.02, 0.58))
+	if slime_texture != null:
+		draw_texture_rect(slime_texture, Rect2(p + Vector2(-48, -58), Vector2(96, 86)), false)
+	else:
+		# Fallback silhouette if the imported SVG texture is unavailable.
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-23, 4), p + Vector2(-17, -20), p + Vector2(0, -29), p + Vector2(18, -19), p + Vector2(23, 4), p + Vector2(13, 13), p + Vector2(-14, 13)]), Color(0.12, 0.66, 0.38))
+		draw_circle(p + Vector2(-7, -7), 3.0, Color(0.02, 0.06, 0.04))
+		draw_circle(p + Vector2(7, -7), 3.0, Color(0.02, 0.06, 0.04))
 	var hp_ratio := clampf(float(enemy.hp) / float(enemy.max_hp), 0.0, 1.0)
-	draw_rect(Rect2(screen_pos + Vector2(-18, -31), Vector2(36, 4)), Color(0.08, 0.04, 0.04))
-	draw_rect(Rect2(screen_pos + Vector2(-18, -31), Vector2(36 * hp_ratio, 4)), Color(0.86, 0.22, 0.2))
+	var bar_pos := p + Vector2(-22, -45)
+	draw_rect(Rect2(bar_pos, Vector2(44, 5)), Color(0.035, 0.018, 0.035, 0.9))
+	draw_rect(Rect2(bar_pos, Vector2(44 * hp_ratio, 5)), Color(0.92, 0.25, 0.29))
+	draw_rect(Rect2(bar_pos, Vector2(44, 5)), Color(0.95, 0.78, 0.9, 0.5), false, 1.0)
 
 
 func _update_loot(delta: float) -> void:
@@ -344,8 +354,9 @@ func _draw_vfx(center: Vector2) -> void:
 		tint.a = ratio
 		var kind: String = fx.kind
 		if kind == "slash":
-			draw_arc(p, 48.0 * (1.2 - ratio * 0.2), -1.35, 1.1, 28, tint, 7.0 * ratio, true)
-			draw_arc(p, 38.0, -1.2, 0.85, 22, Color(1.0, 0.88, 1.0, ratio * 0.9), 2.0, true)
+			var slash_angle := float(fx.get("angle", 0.0))
+			draw_arc(p, 48.0 * (1.2 - ratio * 0.2), slash_angle - 1.15, slash_angle + 1.15, 28, tint, 7.0 * ratio, true)
+			draw_arc(p, 38.0, slash_angle - 0.92, slash_angle + 0.92, 22, Color(1.0, 0.88, 1.0, ratio * 0.9), 2.0, true)
 		elif kind == "death":
 			draw_circle(p, 13.0 * (1.0 - ratio) + 2.0, Color(tint.r, tint.g, tint.b, ratio * 0.18))
 			draw_arc(p, 24.0 + (1.0 - ratio) * 34.0, 0.0, TAU, 36, tint, 2.2 * ratio, true)
