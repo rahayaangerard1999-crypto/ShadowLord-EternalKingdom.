@@ -397,7 +397,7 @@ func _enter_dungeon() -> void:
 	enemies.clear()
 	enemy_projectiles.clear()
 	if not dungeon_boss_defeated:
-		enemies.append({"pos": Vector2(0, -190), "kind": "dungeon_boss", "hp": 900, "max_hp": 900, "speed": 42.0, "attack_cd": 1.4, "attack_pattern": 0, "alive": true, "bob": 0.0, "respawn": 0.0})
+		enemies.append({"pos": Vector2(0, -190), "kind": "dungeon_boss", "hp": 900, "max_hp": 900, "speed": 42.0, "attack_cd": 1.4, "attack_pattern": 0, "phase": 1, "alive": true, "bob": 0.0, "respawn": 0.0})
 		dungeon_boss_spawned = true
 		notice = "RUANGAN RAJA ABYSS — kalahkan penjaga kuno!"
 	else:
@@ -447,6 +447,13 @@ func _update_enemies(delta: float) -> void:
 		if enemy_kind == "dungeon_boss" and distance <= 320.0 and distance > 70.0 and enemy.attack_cd <= 0.0:
 			var boss_hp_ratio := float(enemy.hp) / float(enemy.max_hp)
 			var boss_phase := 3 if boss_hp_ratio <= 0.30 else (2 if boss_hp_ratio <= 0.65 else 1)
+			var previous_phase := int(enemy.get("phase", 1))
+			if boss_phase > previous_phase:
+				enemy.phase = boss_phase
+				var phase_color := Color(1.0, 0.12, 0.28) if boss_phase == 3 else Color(0.76, 0.22, 1.0)
+				_spawn_vfx("death", enemy.pos, phase_color, 1.0, 1.8)
+				_spawn_combat_text("ABYSS KING — PHASE %d" % boss_phase, enemy.pos + Vector2(0, -82), phase_color)
+				notice = "ABYSS KING MEMASUKI FASE %d! Serangannya semakin ganas." % boss_phase
 			var burst_count := 6 if boss_phase == 3 else (4 if boss_phase == 2 else 3)
 			var spread_angle := 0.16 if boss_phase == 3 else (0.24 if boss_phase == 2 else 0.22)
 			var projectile_speed := 305.0 if boss_phase == 3 else (265.0 if boss_phase == 2 else 235.0)
