@@ -34,6 +34,7 @@ var vfx: Array[Dictionary] = []
 var loot_drops: Array[Dictionary] = []
 var inventory: Dictionary = {"slime_core": 0, "herb": 0, "dark_essence": 0}
 var save_timer := 0.0
+var bag_open := false
 
 func _ready() -> void:
 	rng.randomize()
@@ -69,8 +70,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				touch_move_id = event.index
 				touch_origin = event.position
 				touch_vector = Vector2.ZERO
-			elif event.position.x > size.x * 0.55 and event.position.y < size.y * 0.42:
-				_collect_nearby_loot()
+			elif event.position.x > size.x - 120.0 and event.position.y < 104.0:
+				bag_open = not bag_open
+			elif bag_open:
+				bag_open = false
+				queue_redraw()
 			elif event.position.x > size.x * 0.55 and event.position.y > size.y * 0.48:
 				_attack()
 		elif event.index == touch_move_id:
@@ -83,6 +87,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_attack()
 		elif event.keycode == KEY_E:
 			_collect_nearby_loot()
+		elif event.keycode == KEY_I or event.keycode == KEY_TAB:
+			bag_open = not bag_open
 
 func _handle_movement(delta: float) -> void:
 	var direction := touch_vector
@@ -386,6 +392,30 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 250, 34), "WHISPERING FOREST", HORIZONTAL_ALIGNMENT_LEFT, 230, 14, Color(0.75, 0.85, 0.72))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 128), "BAG  CORE:%d  HERB:%d  ESSENCE:%d" % [inventory.slime_core, inventory.herb, inventory.dark_essence], HORIZONTAL_ALIGNMENT_LEFT, 330, 12, Color(0.72, 0.68, 0.82))
 	_draw_touch_controls(viewport_size)
+	if bag_open:
+		_draw_inventory_panel(viewport_size)
+
+func _draw_inventory_panel(viewport_size: Vector2) -> void:
+	var panel_size := Vector2(340.0, 300.0)
+	var panel := Rect2((viewport_size - panel_size) * 0.5, panel_size)
+	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.005, 0.004, 0.012, 0.58))
+	draw_rect(panel, Color(0.035, 0.025, 0.065, 0.98))
+	draw_rect(panel, Color(0.58, 0.39, 0.78, 0.95), false, 2.0)
+	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 34), "INVENTORY / TAS", HORIZONTAL_ALIGNMENT_LEFT, 280, 22, Color(0.96, 0.83, 0.62))
+	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 66), "Material hasil berburu", HORIZONTAL_ALIGNMENT_LEFT, 280, 14, Color(0.75, 0.7, 0.84))
+	var rows := [
+		["Slime Core", int(inventory.get("slime_core", 0)), Color(0.45, 0.9, 0.95)],
+		["Herb", int(inventory.get("herb", 0)), Color(0.55, 0.95, 0.62)],
+		["Dark Essence", int(inventory.get("dark_essence", 0)), Color(0.83, 0.55, 1.0)]
+	]
+	for i in range(rows.size()):
+		var y := panel.position.y + 108.0 + float(i) * 48.0
+		var row := Rect2(panel.position + Vector2(16, 84 + i * 48), Vector2(panel_size.x - 32, 40))
+		draw_rect(row, Color(0.11, 0.075, 0.15, 0.95))
+		draw_circle(Vector2(row.position.x + 22, row.position.y + 20), 7.0, rows[i][2])
+		draw_string(ThemeDB.fallback_font, Vector2(row.position.x + 42, y + 15), str(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, 190, 16, Color(0.91, 0.88, 0.95))
+		draw_string(ThemeDB.fallback_font, Vector2(row.position.x + row.size.x - 48, y + 15), "x%d" % int(rows[i][1]), HORIZONTAL_ALIGNMENT_RIGHT, 32, 16, Color(0.96, 0.83, 0.62))
+	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 276), "Tekan I / TAB atau tombol BAG untuk menutup", HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color(0.7, 0.64, 0.78))
 
 func _draw_touch_controls(viewport_size: Vector2) -> void:
 	var left := Vector2(88, viewport_size.y - 126)
@@ -398,6 +428,6 @@ func _draw_touch_controls(viewport_size: Vector2) -> void:
 	draw_arc(right, 48.0, 0.0, TAU, 48, Color(1.0, 0.65, 0.62, 0.75), 3.0)
 	draw_string(ThemeDB.fallback_font, right + Vector2(-19, 6), "ATK", HORIZONTAL_ALIGNMENT_LEFT, 42, 17, Color(1.0, 0.91, 0.86))
 	var bag_button := Rect2(viewport_size.x - 108, 54, 88, 34)
-	draw_rect(bag_button, Color(0.12, 0.08, 0.2, 0.78))
-	draw_rect(bag_button, Color(0.72, 0.55, 0.9, 0.7), false, 1.5)
-	draw_string(ThemeDB.fallback_font, Vector2(bag_button.position.x + 15, bag_button.position.y + 22), "LOOT", HORIZONTAL_ALIGNMENT_LEFT, 60, 14, Color(0.94, 0.87, 1.0))
+	draw_rect(bag_button, Color(0.18, 0.1, 0.28, 0.9) if bag_open else Color(0.12, 0.08, 0.2, 0.78))
+	draw_rect(bag_button, Color(0.82, 0.63, 1.0, 0.9), false, 1.5)
+	draw_string(ThemeDB.fallback_font, Vector2(bag_button.position.x + 15, bag_button.position.y + 22), "BAG", HORIZONTAL_ALIGNMENT_LEFT, 60, 14, Color(0.94, 0.87, 1.0))
