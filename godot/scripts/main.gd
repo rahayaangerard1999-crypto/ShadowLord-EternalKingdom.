@@ -734,8 +734,10 @@ func _draw() -> void:
 	for drop in loot_drops:
 			var p: Vector2 = center + _iso(drop.pos - player_pos) + Vector2(0, -10 + sin(Time.get_ticks_msec() * 0.004 + float(drop.bob)) * 3.0)
 			var item_texture: Texture2D = essence_texture if drop.kind == "dark_essence" or drop.kind == "abyss_seal" else coin_texture
-			if drop.kind == "herb":
+			if drop.kind == "herb" or drop.kind == "health_potion":
 				item_texture = health_potion_texture
+			elif drop.kind == "gear":
+				item_texture = sword_texture
 			if item_texture != null:
 				draw_texture_rect(item_texture, Rect2(p - Vector2(13, 17), Vector2(26, 30)), false)
 			else:
