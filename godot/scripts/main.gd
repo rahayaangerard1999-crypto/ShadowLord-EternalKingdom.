@@ -1159,11 +1159,11 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 		if kind == "dungeon_boss":
 			draw_circle(p + Vector2(0, -35), 76.0, Color(0.48, 0.08, 0.72, 0.16))
 		var sprite_rect := Rect2(p - Vector2(sprite_size.x * 0.5, sprite_size.y - 12.0), sprite_size)
+		var enemy_modulate := Color(1.8, 1.45, 1.8, 1.0) if float(enemy.get("hit_flash", 0.0)) > 0.0 else Color.WHITE
 		if kind == "ashen_wyvern" and character_texture == wyvern_texture:
 			var frame := int(Time.get_ticks_msec() / 240) % 4
-			draw_texture_rect_region(character_texture, sprite_rect, Rect2(frame * 128, 0, 128, 128), Color.WHITE, false, false)
+			draw_texture_rect_region(character_texture, sprite_rect, Rect2(frame * 128, 0, 128, 128), enemy_modulate, false, false)
 		else:
-			var enemy_modulate := Color(1.8, 1.45, 1.8, 1.0) if float(enemy.get("hit_flash", 0.0)) > 0.0 else Color.WHITE
 			draw_texture_rect(character_texture, sprite_rect, false, enemy_modulate)
 	else:
 		draw_circle(p + Vector2(0, -26), 26.0, Color(0.35, 0.035, 0.48, 0.25))
