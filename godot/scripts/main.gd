@@ -240,6 +240,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag and event.index == touch_move_id:
 		touch_vector = (event.position - touch_origin).limit_length(62.0) / 62.0
 	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			pause_open = not pause_open
+			if pause_open:
+				bag_open = false
+				specialization_open = false
+				_save_player_data()
+			return
+		if pause_open:
+			return
 		if event.keycode == KEY_SPACE:
 			_attack()
 		elif event.keycode == KEY_Q:
@@ -913,6 +922,13 @@ func _collect_nearby_loot() -> void:
 
 func _save_player_data() -> void:
 	var config := ConfigFile.new()
+	# Save a safe overworld checkpoint; never persist a temporary dungeon position.
+	var checkpoint := player_pos
+	if dungeon_active:
+		checkpoint = Vector2(650.0, 0.0)
+	config.set_value("player", "world_x", checkpoint.x)
+	config.set_value("player", "world_y", checkpoint.y)
+	config.set_value("player", "hp", player_hp)
 	config.set_value("player", "level", player_level)
 	config.set_value("player", "xp", player_xp)
 	config.set_value("player", "xp_to_next", xp_to_next)
@@ -929,6 +945,11 @@ func _load_player_data() -> void:
 	if config.load("user://shadow_lord_player.cfg") != OK:
 		return
 	dungeon_boss_defeated = bool(config.get_value("progress", "dungeon_boss_defeated", false))
+	var saved_x := float(config.get_value("player", "world_x", 0.0))
+	var saved_y := float(config.get_value("player", "world_y", 0.0))
+	var world_bound := float(WORLD_RADIUS) * TILE_W * 0.5
+	player_pos = Vector2(clampf(saved_x, -world_bound, world_bound), clampf(saved_y, -world_bound * 0.5, world_bound * 0.5))
+	player_hp = clampi(int(config.get_value("player", "hp", PLAYER_MAX_HP)), 1, _max_player_hp())
 	player_level = maxi(1, int(config.get_value("player", "level", 1)))
 	player_xp = maxi(0, int(config.get_value("player", "xp", 0)))
 	xp_to_next = maxi(100, int(config.get_value("player", "xp_to_next", 100)))
