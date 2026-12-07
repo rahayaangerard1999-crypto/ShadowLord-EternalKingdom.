@@ -327,6 +327,7 @@ func _is_nakama_exception(value: Variant) -> bool:
 
 
 func leave_realtime_world() -> void:
+    await leave_online_guild_chat()
     if not _global_channel_id.is_empty() and _nakama_socket != null:
         await _nakama_socket.leave_chat_async(_global_channel_id)
         _global_channel_id = ""
@@ -644,6 +645,8 @@ func join_online_guild_chat() -> void:
         return
     if not _guild_channel_id.is_empty():
         return
+    if not _nakama_socket.received_channel_message.is_connected(_on_guild_chat_message):
+        _nakama_socket.received_channel_message.connect(_on_guild_chat_message)
     var result: Variant = await _nakama_socket.join_chat_async(_active_guild_id, 2, true, false)
     if _is_nakama_exception(result):
         guild_chat_action_result.emit("Gagal masuk chat guild: " + str(result.get_exception()))
