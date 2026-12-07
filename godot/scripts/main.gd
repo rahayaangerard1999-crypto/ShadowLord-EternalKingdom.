@@ -507,6 +507,19 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 			var chest_screen := center + _iso(world_pos - player_pos)
 			if chest_screen.distance_to(center) < 760.0:
 				draw_texture_rect(dungeon_chest_texture, Rect2(chest_screen - Vector2(38, 42), Vector2(76, 58)), false)
+		var obelisk_positions := [Vector2(-420, -250), Vector2(420, -250), Vector2(-420, 250), Vector2(420, 250)]
+		for world_pos in obelisk_positions:
+			var obelisk_screen := center + _iso(world_pos - player_pos)
+			if obelisk_screen.distance_to(center) < 760.0:
+				draw_texture_rect(obelisk_texture, Rect2(obelisk_screen - Vector2(30, 70), Vector2(60, 98)), false)
+		var bone_positions := [Vector2(-340, 60), Vector2(340, -60), Vector2(0, 330)]
+		for world_pos in bone_positions:
+			var bone_screen := center + _iso(world_pos - player_pos)
+			if bone_screen.distance_to(center) < 760.0:
+				draw_texture_rect(bone_pile_texture, Rect2(bone_screen - Vector2(38, 26), Vector2(76, 52)), false)
+		var arch_screen := center + _iso(Vector2(0, -420) - player_pos)
+		if arch_screen.distance_to(center) < 760.0:
+			draw_texture_rect(ruined_arch_texture, Rect2(arch_screen - Vector2(90, 82), Vector2(180, 164)), false)
 		var gate_pos := center + _iso(Vector2(0, -420) - player_pos)
 		if gate_pos.distance_to(center) < 760.0:
 			draw_texture_rect(dungeon_gate_texture, Rect2(gate_pos - Vector2(88, 190), Vector2(176, 198)), false)
