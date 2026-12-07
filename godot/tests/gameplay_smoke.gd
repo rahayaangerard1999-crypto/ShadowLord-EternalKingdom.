@@ -13,6 +13,20 @@ func _run_gameplay_checks() -> void:
     root.add_child(game)
     await process_frame
 
+    var roster: Array = game.get("enemies")
+    var required_kinds := ["bone_hunter", "ember_golem", "void_reaper"]
+    for required_kind in required_kinds:
+        var found := false
+        for enemy in roster:
+            if str(enemy.get("kind", "")) == required_kind:
+                found = true
+                break
+        if not found:
+            push_error("Gameplay test: missing new monster type " + required_kind)
+            game.free()
+            quit(1)
+            return
+
     var start_position: Vector2 = game.get("hero")
     await create_timer(2.5).timeout
     if Vector2(game.get("hero")).distance_to(start_position) < 0.25:
@@ -47,6 +61,6 @@ func _run_gameplay_checks() -> void:
         quit(1)
         return
 
-    print("GAMEPLAY_SMOKE_OK: auto movement, combat, toggle, and persistence passed.")
+    print("GAMEPLAY_SMOKE_OK: monster roster, auto movement, combat, toggle, and persistence passed.")
     game.free()
     quit(0)
