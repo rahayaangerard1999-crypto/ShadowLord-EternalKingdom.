@@ -35,6 +35,7 @@ var loot_drops: Array[Dictionary] = []
 var inventory: Dictionary = {"slime_core": 0, "herb": 0, "dark_essence": 0}
 var save_timer := 0.0
 var bag_open := false
+var specialization_open := false
 var specialization := 0
 var equipment_level := 0
 var equipment_attack := 0
@@ -72,15 +73,30 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var size := get_viewport_rect().size
-			if event.position.x < size.x * 0.48 and event.position.y > size.y * 0.48:
+			if event.position.x > size.x - 120.0 and event.position.y < 104.0:
+				bag_open = not bag_open
+				specialization_open = false
+			elif player_level >= 20 and event.position.x > size.x - 230.0 and event.position.x <= size.x - 124.0 and event.position.y < 104.0:
+				specialization_open = not specialization_open
+				bag_open = false
+			elif specialization_open:
+				var panel_top := size.y * 0.5 - 150.0
+				var panel_left := size.x * 0.5 - 160.0
+				if event.position.x >= panel_left and event.position.x <= panel_left + 320.0 and event.position.y >= panel_top + 78.0 and event.position.y < panel_top + 258.0:
+					var choice := int((event.position.y - panel_top - 78.0) / 30.0) + 1
+					if choice >= 1 and choice <= 6:
+						specialization = choice
+						notice = "Spesialisasi: " + _specialization_name(specialization)
+						_save_player_data()
+					specialization_open = false
+				else:
+					specialization_open = false
+			elif event.position.x > size.x - 150.0 and event.position.y > size.y - 220.0 and event.position.y < size.y - 165.0:
+				_collect_nearby_loot()
+			elif event.position.x < size.x * 0.48 and event.position.y > size.y * 0.48:
 				touch_move_id = event.index
 				touch_origin = event.position
 				touch_vector = Vector2.ZERO
-			elif event.position.x > size.x - 120.0 and event.position.y < 104.0:
-				bag_open = not bag_open
-			elif bag_open:
-				bag_open = false
-				queue_redraw()
 			elif event.position.x > size.x * 0.55 and event.position.y > size.y * 0.48:
 				_attack()
 		elif event.index == touch_move_id:
@@ -200,12 +216,16 @@ func _attack() -> void:
 			loot_drops.append({"pos": enemies[target_index].pos, "kind": drop_type, "life": 45.0, "bob": rng.randf_range(0.0, TAU)})
 			player_xp += 25
 			_save_player_data()
-			notice = "Slime dikalahkan! +25 XP dan koin."
+			notice = "%s dikalahkan! +25 XP dan koin." % _enemy_display_name(enemies[target_index])
 			_check_level_up()
 		else:
-			notice = "Serangan mengenai Slime."
+			notice = "Serangan mengenai %s." % _enemy_display_name(enemies[target_index])
 	else:
 		notice = "Tidak ada monster di depan. Putar arah lalu serang."
+
+func _enemy_display_name(enemy: Dictionary) -> String:
+	var names := {"slime": "Forest Slime", "skeleton": "Skeleton", "wraith": "Wraith", "brute": "Brute"}
+	return str(names.get(str(enemy.get("kind", "slime")), "Monster"))
 
 func _specialization_name(id: int) -> String:
 	var names := ["Belum dipilih", "Soul Reaper", "Bone Sovereign", "Wraith Caller", "Grave Oracle", "Abyss Weaver", "Death Knight"]
@@ -488,6 +508,8 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	_draw_touch_controls(viewport_size)
 	if bag_open:
 		_draw_inventory_panel(viewport_size)
+	if specialization_open:
+		_draw_specialization_panel(viewport_size)
 
 func _draw_inventory_panel(viewport_size: Vector2) -> void:
 	var panel_size := Vector2(340.0, 300.0)
@@ -511,6 +533,18 @@ func _draw_inventory_panel(viewport_size: Vector2) -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(row.position.x + row.size.x - 48, y + 15), "x%d" % int(rows[i][1]), HORIZONTAL_ALIGNMENT_RIGHT, 32, 16, Color(0.96, 0.83, 0.62))
 	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 276), "Tekan I / TAB atau tombol BAG untuk menutup", HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color(0.7, 0.64, 0.78))
 
+func _draw_specialization_panel(viewport_size: Vector2) -> void:
+	var panel := Rect2(viewport_size * 0.5 - Vector2(160, 150), Vector2(320, 300))
+	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.005, 0.004, 0.012, 0.68))
+	draw_rect(panel, Color(0.035, 0.025, 0.065, 0.99))
+	draw_rect(panel, Color(0.62, 0.43, 0.86), false, 2.0)
+	draw_string(ThemeDB.fallback_font, panel.position + Vector2(18, 34), "PILIH SPESIALISASI", HORIZONTAL_ALIGNMENT_LEFT, 285, 19, Color(0.96, 0.83, 0.62))
+	for i in range(6):
+		var row := Rect2(panel.position + Vector2(12, 78 + i * 30), Vector2(296, 26))
+		draw_rect(row, Color(0.19, 0.12, 0.25) if specialization == i + 1 else Color(0.09, 0.065, 0.13))
+		draw_string(ThemeDB.fallback_font, row.position + Vector2(10, 18), "%d. %s" % [i + 1, _specialization_name(i + 1)], HORIZONTAL_ALIGNMENT_LEFT, 270, 14, Color(0.94, 0.88, 1.0))
+	draw_string(ThemeDB.fallback_font, panel.position + Vector2(18, 286), "Pilihan permanen untuk karakter ini", HORIZONTAL_ALIGNMENT_LEFT, 285, 12, Color(0.75, 0.68, 0.82))
+
 func _draw_touch_controls(viewport_size: Vector2) -> void:
 	var left := Vector2(88, viewport_size.y - 126)
 	var right := Vector2(viewport_size.x - 88, viewport_size.y - 126)
@@ -525,3 +559,12 @@ func _draw_touch_controls(viewport_size: Vector2) -> void:
 	draw_rect(bag_button, Color(0.18, 0.1, 0.28, 0.9) if bag_open else Color(0.12, 0.08, 0.2, 0.78))
 	draw_rect(bag_button, Color(0.82, 0.63, 1.0, 0.9), false, 1.5)
 	draw_string(ThemeDB.fallback_font, Vector2(bag_button.position.x + 15, bag_button.position.y + 22), "BAG", HORIZONTAL_ALIGNMENT_LEFT, 60, 14, Color(0.94, 0.87, 1.0))
+	if player_level >= 20:
+		var spec_button := Rect2(viewport_size.x - 222, 54, 96, 34)
+		draw_rect(spec_button, Color(0.2, 0.1, 0.29, 0.9))
+		draw_rect(spec_button, Color(0.76, 0.58, 0.95), false, 1.5)
+		draw_string(ThemeDB.fallback_font, spec_button.position + Vector2(9, 22), "CLASS", HORIZONTAL_ALIGNMENT_LEFT, 80, 13, Color(0.96, 0.9, 1.0))
+	var loot_button := Rect2(viewport_size.x - 148, viewport_size.y - 214, 120, 38)
+	draw_rect(loot_button, Color(0.12, 0.25, 0.16, 0.9))
+	draw_rect(loot_button, Color(0.55, 0.88, 0.62, 0.85), false, 1.5)
+	draw_string(ThemeDB.fallback_font, loot_button.position + Vector2(28, 24), "LOOT", HORIZONTAL_ALIGNMENT_LEFT, 70, 15, Color(0.9, 1.0, 0.9))
