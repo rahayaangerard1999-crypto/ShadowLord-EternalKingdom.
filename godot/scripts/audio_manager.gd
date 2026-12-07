@@ -11,6 +11,12 @@ var _success_stream: AudioStreamWAV
 var _combat_stream: AudioStreamWAV
 
 func _ready() -> void:
+    # Headless CI has no audio device. Avoid creating playback objects there;
+    # Android and desktop builds still initialize the full procedural audio.
+    if DisplayServer.get_name() == "headless":
+        music_enabled = false
+        sfx_enabled = false
+        return
     _music_player = AudioStreamPlayer.new()
     _music_player.name = "FantasyMusic"
     add_child(_music_player)
@@ -48,6 +54,8 @@ func _restart_music() -> void:
 
 func set_music_enabled(enabled: bool) -> void:
     music_enabled = enabled
+    if not is_instance_valid(_music_player):
+        return
     if enabled:
         if not _music_player.playing:
             _music_player.play()
