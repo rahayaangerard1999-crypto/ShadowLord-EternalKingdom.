@@ -5,6 +5,7 @@ config_version=5
 config/name="Shadow Lord: Eternal Kingdom"
 config/icon="res://assets/ui/icon.svg"
 run/main_scene="res://scenes/main.tscn"
+run/max_fps=60
 
 [display]
 window/size/viewport_width=1280
@@ -12,6 +13,12 @@ window/size/viewport_height=720
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+window/energy_saving/keep_screen_on=true
+
+[input_devices]
+pointing/emulate_mouse_from_touch=true
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
