@@ -37,6 +37,7 @@ var save_timer := 0.0
 var bag_open := false
 var specialization_open := false
 var specialization := 0
+var player_invulnerable := 0.0
 var equipment_level := 0
 var equipment_attack := 0
 var summon_cooldown := 0.0
@@ -58,6 +59,7 @@ func _process(delta: float) -> void:
 	attack_timer = maxf(0.0, attack_timer - delta)
 	attack_flash = maxf(0.0, attack_flash - delta)
 	hit_flash = maxf(0.0, hit_flash - delta)
+	player_invulnerable = maxf(0.0, player_invulnerable - delta)
 	_handle_movement(delta)
 	_update_enemies(delta)
 	_update_summon(delta)
@@ -76,7 +78,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.position.x > size.x - 120.0 and event.position.y < 104.0:
 				bag_open = not bag_open
 				specialization_open = false
-			elif player_level >= 20 and event.position.x > size.x - 230.0 and event.position.x <= size.x - 124.0 and event.position.y < 104.0:
+			elif player_level >= 20 and specialization == 0 and event.position.x > size.x - 230.0 and event.position.x <= size.x - 124.0 and event.position.y < 104.0:
 				specialization_open = not specialization_open
 				bag_open = false
 			elif specialization_open:
@@ -111,7 +113,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_collect_nearby_loot()
 		elif event.keycode == KEY_I or event.keycode == KEY_TAB:
 			bag_open = not bag_open
-		elif event.keycode >= KEY_1 and event.keycode <= KEY_6 and player_level >= 20:
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_6 and player_level >= 20 and specialization == 0:
 			specialization = event.keycode - KEY_0
 			notice = "Spesialisasi: " + _specialization_name(specialization)
 			_save_player_data()
@@ -172,13 +174,16 @@ func _update_enemies(delta: float) -> void:
 			enemy.pos += offset.normalized() * float(enemy.speed) * delta
 		elif distance <= 48.0 and enemy.attack_cd <= 0.0:
 			var enemy_damage := 6 if enemy.get("kind", "slime") == "slime" else (9 if enemy.get("kind") == "skeleton" else (7 if enemy.get("kind") == "wraith" else 14))
-			player_hp -= enemy_damage
+			if player_invulnerable <= 0.0:
+				player_hp -= maxi(1, enemy_damage - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
+				player_invulnerable = 0.75
 			enemy.attack_cd = 1.15 if enemy.get("kind") != "wraith" else 0.85
 			hit_flash = 0.18
 			if player_hp <= 0:
-				player_hp = PLAYER_MAX_HP
+				player_hp = PLAYER_MAX_HP + (20 if specialization == 2 else (15 if specialization == 4 else 0))
 				player_pos = Vector2.ZERO
 				coins = maxi(0, coins - 10)
+				_save_player_data()
 				notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
 
 func _attack() -> void:
@@ -206,7 +211,7 @@ func _attack() -> void:
 		target_index = i
 	if target_index >= 0:
 		_spawn_vfx("impact", enemies[target_index].pos, Color(0.82, 0.56, 1.0), 0.42, 1.0)
-		enemies[target_index].hp = int(enemies[target_index].hp) - (ATTACK_DAMAGE + equipment_attack + (12 if specialization == 1 else 0))
+		enemies[target_index].hp = int(enemies[target_index].hp) - (ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus())
 		if int(enemies[target_index].hp) <= 0:
 			enemies[target_index].alive = false
 			enemies[target_index].respawn = 8.0
@@ -230,6 +235,14 @@ func _enemy_display_name(enemy: Dictionary) -> String:
 func _specialization_name(id: int) -> String:
 	var names := ["Belum dipilih", "Soul Reaper", "Bone Sovereign", "Wraith Caller", "Grave Oracle", "Abyss Weaver", "Death Knight"]
 	return names[clampi(id, 0, 6)]
+
+func _specialization_damage_bonus() -> int:
+	match specialization:
+		1: return 12
+		2: return 4
+		5: return 6
+		6: return 9
+	return 0
 
 func _upgrade_equipment() -> void:
 	var cost_coins := 40 + equipment_level * 35
@@ -264,7 +277,7 @@ func _update_summon(delta: float) -> void:
 		return
 	summon_cooldown = 1.8
 	var victim: Vector2 = enemies[target].pos
-	var damage := 18 + (8 if specialization == 3 else 0)
+	var damage := 18 + (8 if specialization == 3 else 0) + (4 if specialization == 5 else 0)
 	enemies[target].hp = int(enemies[target].hp) - damage
 	_spawn_vfx("impact", victim, Color(0.36, 0.72, 1.0), 0.45, 0.85)
 	if int(enemies[target].hp) <= 0:
@@ -382,16 +395,32 @@ func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
 func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	var bob_offset := sin(float(enemy.bob)) * 3.5
 	var p := screen_pos + Vector2(0, bob_offset)
+	var kind := str(enemy.get("kind", "slime"))
 	_draw_ellipse(p + Vector2(0, 12), Vector2(25, 8), Color(0.01, 0.025, 0.02, 0.58))
-	if slime_texture != null:
-		draw_texture_rect(slime_texture, Rect2(p + Vector2(-48, -58), Vector2(96, 86)), false)
+	if kind == "slime":
+		if slime_texture != null:
+			draw_texture_rect(slime_texture, Rect2(p + Vector2(-48, -58), Vector2(96, 86)), false)
+		else:
+			draw_colored_polygon(PackedVector2Array([p + Vector2(-23, 4), p + Vector2(-17, -20), p + Vector2(0, -29), p + Vector2(18, -19), p + Vector2(23, 4), p + Vector2(13, 13), p + Vector2(-14, 13)]), Color(0.12, 0.66, 0.38))
+			draw_circle(p + Vector2(-7, -7), 3.0, Color(0.02, 0.06, 0.04))
+			draw_circle(p + Vector2(7, -7), 3.0, Color(0.02, 0.06, 0.04))
+	elif kind == "skeleton":
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -24), p + Vector2(0, -36), p + Vector2(13, -24), p + Vector2(10, 7), p + Vector2(-10, 7)]), Color(0.72, 0.68, 0.57))
+		draw_circle(p + Vector2(0, -30), 10, Color(0.84, 0.8, 0.68))
+		draw_circle(p + Vector2(-4, -31), 2.5, Color(0.18, 0.04, 0.06))
+		draw_circle(p + Vector2(4, -31), 2.5, Color(0.18, 0.04, 0.06))
+		draw_line(p + Vector2(-13, -8), p + Vector2(13, -8), Color(0.92, 0.84, 0.68), 3.0)
+	elif kind == "wraith":
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -42), p + Vector2(18, -18), p + Vector2(13, 12), p + Vector2(0, 22), p + Vector2(-13, 12), p + Vector2(-18, -18)]), Color(0.18, 0.52, 0.78, 0.95))
+		draw_circle(p + Vector2(-6, -20), 3, Color(0.65, 0.95, 1.0))
+		draw_circle(p + Vector2(6, -20), 3, Color(0.65, 0.95, 1.0))
+		draw_arc(p + Vector2(0, -10), 24, 0.2, 2.9, 20, Color(0.38, 0.82, 1.0, 0.75), 2.0)
 	else:
-		# Fallback silhouette if the imported SVG texture is unavailable.
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-23, 4), p + Vector2(-17, -20), p + Vector2(0, -29), p + Vector2(18, -19), p + Vector2(23, 4), p + Vector2(13, 13), p + Vector2(-14, 13)]), Color(0.12, 0.66, 0.38))
-		draw_circle(p + Vector2(-7, -7), 3.0, Color(0.02, 0.06, 0.04))
-		draw_circle(p + Vector2(7, -7), 3.0, Color(0.02, 0.06, 0.04))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-24, 5), p + Vector2(-21, -22), p + Vector2(-12, -33), p + Vector2(12, -33), p + Vector2(21, -22), p + Vector2(24, 5), p + Vector2(12, 15), p + Vector2(-12, 15)]), Color(0.42, 0.19, 0.16))
+		draw_circle(p + Vector2(-8, -22), 3.5, Color(1.0, 0.42, 0.16))
+		draw_circle(p + Vector2(8, -22), 3.5, Color(1.0, 0.42, 0.16))
 	var hp_ratio := clampf(float(enemy.hp) / float(enemy.max_hp), 0.0, 1.0)
-	var bar_pos := p + Vector2(-22, -45)
+	var bar_pos := p + Vector2(-22, -50)
 	draw_rect(Rect2(bar_pos, Vector2(44, 5)), Color(0.035, 0.018, 0.035, 0.9))
 	draw_rect(Rect2(bar_pos, Vector2(44 * hp_ratio, 5)), Color(0.92, 0.25, 0.29))
 	draw_rect(Rect2(bar_pos, Vector2(44, 5)), Color(0.95, 0.78, 0.9, 0.5), false, 1.0)
@@ -497,7 +526,7 @@ func _current_region() -> String:
 func _draw_hud(viewport_size: Vector2) -> void:
 	draw_rect(Rect2(16, 16, 360, 116), Color(0.025, 0.02, 0.055, 0.92))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 42), "SHADOW LORD: ETERNAL KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.95, 0.82, 0.61))
-	draw_string(ThemeDB.fallback_font, Vector2(30, 68), "LEVEL %d     HP %d/%d" % [player_level, player_hp, PLAYER_MAX_HP], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.92, 0.83, 0.92))
+	draw_string(ThemeDB.fallback_font, Vector2(30, 68), "LEVEL %d     HP %d/%d     %s" % [player_level, player_hp, PLAYER_MAX_HP + (20 if specialization == 2 else (15 if specialization == 4 else 0)), _specialization_name(specialization)], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.92, 0.83, 0.92))
 	draw_rect(Rect2(30, 78, 210, 8), Color(0.12, 0.08, 0.12))
 	draw_rect(Rect2(30, 78, 210.0 * float(player_xp) / float(xp_to_next), 8), Color(0.56, 0.32, 0.86))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d" % [player_xp, xp_to_next, coins], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
