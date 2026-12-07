@@ -85,6 +85,7 @@ var pause_open := false
 var specialization_open := false
 var specialization := 0
 var player_invulnerable := 0.0
+var dodge_cooldown := 0.0
 var equipment_level := 0
 var equipment_attack := 0
 var equipped_gear: Dictionary = {"weapon": {}, "helmet": {}, "armor": {}, "boots": {}, "ring": {}}
@@ -165,6 +166,7 @@ func _process(delta: float) -> void:
 	attack_flash = maxf(0.0, attack_flash - delta)
 	hit_flash = maxf(0.0, hit_flash - delta)
 	player_invulnerable = maxf(0.0, player_invulnerable - delta)
+	dodge_cooldown = maxf(0.0, dodge_cooldown - delta)
 	_handle_movement(delta)
 	_update_enemies(delta)
 	_update_enemy_projectiles(delta)
@@ -220,6 +222,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					_upgrade_equipment()
 				else:
 					bag_open = false
+			elif _touch_button_rect("dodge", size).has_point(point):
+				_dodge()
 			elif _touch_button_rect("potion", size).has_point(point):
 				_use_health_potion()
 			elif _touch_button_rect("loot", size).has_point(point):
@@ -258,6 +262,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_SPACE:
 			_attack()
+		elif event.keycode == KEY_SHIFT:
+			_dodge()
 		elif event.keycode == KEY_Q:
 			_cast_skill("soul_nova")
 		elif event.keycode == KEY_R:
@@ -316,6 +322,8 @@ func _touch_button_rect(button: String, viewport_size: Vector2) -> Rect2:
 			return Rect2(viewport_size.x - 150.0, viewport_size.y - 226.0, 122.0, 38.0)
 		"potion":
 			return Rect2(viewport_size.x - 150.0, viewport_size.y - 274.0, 122.0, 38.0)
+		"dodge":
+			return Rect2(viewport_size.x - 376.0, viewport_size.y - 180.0, 64.0, 48.0)
 	return Rect2()
 
 func _handle_movement(delta: float) -> void:
@@ -342,6 +350,36 @@ func _handle_movement(delta: float) -> void:
 		player_pos.x = clampf(player_pos.x, -bound, bound)
 		player_pos.y = clampf(player_pos.y, -bound * 0.5, bound * 0.5)
 
+
+func _dodge() -> void:
+	if dodge_cooldown > 0.0 or pause_open or bag_open or specialization_open:
+		return
+	var direction := touch_vector
+	if touch_move_id < 0:
+		direction = Vector2.ZERO
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			direction.x -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			direction.x += 1.0
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			direction.y -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			direction.y += 1.0
+	if direction.length_squared() <= 0.001:
+		var facing := _facing_vector()
+		player_pos += facing * 190.0
+	else:
+		direction = direction.normalized()
+		var iso_direction := Vector2(direction.x + direction.y * 2.0, -direction.x + direction.y * 2.0).normalized()
+		player_pos += iso_direction * 190.0
+	var bound := float(WORLD_RADIUS) * TILE_W * 0.5
+	player_pos.x = clampf(player_pos.x, -bound, bound)
+	player_pos.y = clampf(player_pos.y, -bound * 0.5, bound * 0.5)
+	dodge_cooldown = 2.4
+	player_invulnerable = maxf(player_invulnerable, 0.62)
+	_spawn_vfx("slash", player_pos, Color(0.28, 0.82, 1.0), 0.42, 1.35, _iso(_facing_vector()).normalized())
+	_spawn_vfx("impact", player_pos, Color(0.38, 0.55, 1.0), 0.3, 0.8)
+	notice = "SHADOW DODGE — serangan dihindari."
 
 func _enter_dungeon() -> void:
 	if player_level < 10:
@@ -434,6 +472,8 @@ func _update_enemies(delta: float) -> void:
 			if player_hp <= 0:
 				player_hp = _max_player_hp()
 				player_pos = Vector2.ZERO
+				enemy_projectiles.clear()
+				player_invulnerable = 1.0
 				coins = maxi(0, coins - 10)
 				_save_player_data()
 				notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
@@ -456,6 +496,8 @@ func _update_enemy_projectiles(delta: float) -> void:
 				if player_hp <= 0:
 					player_hp = _max_player_hp()
 					player_pos = Vector2.ZERO
+					enemy_projectiles.clear()
+					player_invulnerable = 1.0
 					coins = maxi(0, coins - 10)
 					_save_player_data()
 					notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
@@ -1349,6 +1391,12 @@ func _draw_touch_controls(viewport_size: Vector2) -> void:
 	draw_rect(loot_button, Color(0.12, 0.25, 0.16, 0.94))
 	draw_rect(loot_button, Color(0.55, 0.88, 0.62, 0.9), false, 1.5)
 	draw_string(ThemeDB.fallback_font, loot_button.position + Vector2(20 if dungeon_active else 28, 24), "EXIT" if dungeon_active else "LOOT", HORIZONTAL_ALIGNMENT_LEFT, 80, 15, Color(0.9, 1.0, 0.9))
+	var dodge_button := _touch_button_rect("dodge", viewport_size)
+	draw_rect(dodge_button, Color(0.08, 0.22, 0.34, 0.96) if dodge_cooldown <= 0.0 else Color(0.06, 0.08, 0.12, 0.94))
+	draw_rect(dodge_button, Color(0.36, 0.82, 1.0, 0.95), false, 1.5)
+	draw_string(ThemeDB.fallback_font, dodge_button.position + Vector2(5, 18), "DODGE", HORIZONTAL_ALIGNMENT_LEFT, 56, 10, Color(0.88, 0.96, 1.0))
+	if dodge_cooldown > 0.0:
+		draw_string(ThemeDB.fallback_font, dodge_button.position + Vector2(20, 38), "%.1f" % dodge_cooldown, HORIZONTAL_ALIGNMENT_LEFT, 35, 10, Color(0.68, 0.86, 1.0))
 	var potion_button := _touch_button_rect("potion", viewport_size)
 	draw_rect(potion_button, Color(0.28, 0.08, 0.14, 0.94))
 	draw_rect(potion_button, Color(1.0, 0.45, 0.55, 0.9), false, 1.5)
