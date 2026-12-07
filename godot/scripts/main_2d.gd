@@ -332,7 +332,7 @@ func _cast_skill() -> void:
                 e.respawn = 7.0
                 enemies[i] = e
                 _register_kill(Vector2(e.pos), str(e.kind) == "boss")
-    _save_progress()
+    # The periodic autosave persists combat state without frequent disk writes.
 
 func _register_kill(world_pos: Vector2, is_boss: bool = false) -> void:
     kills += 1
@@ -400,7 +400,7 @@ func _use_potion() -> void:
     hp = minf(max_hp, hp + max_hp * 0.45)
     _spawn_text(_screen(hero) + Vector2(0,-78), "POTION +HP", Color("#8df0b3"))
     _spawn_burst(_screen(hero), Color("#72e6a3"), 18)
-    _save_progress()
+    # The periodic autosave persists this change without blocking combat.
 
 func _check_level_up() -> void:
     while xp >= level * 120:
