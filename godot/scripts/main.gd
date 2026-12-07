@@ -27,9 +27,13 @@ var touch_move_id := -1
 var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
 var vfx: Array[Dictionary] = []
+var loot_drops: Array[Dictionary] = []
+var inventory: Dictionary = {"slime_core": 0, "herb": 0, "dark_essence": 0}
+var save_timer := 0.0
 
 func _ready() -> void:
 	rng.randomize()
+	_load_player_data()
 	_spawn_initial_enemies()
 	queue_redraw()
 
@@ -40,6 +44,11 @@ func _process(delta: float) -> void:
 	_handle_movement(delta)
 	_update_enemies(delta)
 	_update_vfx(delta)
+	_update_loot(delta)
+	save_timer += delta
+	if save_timer >= 8.0:
+		save_timer = 0.0
+		_save_player_data()
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -61,7 +70,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.keycode == KEY_SPACE:
 			_attack()
 		elif event.keycode == KEY_E:
-			notice = "Tidak ada quest. Jelajahi, berburu, dan kumpulkan loot."
+			_collect_nearby_loot()
 
 func _handle_movement(delta: float) -> void:
 	var direction := touch_vector
@@ -141,7 +150,10 @@ func _attack() -> void:
 			enemies[target_index].respawn = 8.0
 			_spawn_vfx("death", enemies[target_index].pos, Color(0.48, 0.16, 0.86), 0.9, 1.8)
 			coins += rng.randi_range(4, 12)
+			var drop_type := ["slime_core", "herb", "dark_essence"][rng.randi_range(0, 2)]
+			loot_drops.append({"pos": enemies[target_index].pos, "kind": drop_type, "life": 45.0, "bob": rng.randf_range(0.0, TAU)})
 			player_xp += 25
+			_save_player_data()
 			notice = "Slime dikalahkan! +25 XP dan koin."
 			_check_level_up()
 		else:
@@ -216,6 +228,48 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	draw_rect(Rect2(screen_pos + Vector2(-18, -31), Vector2(36, 4)), Color(0.08, 0.04, 0.04))
 	draw_rect(Rect2(screen_pos + Vector2(-18, -31), Vector2(36 * hp_ratio, 4)), Color(0.86, 0.22, 0.2))
 
+
+func _update_loot(delta: float) -> void:
+	for i in range(loot_drops.size() - 1, -1, -1):
+		loot_drops[i].life = float(loot_drops[i].life) - delta
+		if float(loot_drops[i].life) <= 0.0:
+			loot_drops.remove_at(i)
+
+func _collect_nearby_loot() -> void:
+	var collected := 0
+	for i in range(loot_drops.size() - 1, -1, -1):
+		if player_pos.distance_to(loot_drops[i].pos) <= 82.0:
+			var kind: String = loot_drops[i].kind
+			inventory[kind] = int(inventory.get(kind, 0)) + 1
+			loot_drops.remove_at(i)
+			collected += 1
+	if collected > 0:
+		notice = "%d material diambil. Material tersimpan di tas." % collected
+		_save_player_data()
+	else:
+		notice = "Dekati cahaya loot lalu tekan E untuk mengambil."
+
+func _save_player_data() -> void:
+	var config := ConfigFile.new()
+	config.set_value("player", "level", player_level)
+	config.set_value("player", "xp", player_xp)
+	config.set_value("player", "xp_to_next", xp_to_next)
+	config.set_value("player", "coins", coins)
+	config.set_value("player", "inventory", inventory)
+	config.save("user://shadow_lord_player.cfg")
+
+func _load_player_data() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://shadow_lord_player.cfg") != OK:
+		return
+	player_level = maxi(1, int(config.get_value("player", "level", 1)))
+	player_xp = maxi(0, int(config.get_value("player", "xp", 0)))
+	xp_to_next = maxi(100, int(config.get_value("player", "xp_to_next", 100)))
+	coins = maxi(0, int(config.get_value("player", "coins", 0)))
+	var saved_inventory: Variant = config.get_value("player", "inventory", inventory)
+	if saved_inventory is Dictionary:
+		for key in inventory:
+			inventory[key] = maxi(0, int(saved_inventory.get(key, 0)))
 
 func _spawn_vfx(kind: String, pos: Vector2, tint: Color, duration: float, power: float) -> void:
 	var count := 18 if kind == "death" else (10 if kind == "impact" else 6)
