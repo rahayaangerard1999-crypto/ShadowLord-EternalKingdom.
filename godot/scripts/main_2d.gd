@@ -47,6 +47,8 @@ var dungeon_floor := 1
 var dungeon_wave := 0
 var dungeon_active := false
 var paused_by_menu := false
+var auto_battle := true
+var auto_button: Button
 var menu_root: Control
 var menu_body: Label
 var menu_title: Label
@@ -88,6 +90,8 @@ func _build_mobile_controls() -> void:
     _make_action_button(root, "✦", Vector2(-194, -100), _cast_skill, Color("#4a9ee8"))
     _make_action_button(root, "⚔", Vector2(-104, -116), _attack, Color("#a83f55"))
     _make_action_button(root, "✚", Vector2(-194, -188), _use_potion, Color("#3d9b70"))
+    auto_button = _make_action_button(root, "AUTO", Vector2(-104, -204), _toggle_auto_battle, Color("#3d9b70"))
+    auto_button.add_theme_font_size_override("font_size", 18)
     _build_game_menu(root)
 
 func _make_hold_button(parent: Control, caption: String, offset: Vector2, action: String) -> void:
@@ -110,7 +114,7 @@ func _make_hold_button(parent: Control, caption: String, offset: Vector2, action
     parent.add_child(b)
     move_buttons[action] = b
 
-func _make_action_button(parent: Control, caption: String, offset: Vector2, callback: Callable, tint: Color) -> void:
+func _make_action_button(parent: Control, caption: String, offset: Vector2, callback: Callable, tint: Color) -> Button:
     var b := Button.new()
     b.text = caption
     b.custom_minimum_size = Vector2(72, 72)
@@ -129,6 +133,7 @@ func _make_action_button(parent: Control, caption: String, offset: Vector2, call
     b.add_theme_stylebox_override("pressed", _button_style(tint.darkened(0.25)))
     b.pressed.connect(callback)
     parent.add_child(b)
+    return b
 
 func _button_style(tint: Color) -> StyleBoxFlat:
     var s := StyleBoxFlat.new()
@@ -155,6 +160,24 @@ func _process(delta: float) -> void:
     summon_attack_cooldown = maxf(0.0, summon_attack_cooldown - delta)
     mana = minf(max_mana, mana + 2.5 * delta)
     var raw := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+    if auto_battle and raw.length() < 0.1:
+        var nearest_index := -1
+        var nearest_distance := INF
+        for i in range(enemies.size()):
+            var candidate: Dictionary = enemies[i]
+            if float(candidate.get("hp", 0.0)) <= 0.0:
+                continue
+            var candidate_distance := Vector2(candidate.get("pos", hero)).distance_to(hero)
+            if candidate_distance < nearest_distance:
+                nearest_distance = candidate_distance
+                nearest_index = i
+        if nearest_index >= 0:
+            var target_pos := Vector2(enemies[nearest_index].get("pos", hero))
+            var toward_target := target_pos - hero
+            if toward_target.length() > 1.95:
+                raw = Vector2(toward_target.x - toward_target.y, toward_target.x + toward_target.y).normalized()
+            else:
+                _attack()
     if joystick_vector.length() > raw.length():
         raw = joystick_vector
     var map_dir := Vector2(raw.x + raw.y, raw.y - raw.x)
@@ -760,6 +783,12 @@ func _update_dungeon() -> void:
         _make_enemies()
         _save_progress()
 
+func _toggle_auto_battle() -> void:
+    auto_battle = not auto_battle
+    if is_instance_valid(auto_button):
+        auto_button.text = "AUTO" if auto_battle else "MAN"
+    _save_progress()
+
 func _toggle_music_setting() -> void:
     AudioManager.set_music_enabled(not AudioManager.music_enabled)
     _save_progress()
@@ -787,6 +816,7 @@ func _save_progress() -> void:
     cfg.set_value("player","max_mana",max_mana)
     cfg.set_value("player","quest_claimed",quest_claimed)
     cfg.set_value("player","potions",potions)
+    cfg.set_value("player","auto_battle",auto_battle)
     cfg.set_value("player","crystals",crystals)
     cfg.set_value("player","boss_spawned",boss_spawned)
     cfg.set_value("player","boss_defeated",boss_defeated)
@@ -818,6 +848,7 @@ func _load_progress() -> void:
     kills = maxi(0,int(cfg.get_value("player","kills",0)))
     quest_claimed = bool(cfg.get_value("player","quest_claimed",false))
     potions = maxi(0,int(cfg.get_value("player","potions",3)))
+    auto_battle = bool(cfg.get_value("player","auto_battle",true))
     crystals = maxi(0,int(cfg.get_value("player","crystals",0)))
     boss_spawned = bool(cfg.get_value("player","boss_spawned",false))
     boss_defeated = bool(cfg.get_value("player","boss_defeated",false))
