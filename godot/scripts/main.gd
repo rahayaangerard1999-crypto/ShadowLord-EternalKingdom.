@@ -470,8 +470,10 @@ func _update_enemies(delta: float) -> void:
 		elif distance <= 48.0 and enemy.attack_cd <= 0.0:
 			var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else 14))
 			if player_invulnerable <= 0.0:
+				var received_damage := maxi(1, enemy_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
 				_break_combo()
-				player_hp -= maxi(1, enemy_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
+				player_hp -= received_damage
+				_spawn_combat_text("-%d" % received_damage, player_pos + Vector2(0, -24), Color(1.0, 0.34, 0.34))
 				_spawn_vfx("impact", player_pos, Color(1.0, 0.18, 0.28), 0.34, 1.1)
 				player_invulnerable = 0.75
 			enemy.attack_cd = 1.15
