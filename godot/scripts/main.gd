@@ -894,8 +894,14 @@ func _draw() -> void:
 	for projectile in enemy_projectiles:
 		var projectile_pos: Vector2 = center + _iso(projectile.pos - player_pos)
 		var projectile_tint: Color = projectile.tint
-		draw_line(projectile_pos - Vector2(0, 13), projectile_pos + Vector2(0, 5), Color(projectile_tint.r, projectile_tint.g, projectile_tint.b, 0.55), 5.0, true)
-		draw_circle(projectile_pos, 8.0, Color(projectile_tint.r, projectile_tint.g, projectile_tint.b, 0.25))
+		var projectile_direction: Vector2 = _iso(projectile.get("vel", Vector2.RIGHT)).normalized()
+		var projectile_length := 18.0 if dungeon_active else 13.0
+		var tail := projectile_pos - projectile_direction * projectile_length
+		var tip := projectile_pos + projectile_direction * 5.0
+		var pulse := 0.78 + 0.22 * sin(Time.get_ticks_msec() * 0.018 + projectile.pos.x * 0.03)
+		draw_line(tail, tip, Color(projectile_tint.r, projectile_tint.g, projectile_tint.b, 0.68), 5.0, true)
+		draw_circle(projectile_pos, 10.0 * pulse, Color(projectile_tint.r, projectile_tint.g, projectile_tint.b, 0.20))
+		draw_arc(projectile_pos, 7.0 + pulse * 2.0, 0.0, TAU, 20, Color(1.0, 0.82, 1.0, 0.72), 1.4, true)
 		draw_circle(projectile_pos, 4.5, projectile_tint)
 	for enemy in enemies:
 		if enemy.alive:
