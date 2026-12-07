@@ -1190,6 +1190,15 @@ func _draw_inventory_panel(viewport_size: Vector2) -> void:
 		draw_string(ThemeDB.fallback_font, row.position + Vector2(252, 15), stats, HORIZONTAL_ALIGNMENT_LEFT, 88, 11, Color(0.77, 0.9, 0.8))
 	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 314), "GEAR TAS: %d | ATK +%d HP +%d DEF +%d" % [gear_bag.size(), _gear_stat_total("attack"), _gear_stat_total("hp"), _gear_stat_total("defense")], HORIZONTAL_ALIGNMENT_LEFT, 350, 11, Color(0.83, 0.77, 0.92))
 	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 334), "Core %d | Herb %d | Essence %d | Potion %d" % [inventory.slime_core, inventory.herb, inventory.dark_essence, inventory.health_potion], HORIZONTAL_ALIGNMENT_LEFT, 350, 11, Color(0.72, 0.68, 0.82))
+	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 356), "GEAR DI TAS (ketuk slot di atas untuk auto-equip)", HORIZONTAL_ALIGNMENT_LEFT, 340, 10, Color(0.75, 0.68, 0.88))
+	for i in range(mini(2, gear_bag.size())):
+		var bag_item: Dictionary = gear_bag[i]
+		var rarity_color := Color(0.82, 0.82, 0.86)
+		match str(bag_item.get("rarity", "Common")):
+			"Rare": rarity_color = Color(0.35, 0.72, 1.0)
+			"Epic": rarity_color = Color(0.78, 0.45, 1.0)
+			"Legendary": rarity_color = Color(1.0, 0.72, 0.24)
+		draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 375 + i * 15), "%s  %s  A%d H%d D%d" % [str(bag_item.get("rarity", "Common")), str(bag_item.get("name", "Gear")), int(bag_item.get("attack", 0)), int(bag_item.get("hp", 0)), int(bag_item.get("defense", 0))], HORIZONTAL_ALIGNMENT_LEFT, 174, 9, rarity_color)
 	var upgrade_cost := 40 + equipment_level * 35
 	var essence_cost := 2 + equipment_level
 	var upgrade_button := _inventory_upgrade_rect(viewport_size)
