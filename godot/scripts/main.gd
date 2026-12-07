@@ -133,7 +133,7 @@ func _ready() -> void:
 	bone_pillar_texture = load("res://assets/environment/abyss_bone_pillar.svg") as Texture2D
 	lava_vent_texture = load("res://assets/environment/demon_realm_lava_vent.svg") as Texture2D
 	kingdom_banner_texture = load("res://assets/environment/forgotten_kingdom_banner.svg") as Texture2D
-	wyvern_texture = load("res://assets/monsters/ashen_wyvern.svg") as Texture2D
+	wyvern_texture = load("res://assets/monsters/ashen_wyvern_atlas.svg") as Texture2D
 	grave_marshal_texture = load("res://assets/monsters/grave_marshal.svg") as Texture2D
 	void_stalker_texture = load("res://assets/monsters/void_stalker.svg") as Texture2D
 	moss_titan_texture = load("res://assets/monsters/moss_titan.svg") as Texture2D
@@ -701,7 +701,12 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	if character_texture != null:
 		if kind == "dungeon_boss":
 			draw_circle(p + Vector2(0, -35), 76.0, Color(0.48, 0.08, 0.72, 0.16))
-		draw_texture_rect(character_texture, Rect2(p - Vector2(sprite_size.x * 0.5, sprite_size.y - 12.0), sprite_size), false)
+		var sprite_rect := Rect2(p - Vector2(sprite_size.x * 0.5, sprite_size.y - 12.0), sprite_size)
+		if kind == "ashen_wyvern" and character_texture == wyvern_texture:
+			var frame := int(Time.get_ticks_msec() / 240) % 4
+			draw_texture_rect_region(character_texture, sprite_rect, Rect2(frame * 128, 0, 128, 128), Color.WHITE, false, false)
+		else:
+			draw_texture_rect(character_texture, sprite_rect, false)
 	else:
 		draw_circle(p + Vector2(0, -26), 26.0, Color(0.35, 0.035, 0.48, 0.25))
 	var hp_ratio := clampf(float(enemy.hp) / float(enemy.max_hp), 0.0, 1.0)
