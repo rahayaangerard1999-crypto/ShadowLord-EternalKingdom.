@@ -582,12 +582,13 @@ func _current_region() -> String:
 		return "WHISPERING FOREST: DEEP"
 	return "WHISPERING FOREST"
 
+func _draw_hud(viewport_size: Vector2) -> void:
 	if not dungeon_active:
+		var center := viewport_size * 0.5
 		var gate_pos := center + _iso(Vector2(650.0, 0.0) - player_pos)
 		draw_circle(gate_pos + Vector2(0, -22), 24.0, Color(0.32, 0.05, 0.48, 0.22))
 		draw_arc(gate_pos + Vector2(0, -22), 22.0, 0.0, TAU, 36, Color(0.72, 0.28, 1.0, 0.9), 3.0)
 		draw_string(ThemeDB.fallback_font, gate_pos + Vector2(-48, -54), "ABYSS GATE", HORIZONTAL_ALIGNMENT_LEFT, 100, 11, Color(0.85, 0.62, 1.0))
-func _draw_hud(viewport_size: Vector2) -> void:
 	draw_rect(Rect2(16, 16, 360, 116), Color(0.025, 0.02, 0.055, 0.92))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 42), "SHADOW LORD: ETERNAL KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.95, 0.82, 0.61))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 68), "LEVEL %d     HP %d/%d     %s" % [player_level, player_hp, _max_player_hp(), _specialization_name(specialization)], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.92, 0.83, 0.92))
