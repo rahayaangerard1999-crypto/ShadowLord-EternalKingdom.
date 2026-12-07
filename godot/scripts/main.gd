@@ -61,6 +61,17 @@ var broken_fence_texture: Texture2D
 var bone_pillar_texture: Texture2D
 var lava_vent_texture: Texture2D
 var kingdom_banner_texture: Texture2D
+var wyvern_texture: Texture2D
+var grave_marshal_texture: Texture2D
+var void_stalker_texture: Texture2D
+var moss_titan_texture: Texture2D
+var altar_texture: Texture2D
+var fountain_texture: Texture2D
+var lantern_texture: Texture2D
+var blackroot_texture: Texture2D
+var crystal_texture: Texture2D
+var brazier_texture: Texture2D
+var logo_texture: Texture2D
 var hero_facing := 0 # 0 front, 1 left, 2 right, 3 back
 var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
@@ -122,6 +133,17 @@ func _ready() -> void:
 	bone_pillar_texture = load("res://assets/environment/abyss_bone_pillar.svg") as Texture2D
 	lava_vent_texture = load("res://assets/environment/demon_realm_lava_vent.svg") as Texture2D
 	kingdom_banner_texture = load("res://assets/environment/forgotten_kingdom_banner.svg") as Texture2D
+	wyvern_texture = load("res://assets/monsters/ashen_wyvern.svg") as Texture2D
+	grave_marshal_texture = load("res://assets/monsters/grave_marshal.svg") as Texture2D
+	void_stalker_texture = load("res://assets/monsters/void_stalker.svg") as Texture2D
+	moss_titan_texture = load("res://assets/monsters/moss_titan.svg") as Texture2D
+	altar_texture = load("res://assets/environment/whispering_altar.svg") as Texture2D
+	fountain_texture = load("res://assets/environment/royal_fountain.svg") as Texture2D
+	lantern_texture = load("res://assets/environment/soul_lantern.svg") as Texture2D
+	blackroot_texture = load("res://assets/environment/blackroot_tree.svg") as Texture2D
+	crystal_texture = load("res://assets/environment/obsidian_crystal.svg") as Texture2D
+	brazier_texture = load("res://assets/environment/demon_brazier.svg") as Texture2D
+	logo_texture = load("res://assets/ui/logo_shadow_lord.svg") as Texture2D
 	_load_player_data()
 	_spawn_initial_enemies()
 	queue_redraw()
@@ -249,16 +271,18 @@ func _leave_dungeon() -> void:
 	notice = "Kembali ke Hutan Berbisik."
 
 func _spawn_initial_enemies() -> void:
-	for i in range(9):
-		var angle := TAU * float(i) / 9.0
-		var distance := rng.randf_range(230.0, 520.0)
+	var kinds := ["slime", "skeleton", "wraith", "brute", "demon_hound", "corrupted_knight", "crypt_spider", "ancient_treant", "ashen_wyvern", "grave_marshal", "void_stalker", "moss_titan"]
+	var health := [70, 95, 82, 150, 115, 180, 78, 210, 190, 230, 165, 260]
+	var speeds := [56.0, 48.0, 76.0, 30.0, 92.0, 38.0, 68.0, 24.0, 62.0, 34.0, 88.0, 22.0]
+	for i in range(kinds.size()):
+		var angle := TAU * float(i) / float(kinds.size())
+		var distance := rng.randf_range(230.0, 620.0)
+		var index := i % kinds.size()
 		enemies.append({
 			"pos": Vector2(cos(angle), sin(angle)) * distance,
-			"kind": ["slime", "skeleton", "wraith", "brute", "demon_hound", "corrupted_knight", "crypt_spider", "ancient_treant"][i % 8],
-			"hp": [70, 95, 82, 150, 115, 180, 78, 210][i % 8], "max_hp": [70, 95, 82, 150, 115, 180, 78, 210][i % 8],
-			"speed": [56.0, 48.0, 76.0, 30.0, 92.0, 38.0, 68.0, 24.0][i % 8],
-			"attack_cd": rng.randf_range(0.2, 1.0), "alive": true,
-			"bob": rng.randf_range(0.0, TAU), "respawn": 0.0
+			"kind": kinds[index], "hp": health[index], "max_hp": health[index],
+			"speed": speeds[index], "attack_cd": rng.randf_range(0.2, 1.0),
+			"alive": true, "bob": rng.randf_range(0.0, TAU), "respawn": 0.0
 		})
 
 func _update_enemies(delta: float) -> void:
@@ -645,6 +669,18 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	elif kind == "ancient_treant":
 		character_texture = treant_texture
 		sprite_size = Vector2(104, 116)
+	elif kind == "ashen_wyvern":
+		character_texture = wyvern_texture
+		sprite_size = Vector2(112, 118)
+	elif kind == "grave_marshal":
+		character_texture = grave_marshal_texture
+		sprite_size = Vector2(88, 108)
+	elif kind == "void_stalker":
+		character_texture = void_stalker_texture
+		sprite_size = Vector2(84, 112)
+	elif kind == "moss_titan":
+		character_texture = moss_titan_texture
+		sprite_size = Vector2(116, 124)
 	elif kind == "slime":
 		character_texture = slime_texture
 		sprite_size = Vector2(96, 86)
