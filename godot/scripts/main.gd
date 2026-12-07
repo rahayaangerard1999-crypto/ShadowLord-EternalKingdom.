@@ -885,14 +885,32 @@ func _draw() -> void:
 	for drop in loot_drops:
 			var p: Vector2 = center + _iso(drop.pos - player_pos) + Vector2(0, -10 + sin(Time.get_ticks_msec() * 0.004 + float(drop.bob)) * 3.0)
 			var item_texture: Texture2D = essence_texture if drop.kind == "dark_essence" or drop.kind == "abyss_seal" else coin_texture
+			var loot_color := Color(0.72, 0.48, 1.0)
+			var loot_label := str(drop.kind).replace("_", " ").to_upper()
 			if drop.kind == "herb" or drop.kind == "health_potion":
 				item_texture = health_potion_texture
+				loot_color = Color(0.35, 1.0, 0.58) if drop.kind == "herb" else Color(1.0, 0.32, 0.42)
 			elif drop.kind == "gear":
 				item_texture = sword_texture
+				var gear: Dictionary = drop.get("gear", {})
+				var rarity := str(gear.get("rarity", "Common"))
+				loot_label = str(gear.get("name", "GEAR")).to_upper()
+				match rarity:
+					"Rare": loot_color = Color(0.28, 0.66, 1.0)
+					"Epic": loot_color = Color(0.78, 0.38, 1.0)
+					"Legendary": loot_color = Color(1.0, 0.72, 0.22)
+			elif drop.kind == "abyss_seal":
+				loot_color = Color(1.0, 0.28, 0.48)
+			var pulse := 0.78 + 0.22 * sin(Time.get_ticks_msec() * 0.006 + float(drop.bob))
+			draw_line(p + Vector2(0, 20), p + Vector2(0, -34 - pulse * 12.0), Color(loot_color.r, loot_color.g, loot_color.b, 0.22 + pulse * 0.18), 2.0, true)
+			draw_circle(p, 17.0 * pulse, Color(loot_color.r, loot_color.g, loot_color.b, 0.16))
+			draw_arc(p, 12.0 + pulse * 3.0, 0.0, TAU, 24, loot_color, 1.5, true)
 			if item_texture != null:
-				draw_texture_rect(item_texture, Rect2(p - Vector2(13, 17), Vector2(26, 30)), false)
+				draw_texture_rect(item_texture, Rect2(p - Vector2(13, 17), Vector2(26, 30)), false, loot_color.lightened(0.25))
 			else:
-				draw_circle(p, 7.0, Color(0.78, 0.52, 1.0))
+				draw_circle(p, 7.0, loot_color)
+			if drop.kind == "gear" or drop.kind == "abyss_seal":
+				draw_string(ThemeDB.fallback_font, p + Vector2(-62, -30), loot_label, HORIZONTAL_ALIGNMENT_CENTER, 124, 9, loot_color)
 	for projectile in enemy_projectiles:
 		var projectile_pos: Vector2 = center + _iso(projectile.pos - player_pos)
 		var projectile_tint: Color = projectile.tint
