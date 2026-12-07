@@ -24,6 +24,8 @@ var notice := "WASD / arrows: move   SPACE: attack"
 var enemies: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 var touch_move_id := -1
+var hero_atlas: Texture2D
+var hero_facing := 0 # 0 front, 1 left, 2 right, 3 back
 var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
 var vfx: Array[Dictionary] = []
@@ -33,6 +35,8 @@ var save_timer := 0.0
 
 func _ready() -> void:
 	rng.randomize()
+	if ResourceLoader.exists("res://assets/characters/hero_directions.png"):
+		hero_atlas = load("res://assets/characters/hero_directions.png") as Texture2D
 	_load_player_data()
 	_spawn_initial_enemies()
 	queue_redraw()
@@ -88,6 +92,10 @@ func _handle_movement(delta: float) -> void:
 			direction.y += 1.0
 	if direction.length_squared() > 0.0:
 		direction = direction.normalized()
+		if absf(direction.x) > absf(direction.y):
+			hero_facing = 2 if direction.x > 0.0 else 1
+		else:
+			hero_facing = 3 if direction.y < 0.0 else 0
 		player_pos += Vector2(direction.x - direction.y, (direction.x + direction.y) * 0.5) * PLAYER_SPEED * delta
 		var bound := float(WORLD_RADIUS) * TILE_W * 0.5
 		player_pos.x = clampf(player_pos.x, -bound, bound)
@@ -211,11 +219,24 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -42), p + Vector2(20, -8), p, p + Vector2(-20, -8)]), Color(0.08, 0.22, 0.12))
 
 func _draw_player(center: Vector2) -> void:
-	var body_color := Color(0.48, 0.27, 0.78) if hit_flash <= 0.0 else Color(1.0, 0.25, 0.25)
-	_draw_ellipse(center + Vector2(0, 11), Vector2(19, 8), Color(0.015, 0.02, 0.025, 0.55))
-	draw_colored_polygon(PackedVector2Array([center + Vector2(0, -31), center + Vector2(17, -5), center + Vector2(0, 19), center + Vector2(-17, -5)]), body_color)
-	draw_circle(center + Vector2(0, -27), 9.0, Color(0.86, 0.72, 0.59))
-	draw_arc(center + Vector2(0, -7), 20.0, 0.0, TAU, 32, Color(0.78, 0.58, 1.0), 2.0)
+	_draw_ellipse(center + Vector2(0, 12), Vector2(24, 9), Color(0.015, 0.01, 0.025, 0.68))
+	# Draw the selected illustrated hero atlas when it is installed in the project.
+	if hero_atlas != null:
+		var source := Rect2(Vector2((hero_facing % 2) * 80, int(hero_facing / 2) * 92), Vector2(80, 92))
+		var destination := Rect2(center + Vector2(-66, -142), Vector2(132, 154))
+		if hit_flash > 0.0:
+			draw_set_transform(center, 0.0, Vector2.ONE)
+			draw_texture_rect_region(hero_atlas, destination, source, Color(1.0, 0.45, 0.55, 1.0))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			draw_texture_rect_region(hero_atlas, destination, source)
+	else:
+		# Safe fallback until the atlas file is added to res://assets/characters/.
+		var body_color := Color(0.48, 0.27, 0.78) if hit_flash <= 0.0 else Color(1.0, 0.25, 0.25)
+		draw_colored_polygon(PackedVector2Array([center + Vector2(0, -31), center + Vector2(17, -5), center + Vector2(0, 19), center + Vector2(-17, -5)]), body_color)
+		draw_circle(center + Vector2(0, -27), 9.0, Color(0.86, 0.72, 0.59))
+	# Necromantic foot aura and a readable hit/attack cue.
+	draw_arc(center + Vector2(0, 3), 26.0, 0.0, TAU, 40, Color(0.55, 0.2, 0.85, 0.32), 2.0)
 	if attack_flash > 0.0:
 		draw_arc(center + Vector2(0, -5), 61.0, -1.0, 1.0, 24, Color(0.78, 0.65, 1.0, 0.9), 5.0)
 
