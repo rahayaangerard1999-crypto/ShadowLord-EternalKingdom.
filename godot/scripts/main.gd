@@ -435,12 +435,15 @@ func _attack() -> void:
 		target_index = i
 	if target_index >= 0:
 		_spawn_vfx("impact", enemies[target_index].pos, Color(0.82, 0.56, 1.0), 0.42, 1.0)
-		enemies[target_index].hp = int(enemies[target_index].hp) - (ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus() + int(equipped_gear.get("weapon", {}).get("attack", 0)))
+		enemies[target_index].hp = int(enemies[target_index].hp) - (ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus() + _gear_stat_total("attack"))
 		if int(enemies[target_index].hp) <= 0:
 			if str(enemies[target_index].get("kind", "")) == "dungeon_boss":
 				dungeon_boss_defeated = true
 				enemies[target_index].alive = false
 				loot_drops.append({"pos": enemies[target_index].pos, "kind": "abyss_seal", "life": 9999.0, "bob": 0.0})
+				var abyss_gear := _create_gear_drop(true)
+				abyss_gear["name"] = "Abyss Sovereign " + str(abyss_gear["slot"]).capitalize()
+				loot_drops.append({"pos": enemies[target_index].pos + Vector2(22, -12), "kind": "gear", "gear": abyss_gear, "life": 9999.0, "bob": 0.0})
 				coins += 250
 				player_xp += 300
 				_check_level_up()
@@ -520,7 +523,7 @@ func _cast_skill(skill: String) -> void:
 func _apply_skill_damage(index: int, damage: int) -> void:
 	if index < 0 or index >= enemies.size() or not enemies[index].alive:
 		return
-	enemies[index].hp = int(enemies[index].hp) - damage
+	enemies[index].hp = int(enemies[index].hp) - damage - _gear_stat_total("attack")
 	_spawn_vfx("impact", enemies[index].pos, Color(0.76, 0.48, 1.0), 0.42, 1.25)
 	if int(enemies[index].hp) > 0:
 		return
@@ -529,6 +532,9 @@ func _apply_skill_damage(index: int, damage: int) -> void:
 		dungeon_boss_defeated = true
 		enemies[index].alive = false
 		loot_drops.append({"pos": enemies[index].pos, "kind": "abyss_seal", "life": 9999.0, "bob": 0.0})
+		var abyss_gear := _create_gear_drop(true)
+		abyss_gear["name"] = "Abyss Sovereign " + str(abyss_gear["slot"]).capitalize()
+		loot_drops.append({"pos": enemies[index].pos + Vector2(22, -12), "kind": "gear", "gear": abyss_gear, "life": 9999.0, "bob": 0.0})
 		coins += 250
 		player_xp += 300
 		notice = "RAJA ABYSS TUMBANG! +300 XP, +250 koin."
@@ -541,6 +547,8 @@ func _apply_skill_damage(index: int, damage: int) -> void:
 		var drop := "slime_core" if defeated_kind == "slime" else ("herb" if defeated_kind == "skeleton" else "dark_essence")
 		if inventory.has(drop):
 			loot_drops.append({"pos": enemies[index].pos, "kind": drop, "life": 60.0, "bob": 0.0})
+		if rng.randf() < 0.10:
+			loot_drops.append({"pos": enemies[index].pos + Vector2(16, -8), "kind": "gear", "gear": _create_gear_drop(), "life": 60.0, "bob": 0.0})
 		notice = "%s tumbang oleh skill! +%d XP." % [_enemy_display_name(enemies[index]), reward]
 		_spawn_vfx("death", enemies[index].pos, Color(0.62, 0.22, 0.95), 0.85, 1.7)
 	_check_level_up()
@@ -579,19 +587,19 @@ func _inventory_gear_slot_at(point: Vector2, viewport_size: Vector2) -> String:
 			return slots[i]
 	return ""
 
-func _create_gear_drop() -> Dictionary:
+func _create_gear_drop(force_legendary: bool = false) -> Dictionary:
 	var slots := ["weapon", "helmet", "armor", "boots", "ring"]
 	var slot: String = slots[rng.randi_range(0, slots.size() - 1)]
 	var roll := rng.randf()
-	var rarity := "Common"
-	var tier := 1
-	if roll >= 0.985:
+	var rarity := "Legendary" if force_legendary else "Common"
+	var tier := 4 if force_legendary else 1
+	if not force_legendary and roll >= 0.985:
 		rarity = "Legendary"
 		tier = 4
-	elif roll >= 0.91:
+	elif not force_legendary and roll >= 0.91:
 		rarity = "Epic"
 		tier = 3
-	elif roll >= 0.72:
+	elif not force_legendary and roll >= 0.72:
 		rarity = "Rare"
 		tier = 2
 	var scale := 1 + int(player_level / 10)
