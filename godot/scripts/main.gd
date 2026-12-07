@@ -489,7 +489,9 @@ func _update_enemy_projectiles(delta: float) -> void:
 		if player_pos.distance_to(projectile.pos) <= 22.0:
 			if player_invulnerable <= 0.0:
 				var raw_damage := int(projectile.damage)
-				player_hp -= maxi(1, raw_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
+				var received_damage := maxi(1, raw_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
+				player_hp -= received_damage
+				_spawn_combat_text("-%d" % received_damage, player_pos + Vector2(0, -24), Color(1.0, 0.34, 0.34))
 				_spawn_vfx("impact", player_pos, projectile.tint, 0.36, 1.0)
 				player_invulnerable = 0.75
 				hit_flash = 0.18
@@ -530,7 +532,9 @@ func _attack() -> void:
 		target_index = i
 	if target_index >= 0:
 		_spawn_vfx("impact", enemies[target_index].pos, Color(0.82, 0.56, 1.0), 0.42, 1.0)
-		enemies[target_index].hp = int(enemies[target_index].hp) - (ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus() + _gear_stat_total("attack"))
+		var hit_damage := ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus() + _gear_stat_total("attack")
+		enemies[target_index].hp = int(enemies[target_index].hp) - hit_damage
+		_spawn_combat_text("-%d" % hit_damage, enemies[target_index].pos, Color(1.0, 0.82, 0.48))
 		if int(enemies[target_index].hp) <= 0:
 			if str(enemies[target_index].get("kind", "")) == "dungeon_boss":
 				dungeon_boss_defeated = true
@@ -618,7 +622,9 @@ func _cast_skill(skill: String) -> void:
 func _apply_skill_damage(index: int, damage: int) -> void:
 	if index < 0 or index >= enemies.size() or not enemies[index].alive:
 		return
-	enemies[index].hp = int(enemies[index].hp) - damage - _gear_stat_total("attack")
+	var final_damage := damage + _gear_stat_total("attack")
+	enemies[index].hp = int(enemies[index].hp) - final_damage
+	_spawn_combat_text("-%d" % final_damage, enemies[index].pos, Color(0.82, 0.68, 1.0))
 	_spawn_vfx("impact", enemies[index].pos, Color(0.76, 0.48, 1.0), 0.42, 1.25)
 	if int(enemies[index].hp) > 0:
 		return
@@ -1196,6 +1202,10 @@ func _load_player_data() -> void:
 			inventory[key] = maxi(0, int(saved_inventory.get(key, 0)))
 	player_hp = clampi(int(config.get_value("player", "hp", PLAYER_MAX_HP)), 1, _max_player_hp())
 
+func _spawn_combat_text(label: String, pos: Vector2, tint: Color) -> void:
+	vfx.append({"kind": "number", "text": label, "pos": pos, "vel": Vector2(0.0, -34.0),
+		"life": 0.82, "max_life": 0.82, "size": 1.0, "tint": tint, "angle": 0.0})
+
 func _spawn_vfx(kind: String, pos: Vector2, tint: Color, duration: float, power: float, direction: Vector2 = Vector2.RIGHT) -> void:
 	var count := 18 if kind == "death" else (10 if kind == "impact" else 6)
 	for i in range(count):
@@ -1222,7 +1232,12 @@ func _draw_vfx(center: Vector2) -> void:
 		var tint: Color = fx.tint
 		tint.a = ratio
 		var kind: String = fx.kind
-		if kind == "slash":
+		if kind == "number":
+			var label := str(fx.get("text", ""))
+			var number_color := Color(tint.r, tint.g, tint.b, ratio)
+			draw_string(ThemeDB.fallback_font, p + Vector2(0, -8), label, HORIZONTAL_ALIGNMENT_CENTER, 84.0, 18, Color(0.04, 0.025, 0.06, ratio * 0.85))
+			draw_string(ThemeDB.fallback_font, p + Vector2(0, -10), label, HORIZONTAL_ALIGNMENT_CENTER, 84.0, 18, number_color)
+		elif kind == "slash":
 			var slash_angle := float(fx.get("angle", 0.0))
 			if slash_texture != null:
 				draw_set_transform(p, slash_angle, Vector2.ONE)
