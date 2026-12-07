@@ -1329,6 +1329,20 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	if logo_texture != null:
 		draw_texture_rect(logo_texture, Rect2(Vector2(viewport_size.x - 224, 14), Vector2(204, 102)), false)
 	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 220, 132), "RUANG RAJA ABYSS" if dungeon_active else _current_region(), HORIZONTAL_ALIGNMENT_LEFT, 210, 13, Color(0.85, 0.75, 1.0))
+	if dungeon_active:
+		for enemy in enemies:
+			if enemy.alive and str(enemy.get("kind", "")) == "dungeon_boss":
+				var boss_ratio := clampf(float(enemy.hp) / maxf(1.0, float(enemy.max_hp)), 0.0, 1.0)
+				var boss_phase := "PHASE III" if boss_ratio <= 0.30 else ("PHASE II" if boss_ratio <= 0.65 else "PHASE I")
+				var boss_panel_width := minf(420.0, viewport_size.x - 36.0)
+				var boss_panel := Rect2((viewport_size.x - boss_panel_width) * 0.5, 148.0, boss_panel_width, 48.0)
+				draw_rect(boss_panel, Color(0.025, 0.008, 0.035, 0.9))
+				draw_rect(boss_panel, Color(0.68, 0.16, 0.52, 0.85), false, 1.5)
+				draw_string(ThemeDB.fallback_font, boss_panel.position + Vector2(12, 18), "ABYSS KING  •  " + boss_phase, HORIZONTAL_ALIGNMENT_LEFT, boss_panel_width - 24, 13, Color(1.0, 0.76, 0.9))
+				draw_rect(Rect2(boss_panel.position + Vector2(12, 27), Vector2(boss_panel_width - 24, 9)), Color(0.13, 0.035, 0.09))
+				draw_rect(Rect2(boss_panel.position + Vector2(12, 27), Vector2((boss_panel_width - 24) * boss_ratio, 9)), Color(0.88, 0.12, 0.36))
+				draw_string(ThemeDB.fallback_font, boss_panel.position + Vector2(12, 44), "%d / %d HP" % [int(enemy.hp), int(enemy.max_hp)], HORIZONTAL_ALIGNMENT_LEFT, boss_panel_width - 24, 10, Color(0.9, 0.8, 0.88))
+				break
 	draw_string(ThemeDB.fallback_font, Vector2(30, 128), "BAG  CORE:%d  HERB:%d  ESSENCE:%d  SEAL:%d" % [inventory.slime_core, inventory.herb, inventory.dark_essence, inventory.abyss_seal], HORIZONTAL_ALIGNMENT_LEFT, 420, 12, Color(0.72, 0.68, 0.82))
 	_draw_touch_controls(viewport_size)
 	if pause_open:
