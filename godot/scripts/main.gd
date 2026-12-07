@@ -90,6 +90,8 @@ var dungeon_active := false
 var dungeon_boss_defeated := false
 var dungeon_boss_spawned := false
 var summon_phase := 0.0
+var skill_cooldowns := {"soul_nova": 0.0, "bone_storm": 0.0, "shadow_step": 0.0}
+var skill_flash := 0.0
 
 func _ready() -> void:
 	rng.randomize()
@@ -150,6 +152,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	attack_timer = maxf(0.0, attack_timer - delta)
+	for skill in skill_cooldowns.keys():
+		skill_cooldowns[skill] = maxf(0.0, float(skill_cooldowns[skill]) - delta)
+	skill_flash = maxf(0.0, skill_flash - delta)
 	attack_flash = maxf(0.0, attack_flash - delta)
 	hit_flash = maxf(0.0, hit_flash - delta)
 	player_invulnerable = maxf(0.0, player_invulnerable - delta)
@@ -193,6 +198,14 @@ func _unhandled_input(event: InputEvent) -> void:
 					_enter_dungeon()
 				else:
 					_collect_nearby_loot()
+			elif event.position.y > size.y - 190.0 and event.position.y < size.y - 112.0 and event.position.x > size.x - 320.0 and event.position.x < size.x - 108.0:
+				var skill_slot := int((event.position.x - (size.x - 320.0)) / 70.0)
+				if skill_slot == 0:
+					_cast_skill("soul_nova")
+				elif skill_slot == 1:
+					_cast_skill("bone_storm")
+				else:
+					_cast_skill("shadow_step")
 			elif event.position.x < size.x * 0.48 and event.position.y > size.y * 0.48:
 				touch_move_id = event.index
 				touch_origin = event.position
@@ -207,6 +220,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE:
 			_attack()
+		elif event.keycode == KEY_Q:
+			_cast_skill("soul_nova")
+		elif event.keycode == KEY_R:
+			_cast_skill("bone_storm")
+		elif event.keycode == KEY_F:
+			_cast_skill("shadow_step")
 		elif event.keycode == KEY_E:
 			if dungeon_active:
 				_leave_dungeon()
@@ -375,8 +394,81 @@ func _attack() -> void:
 	else:
 		notice = "Tidak ada monster di depan. Putar arah lalu serang."
 
+
+func _cast_skill(skill: String) -> void:
+	if player_level < 5:
+		notice = "Skill aktif terbuka mulai level 5."
+		return
+	if float(skill_cooldowns.get(skill, 0.0)) > 0.0:
+		notice = "Skill masih cooldown: %.1f dtk." % float(skill_cooldowns[skill])
+		return
+	var facing := _facing_vector()
+	var hits := 0
+	if skill == "soul_nova":
+		skill_cooldowns[skill] = 8.0
+		skill_flash = 0.55
+		_spawn_vfx("death", player_pos, Color(0.62, 0.24, 1.0), 0.9, 2.0)
+		for i in range(enemies.size()):
+			if enemies[i].alive and player_pos.distance_to(enemies[i].pos) <= 175.0:
+				_apply_skill_damage(i, 58 + _specialization_damage_bonus())
+				hits += 1
+		notice = "SOUL NOVA! %d musuh terkena ledakan jiwa." % hits
+	elif skill == "bone_storm":
+		skill_cooldowns[skill] = 11.0
+		skill_flash = 0.7
+		_spawn_vfx("impact", player_pos + facing * 52.0, Color(0.82, 0.82, 1.0), 1.0, 2.3)
+		for i in range(enemies.size()):
+			if enemies[i].alive and player_pos.distance_to(enemies[i].pos) <= 135.0:
+				_apply_skill_damage(i, 42 + (12 if specialization == 2 else 0))
+				enemies[i].speed = maxf(12.0, float(enemies[i].speed) * 0.55)
+				hits += 1
+		notice = "BONE STORM! %d musuh dihantam dan diperlambat." % hits
+	elif skill == "shadow_step":
+		skill_cooldowns[skill] = 6.0
+		var start := player_pos
+		player_pos += facing * 155.0
+		var bound := float(WORLD_RADIUS) * TILE_W * 0.5
+		player_pos.x = clampf(player_pos.x, -bound, bound)
+		player_pos.y = clampf(player_pos.y, -bound * 0.5, bound * 0.5)
+		_spawn_vfx("slash", start, Color(0.35, 0.72, 1.0), 0.45, 1.5, _iso(facing).normalized())
+		_spawn_vfx("impact", player_pos, Color(0.42, 0.22, 1.0), 0.55, 1.5)
+		for i in range(enemies.size()):
+			if enemies[i].alive and player_pos.distance_to(enemies[i].pos) <= 105.0:
+				_apply_skill_damage(i, 48 + (10 if specialization == 6 else 0))
+				hits += 1
+		notice = "SHADOW STEP! Berpindah dan menebas %d musuh." % hits
+	_save_player_data()
+
+func _apply_skill_damage(index: int, damage: int) -> void:
+	if index < 0 or index >= enemies.size() or not enemies[index].alive:
+		return
+	enemies[index].hp = int(enemies[index].hp) - damage
+	_spawn_vfx("impact", enemies[index].pos, Color(0.76, 0.48, 1.0), 0.42, 1.25)
+	if int(enemies[index].hp) > 0:
+		return
+	var defeated_kind := str(enemies[index].get("kind", "slime"))
+	if defeated_kind == "dungeon_boss":
+		dungeon_boss_defeated = true
+		enemies[index].alive = false
+		loot_drops.append({"pos": enemies[index].pos, "kind": "abyss_seal", "life": 9999.0, "bob": 0.0})
+		coins += 250
+		player_xp += 300
+		notice = "RAJA ABYSS TUMBANG! +300 XP, +250 koin."
+	else:
+		enemies[index].alive = false
+		enemies[index].respawn = 8.0
+		var reward := 20 if defeated_kind == "slime" else 30
+		coins += 7 if defeated_kind == "slime" else 12
+		player_xp += reward
+		var drop := "slime_core" if defeated_kind == "slime" else ("herb" if defeated_kind == "skeleton" else "dark_essence")
+		if inventory.has(drop):
+			loot_drops.append({"pos": enemies[index].pos, "kind": drop, "life": 60.0, "bob": 0.0})
+		notice = "%s tumbang oleh skill! +%d XP." % [_enemy_display_name(enemies[index]), reward]
+		_spawn_vfx("death", enemies[index].pos, Color(0.62, 0.22, 0.95), 0.85, 1.7)
+	_check_level_up()
+
 func _enemy_display_name(enemy: Dictionary) -> String:
-	var names := {"slime": "Forest Slime", "skeleton": "Skeleton", "wraith": "Wraith", "brute": "Brute", "dungeon_boss": "Abyss King"}
+	var names := {"slime": "Forest Slime", "skeleton": "Skeleton", "wraith": "Wraith", "brute": "Brute", "demon_hound": "Demon Hound", "corrupted_knight": "Corrupted Knight", "crypt_spider": "Crypt Spider", "ancient_treant": "Ancient Treant", "ashen_wyvern": "Ashen Wyvern", "grave_marshal": "Grave Marshal", "void_stalker": "Void Stalker", "moss_titan": "Moss Titan", "dungeon_boss": "Abyss King"}
 	return str(names.get(str(enemy.get("kind", "slime")), "Monster"))
 
 func _specialization_name(id: int) -> String:
@@ -907,6 +999,16 @@ func _draw_touch_controls(viewport_size: Vector2) -> void:
 		draw_rect(spec_button, Color(0.2, 0.1, 0.29, 0.9))
 		draw_rect(spec_button, Color(0.76, 0.58, 0.95), false, 1.5)
 		draw_string(ThemeDB.fallback_font, spec_button.position + Vector2(9, 22), "CLASS", HORIZONTAL_ALIGNMENT_LEFT, 80, 13, Color(0.96, 0.9, 1.0))
+	var skill_labels := ["Q", "R", "F"]
+	var skill_keys := ["soul_nova", "bone_storm", "shadow_step"]
+	for i in range(3):
+		var skill_rect := Rect2(viewport_size.x - 310 + i * 70, viewport_size.y - 174, 60, 48)
+		var cd := float(skill_cooldowns[skill_keys[i]])
+		draw_rect(skill_rect, Color(0.20, 0.12, 0.34, 0.94) if cd <= 0.0 else Color(0.07, 0.06, 0.10, 0.92))
+		draw_rect(skill_rect, Color(0.72, 0.48, 0.95, 0.95), false, 1.5)
+		draw_string(ThemeDB.fallback_font, skill_rect.position + Vector2(8, 19), skill_labels[i], HORIZONTAL_ALIGNMENT_LEFT, 42, 15, Color(0.98, 0.9, 1.0))
+		if cd > 0.0:
+			draw_string(ThemeDB.fallback_font, skill_rect.position + Vector2(7, 38), "%.1f" % cd, HORIZONTAL_ALIGNMENT_LEFT, 48, 11, Color(0.85, 0.76, 0.92))
 	var loot_button := Rect2(viewport_size.x - 148, viewport_size.y - 214, 120, 38)
 	draw_rect(loot_button, Color(0.12, 0.25, 0.16, 0.9))
 	draw_rect(loot_button, Color(0.55, 0.88, 0.62, 0.85), false, 1.5)
