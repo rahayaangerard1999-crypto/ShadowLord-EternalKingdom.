@@ -211,10 +211,14 @@ func _on_realtime_match_join_error(exception: Variant) -> void:
     realtime_world_failed.emit("Gagal masuk dunia online: " + str(exception))
 
 func _on_global_chat_message(message: Variant) -> void:
-    var sender := str(message.username)
-    var content: Variant = JSON.parse_string(str(message.content))
+    # The socket broadcasts this signal for every joined channel. Never leak
+    # guild/private channel messages into the global chat UI.
+    if str(_read_nakama_field(message, "channel_id")) != _global_channel_id:
+        return
+    var sender := str(_read_nakama_field(message, "username"))
+    var content: Variant = JSON.parse_string(str(_read_nakama_field(message, "content")))
     if content is Dictionary:
-        global_chat_message_received.emit(sender, str(content.get("text", "")))
+        global_chat_message_received.emit(sender, str(content.get("text", "")).substr(0, 240))
 
 func _on_global_chat_presence(event: Variant) -> void:
     var joins: Array = event.joins if event.joins is Array else []
@@ -235,6 +239,9 @@ func _on_realtime_socket_error(exception: Variant) -> void:
 
 func _on_realtime_socket_closed() -> void:
     _world_match_id = ""
+    _global_channel_id = ""
+    _guild_channel_id = ""
+    _guild_channel_group_id = ""
     realtime_world_failed.emit("Koneksi dunia online terputus.")
 
 func get_multiplayer_peer() -> MultiplayerPeer:
@@ -391,6 +398,8 @@ func join_online_guild(group_id: String) -> void:
     if _is_nakama_exception(result):
         guild_action_result.emit("Gagal bergabung: " + str(result.get_exception()))
         return
+    # Switching guilds must release the previous group's realtime channel.
+    await leave_online_guild_chat()
     _active_guild_id = gid
     guild_action_result.emit("Berhasil bergabung / permintaan bergabung dikirim.")
     await refresh_online_guild_members()
@@ -440,6 +449,7 @@ func leave_online_guild() -> void:
     if _active_session == null or _nakama_client == null or _active_guild_id.is_empty():
         guild_action_result.emit("Belum ada guild aktif.")
         return
+    await leave_online_guild_chat()
     var result: Variant = await _nakama_client.leave_group_async(_active_session, _active_guild_id)
     if _is_nakama_exception(result):
         guild_action_result.emit("Gagal keluar dari guild: " + str(result.get_exception()))
@@ -635,6 +645,7 @@ func cancel_player_market_listing(listing_id: String) -> void:
 signal guild_chat_message_received(sender: String, message: String)
 signal guild_chat_action_result(message: String)
 var _guild_channel_id := ""
+var _guild_channel_group_id := ""
 
 func join_online_guild_chat() -> void:
     if _active_session == null or _nakama_socket == null:
@@ -644,7 +655,10 @@ func join_online_guild_chat() -> void:
         guild_chat_action_result.emit("Pilih atau bergabung dengan guild terlebih dahulu.")
         return
     if not _guild_channel_id.is_empty():
-        return
+        if _guild_channel_group_id == _active_guild_id:
+            guild_chat_action_result.emit("Chat guild sudah tersambung.")
+            return
+        await leave_online_guild_chat()
     if not _nakama_socket.received_channel_message.is_connected(_on_guild_chat_message):
         _nakama_socket.received_channel_message.connect(_on_guild_chat_message)
     var result: Variant = await _nakama_socket.join_chat_async(_active_guild_id, 2, true, false)
@@ -658,6 +672,7 @@ func join_online_guild_chat() -> void:
     if _guild_channel_id.is_empty():
         guild_chat_action_result.emit("ID channel chat guild tidak valid.")
         return
+    _guild_channel_group_id = _active_guild_id
     guild_chat_action_result.emit("Chat guild tersambung.")
 
 func send_online_guild_chat(message: String) -> void:
@@ -678,6 +693,7 @@ func leave_online_guild_chat() -> void:
     if _nakama_socket != null and not _guild_channel_id.is_empty():
         await _nakama_socket.leave_chat_async(_guild_channel_id)
     _guild_channel_id = ""
+    _guild_channel_group_id = ""
 
 func _on_guild_chat_message(message: Variant) -> void:
     if str(_read_nakama_field(message, "channel_id")) != _guild_channel_id:
