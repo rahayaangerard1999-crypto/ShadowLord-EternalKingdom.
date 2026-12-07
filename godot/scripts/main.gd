@@ -974,10 +974,16 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	# Telegraph a close-range strike before it lands, so mobile players can react.
 	var attack_warning := float(enemy.get("attack_cd", 1.0))
 	var warning_distance := player_pos.distance_to(enemy.pos)
+	var enemy_is_ranged := kind == "wraith" or kind == "ashen_wyvern" or kind == "void_stalker" or kind == "grave_marshal"
+	var warning_pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.025)
 	if warning_distance <= 58.0 and attack_warning <= 0.32:
-		var warning_pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.025)
 		draw_arc(p + Vector2(0, 12), 29.0 + warning_pulse * 4.0, 0.0, TAU, 36, Color(1.0, 0.16, 0.24, 0.35 + warning_pulse * 0.5), 3.0, true)
 		draw_line(p + Vector2(-18, 15), p + Vector2(18, 15), Color(1.0, 0.22, 0.28, 0.45 + warning_pulse * 0.4), 2.0, true)
+	elif enemy_is_ranged and warning_distance <= 360.0 and warning_distance > 70.0 and attack_warning <= 0.38:
+		var player_screen := get_viewport_rect().size * 0.5
+		var aim_color := Color(0.68, 0.34, 1.0, 0.2 + warning_pulse * 0.35)
+		draw_line(p + Vector2(0, -12), player_screen, aim_color, 2.0, true)
+		draw_arc(player_screen, 17.0 + warning_pulse * 5.0, 0.0, TAU, 24, aim_color, 2.0, true)
 	_draw_ellipse(p + Vector2(0, 12), Vector2(25, 8), Color(0.01, 0.025, 0.02, 0.58))
 	var character_texture: Texture2D = null
 	var sprite_size := Vector2(76, 92)
