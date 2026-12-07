@@ -173,6 +173,11 @@ func _draw() -> void:
 	var viewport_size := get_viewport_rect().size
 	var center := viewport_size * 0.5
 	_draw_world(center, viewport_size)
+	for drop in loot_drops:
+			var p: Vector2 = center + _iso(drop.pos - player_pos) + Vector2(0, -10 + sin(Time.get_ticks_msec() * 0.004 + float(drop.bob)) * 3.0)
+			var tint := Color(0.55, 0.95, 0.65) if drop.kind == "herb" else (Color(0.85, 0.55, 1.0) if drop.kind == "dark_essence" else Color(0.45, 0.9, 0.95))
+			draw_circle(p, 6.0, tint)
+			draw_arc(p, 10.0, 0.0, TAU, 20, Color(tint.r, tint.g, tint.b, 0.65), 1.5)
 	for enemy in enemies:
 		if enemy.alive:
 			_draw_slime(center + _iso(enemy.pos - player_pos), enemy)
@@ -318,6 +323,7 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_rect(Rect2(16, viewport_size.y - 48, viewport_size.x - 32, 32), Color(0.025, 0.02, 0.055, 0.82))
 	draw_string(ThemeDB.fallback_font, Vector2(28, viewport_size.y - 27), notice, HORIZONTAL_ALIGNMENT_LEFT, viewport_size.x - 56, 13, Color(0.88, 0.84, 0.93))
 	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 250, 34), "WHISPERING FOREST", HORIZONTAL_ALIGNMENT_LEFT, 230, 14, Color(0.75, 0.85, 0.72))
+	draw_string(ThemeDB.fallback_font, Vector2(30, 128), "BAG  CORE:%d  HERB:%d  ESSENCE:%d" % [inventory.slime_core, inventory.herb, inventory.dark_essence], HORIZONTAL_ALIGNMENT_LEFT, 330, 12, Color(0.72, 0.68, 0.82))
 	_draw_touch_controls(viewport_size)
 
 func _draw_touch_controls(viewport_size: Vector2) -> void:
