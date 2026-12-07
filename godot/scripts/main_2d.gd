@@ -519,8 +519,8 @@ func _draw_enemy(p: Vector2, e: Dictionary) -> void:
     draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false,boss_tint)
     var ratio := clampf(float(e.hp)/float(e.max_hp),0.0,1.0)
     var bar_width := 92.0 if str(e.kind) == "boss" or str(e.kind) == "dungeon_elite" else 62.0
-    draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width,7)),Color("#251b28"),true,3.0)
-    draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width*ratio,7)),Color("#b85ce6") if str(e.kind) == "boss" else Color("#e65c69"),true,3.0)
+    draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width,7)),Color("#251b28"),true)
+    draw_rect(Rect2(p+Vector2(-bar_width*0.5,-size.y-10),Vector2(bar_width*ratio,7)),Color("#b85ce6") if str(e.kind) == "boss" else Color("#e65c69"),true)
     draw_string(ThemeDB.fallback_font,p+Vector2(-54,-size.y-16),str(e.name),HORIZONTAL_ALIGNMENT_CENTER,108,10,Color("#f2e8d3"))
 
 func _draw_loot(p: Vector2, drop: Dictionary) -> void:
@@ -530,8 +530,8 @@ func _draw_loot(p: Vector2, drop: Dictionary) -> void:
             draw_circle(p+Vector2(0,bob),9,Color("#f6c95f"))
             draw_circle(p+Vector2(0,bob),5,Color("#fff0a4"))
         "potion":
-            draw_rect(Rect2(p+Vector2(-5,-10+bob),Vector2(10,16)),Color("#e75c83"),true,3.0)
-            draw_rect(Rect2(p+Vector2(-3,-14+bob),Vector2(6,5)),Color("#e8d6b5"),true,1.0)
+            draw_rect(Rect2(p+Vector2(-5,-10+bob),Vector2(10,16)),Color("#e75c83"),true)
+            draw_rect(Rect2(p+Vector2(-3,-14+bob),Vector2(6,5)),Color("#e8d6b5"),true)
         "crystal":
             draw_colored_polygon(PackedVector2Array([p+Vector2(0,-16+bob),p+Vector2(10,-3+bob),p+Vector2(0,12+bob),p+Vector2(-10,-3+bob)]),Color("#bd80ff"))
             draw_line(p+Vector2(0,-12+bob),p+Vector2(0,8+bob),Color("#f1dfff"),2.0)
@@ -574,7 +574,7 @@ func _draw_effects() -> void:
 
 func _draw_hud(view: Vector2) -> void:
     var panel_w := minf(300.0,view.x*0.48)
-    draw_rect(Rect2(14,14,panel_w,100),Color("#101b2b",0.94),true,13.0)
+    draw_rect(Rect2(14,14,panel_w,100),Color("#101b2b",0.94),true)
     draw_rect(Rect2(14,14,panel_w,100),Color("#b99153"),false,2.0)
     draw_string(ThemeDB.fallback_font,Vector2(28,39),"SHADOW LORD",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("#f5d99a"))
     draw_string(ThemeDB.fallback_font,Vector2(28,58),"ETERNAL KINGDOM  •  LV.%d" % [level],HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c7d3e0"))
@@ -583,7 +583,7 @@ func _draw_hud(view: Vector2) -> void:
     draw_string(ThemeDB.fallback_font,Vector2(28,105),"✦ %d   ☠ %d   ◆ %d   ✚ %d" % [gold, kills, crystals, potions],HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#f2d47e"))
     var quest_w := minf(220.0,view.x*0.34)
     var qx := view.x-quest_w-14
-    draw_rect(Rect2(qx,14,quest_w,66),Color("#101b2b",0.90),true,11.0)
+    draw_rect(Rect2(qx,14,quest_w,66),Color("#101b2b",0.90),true)
     draw_rect(Rect2(qx,14,quest_w,66),Color("#7b8b9e",0.8),false,1.0)
     draw_string(ThemeDB.fallback_font,Vector2(qx+12,36),"CURRENT HUNT",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#e9cf91"))
     draw_string(ThemeDB.fallback_font,Vector2(qx+12,57),"Defeat forest creatures",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#d5dfeb"))
@@ -594,20 +594,20 @@ func _draw_hud(view: Vector2) -> void:
             if str(e.kind) == "boss" and float(e.hp) > 0.0:
                 var boss_w := minf(360.0, view.x*0.62)
                 var bx := (view.x-boss_w)*0.5
-                draw_rect(Rect2(bx,view.y*0.12,boss_w,13),Color("#21182a",0.95),true,6.0)
-                draw_rect(Rect2(bx,view.y*0.12,boss_w*clampf(float(e.hp)/float(e.max_hp),0.0,1.0),13),Color("#a95ad8"),true,6.0)
+                draw_rect(Rect2(bx,view.y*0.12,boss_w,13),Color("#21182a",0.95),true)
+                draw_rect(Rect2(bx,view.y*0.12,boss_w*clampf(float(e.hp)/float(e.max_hp),0.0,1.0),13),Color("#a95ad8"),true)
                 draw_string(ThemeDB.fallback_font,Vector2(view.x*0.5-70,view.y*0.12-6),"DREAD KING  •  %d HP" % int(e.hp),HORIZONTAL_ALIGNMENT_CENTER,140,11,Color("#e6c7ff"))
     var xp_w := minf(250.0,view.x*0.38)
-    draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w,7),Color("#263244"),true,4.0)
-    draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w*float(xp)/float(maxi(1,level*120)),7),Color("#e4bd68"),true,4.0)
+    draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w,7),Color("#263244"),true)
+    draw_rect(Rect2((view.x-xp_w)*0.5,view.y-22,xp_w*float(xp)/float(maxi(1,level*120)),7),Color("#e4bd68"),true)
     draw_string(ThemeDB.fallback_font,Vector2(view.x*0.5-40,view.y-29),"LEVEL %d  •  XP" % [level],HORIZONTAL_ALIGNMENT_CENTER,100,9,Color("#f2dfb8"))
     draw_string(ThemeDB.fallback_font,Vector2(view.x*0.5-105,view.y-43),"WEAPON +%d   ARMOR +%d" % [weapon_level,armor_level],HORIZONTAL_ALIGNMENT_CENTER,210,9,Color("#d8c49b"))
     if dungeon_active:
         draw_string(ThemeDB.fallback_font,Vector2(view.x*0.5-95,view.y*0.18),"DUNGEON FLOOR %d  •  WAVE %d / 3" % [dungeon_floor,dungeon_wave],HORIZONTAL_ALIGNMENT_CENTER,190,12,Color("#d9b2ff"))
 
 func _draw_bar(pos: Vector2, width: float, height: float, value: float, tint: Color) -> void:
-    draw_rect(Rect2(pos,Vector2(width,height)),Color("#283040"),true,4.0)
-    draw_rect(Rect2(pos,Vector2(width*clampf(value,0.0,1.0),height)),tint,true,4.0)
+    draw_rect(Rect2(pos,Vector2(width,height)),Color("#283040"),true)
+    draw_rect(Rect2(pos,Vector2(width*clampf(value,0.0,1.0),height)),tint,true)
 
 func _build_game_menu(root: Control) -> void:
     var trigger := Button.new()
