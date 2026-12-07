@@ -1104,7 +1104,10 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	var warning_pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.025)
 	if warning_distance <= 58.0 and bool(enemy.get("windup_active", false)):
 		var melee_warning := Color(1.0, 0.12, 0.22, 0.38 + warning_pulse * 0.48)
-		draw_arc(p + Vector2(0, 12), 29.0 + warning_pulse * 4.0, 0.0, TAU, 36, melee_warning, 3.0, true)
+		var windup_progress := clampf(1.0 - float(enemy.get("windup", 0.0)) / 0.28, 0.0, 1.0)
+		var warning_center := p + Vector2(0, 12)
+		draw_arc(warning_center, 33.0, 0.0, TAU, 40, Color(0.32, 0.025, 0.045, 0.72), 4.0, true)
+		draw_arc(warning_center, 33.0, -PI * 0.5, -PI * 0.5 + TAU * windup_progress, 40, melee_warning, 4.5, true)
 		draw_line(p + Vector2(-18, 15), p + Vector2(18, 15), melee_warning, 2.0, true)
 	elif warning_distance <= 58.0 and attack_warning <= 0.32:
 		draw_arc(p + Vector2(0, 12), 29.0 + warning_pulse * 4.0, 0.0, TAU, 36, Color(1.0, 0.16, 0.24, 0.35 + warning_pulse * 0.5), 3.0, true)
