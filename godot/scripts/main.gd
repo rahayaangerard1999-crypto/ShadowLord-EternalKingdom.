@@ -509,6 +509,19 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 			draw_texture_rect(tree_texture, Rect2(p - Vector2(tree_size.x * 0.5, tree_size.y - 8.0), tree_size), i % 2 == 0)
 		else:
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -42), p + Vector2(20, -8), p, p + Vector2(-20, -8)]), Color(0.08, 0.22, 0.12))
+	# Region-specific set dressing: forest boulders and cemetery markers.
+	if player_pos.x < -420.0 and gravestone_texture != null:
+		for i in range(10):
+			var grave_world := Vector2(-690.0 + float((i * 139) % 420), float((i * 83) % 360 - 180))
+			var grave_screen := center + _iso(grave_world - player_pos)
+			if grave_screen.distance_to(center) < 760.0:
+				draw_texture_rect(gravestone_texture, Rect2(grave_screen - Vector2(25, 66), Vector2(50, 72)), false)
+	elif forest_rock_texture != null:
+		for i in range(9):
+			var rock_world := Vector2(float((i * 197) % 980 - 490), float((i * 127) % 520 - 260))
+			var rock_screen := center + _iso(rock_world - player_pos)
+			if rock_screen.distance_to(center) < 760.0:
+				draw_texture_rect(forest_rock_texture, Rect2(rock_screen - Vector2(32, 28), Vector2(64, 46)), false)
 
 func _draw_player(center: Vector2) -> void:
 	_draw_ellipse(center + Vector2(0, 12), Vector2(24, 9), Color(0.015, 0.01, 0.025, 0.68))
@@ -664,6 +677,9 @@ func _draw_vfx(center: Vector2) -> void:
 				draw_arc(p, 48.0 * (1.2 - ratio * 0.2), slash_angle - 1.15, slash_angle + 1.15, 28, tint, 7.0 * ratio, true)
 			draw_arc(p, 38.0, slash_angle - 0.92, slash_angle + 0.92, 22, Color(1.0, 0.88, 1.0, ratio * 0.9), 2.0, true)
 		elif kind == "death":
+			if burst_texture != null:
+				var burst_size := 52.0 + (1.0 - ratio) * 48.0
+				draw_texture_rect(burst_texture, Rect2(p - Vector2(burst_size * 0.5, burst_size * 0.5), Vector2(burst_size, burst_size)), false, Color(1.0, 1.0, 1.0, ratio * 0.72))
 			draw_circle(p, 13.0 * (1.0 - ratio) + 2.0, Color(tint.r, tint.g, tint.b, ratio * 0.18))
 			draw_arc(p, 24.0 + (1.0 - ratio) * 34.0, 0.0, TAU, 36, tint, 2.2 * ratio, true)
 			draw_circle(p, 3.0 * ratio + 1.0, Color(0.9, 0.72, 1.0, ratio))
