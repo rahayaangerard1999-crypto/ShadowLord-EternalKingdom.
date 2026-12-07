@@ -173,44 +173,45 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			var size := get_viewport_rect().size
-			if event.position.x > size.x - 120.0 and event.position.y < 104.0:
+			var point: Vector2 = event.position
+			if _touch_button_rect("bag", size).has_point(point):
 				bag_open = not bag_open
 				specialization_open = false
-			elif player_level >= 20 and specialization == 0 and event.position.x > size.x - 230.0 and event.position.x <= size.x - 124.0 and event.position.y < 104.0:
+			elif player_level >= 20 and specialization == 0 and _touch_button_rect("class", size).has_point(point):
 				specialization_open = not specialization_open
 				bag_open = false
 			elif specialization_open:
 				var panel_top := size.y * 0.5 - 150.0
 				var panel_left := size.x * 0.5 - 160.0
-				if event.position.x >= panel_left and event.position.x <= panel_left + 320.0 and event.position.y >= panel_top + 78.0 and event.position.y < panel_top + 258.0:
-					var choice := int((event.position.y - panel_top - 78.0) / 30.0) + 1
+				if point.x >= panel_left and point.x <= panel_left + 320.0 and point.y >= panel_top + 78.0 and point.y < panel_top + 258.0:
+					var choice := int((point.y - panel_top - 78.0) / 30.0) + 1
 					if choice >= 1 and choice <= 6:
 						specialization = choice
 						notice = "Spesialisasi: " + _specialization_name(specialization)
 						_save_player_data()
-					specialization_open = false
-				else:
-					specialization_open = false
-			elif event.position.x > size.x - 150.0 and event.position.y > size.y - 220.0 and event.position.y < size.y - 165.0:
+				specialization_open = false
+			elif bag_open:
+				bag_open = false
+			elif _touch_button_rect("potion", size).has_point(point):
+				_use_health_potion()
+			elif _touch_button_rect("loot", size).has_point(point):
 				if dungeon_active:
 					_leave_dungeon()
 				elif player_pos.distance_to(Vector2(650.0, 0.0)) <= 100.0:
 					_enter_dungeon()
 				else:
 					_collect_nearby_loot()
-			elif event.position.y > size.y - 190.0 and event.position.y < size.y - 112.0 and event.position.x > size.x - 320.0 and event.position.x < size.x - 108.0:
-				var skill_slot := int((event.position.x - (size.x - 320.0)) / 70.0)
-				if skill_slot == 0:
-					_cast_skill("soul_nova")
-				elif skill_slot == 1:
-					_cast_skill("bone_storm")
-				else:
-					_cast_skill("shadow_step")
-			elif event.position.x < size.x * 0.48 and event.position.y > size.y * 0.48:
+			elif _touch_button_rect("skill_1", size).has_point(point):
+				_cast_skill("soul_nova")
+			elif _touch_button_rect("skill_2", size).has_point(point):
+				_cast_skill("bone_storm")
+			elif _touch_button_rect("skill_3", size).has_point(point):
+				_cast_skill("shadow_step")
+			elif point.x < size.x * 0.48 and point.y > size.y * 0.48:
 				touch_move_id = event.index
-				touch_origin = event.position
+				touch_origin = point
 				touch_vector = Vector2.ZERO
-			elif event.position.x > size.x * 0.55 and event.position.y > size.y * 0.48:
+			elif point.x > size.x * 0.52 and point.y > size.y * 0.48:
 				_attack()
 		elif event.index == touch_move_id:
 			touch_move_id = -1
@@ -243,6 +244,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			_save_player_data()
 		elif event.keycode == KEY_U:
 			_upgrade_equipment()
+
+func _touch_button_rect(button: String, viewport_size: Vector2) -> Rect2:
+	match button:
+		"bag":
+			return Rect2(viewport_size.x - 108.0, 54.0, 88.0, 42.0)
+		"class":
+			return Rect2(viewport_size.x - 222.0, 54.0, 96.0, 42.0)
+		"skill_1":
+			return Rect2(viewport_size.x - 304.0, viewport_size.y - 180.0, 56.0, 48.0)
+		"skill_2":
+			return Rect2(viewport_size.x - 240.0, viewport_size.y - 180.0, 56.0, 48.0)
+		"skill_3":
+			return Rect2(viewport_size.x - 176.0, viewport_size.y - 180.0, 56.0, 48.0)
+		"loot":
+			return Rect2(viewport_size.x - 150.0, viewport_size.y - 226.0, 122.0, 38.0)
+		"potion":
+			return Rect2(viewport_size.x - 150.0, viewport_size.y - 274.0, 122.0, 38.0)
+	return Rect2()
 
 func _handle_movement(delta: float) -> void:
 	var direction := touch_vector
@@ -1011,26 +1030,31 @@ func _draw_touch_controls(viewport_size: Vector2) -> void:
 	draw_circle(right, 48.0, Color(0.42, 0.12, 0.17, 0.58))
 	draw_arc(right, 48.0, 0.0, TAU, 48, Color(1.0, 0.65, 0.62, 0.75), 3.0)
 	draw_string(ThemeDB.fallback_font, right + Vector2(-19, 6), "ATK", HORIZONTAL_ALIGNMENT_LEFT, 42, 17, Color(1.0, 0.91, 0.86))
-	var bag_button := Rect2(viewport_size.x - 108, 54, 88, 34)
+	var bag_button := _touch_button_rect("bag", viewport_size)
 	draw_rect(bag_button, Color(0.18, 0.1, 0.28, 0.9) if bag_open else Color(0.12, 0.08, 0.2, 0.78))
 	draw_rect(bag_button, Color(0.82, 0.63, 1.0, 0.9), false, 1.5)
 	draw_string(ThemeDB.fallback_font, Vector2(bag_button.position.x + 15, bag_button.position.y + 22), "BAG", HORIZONTAL_ALIGNMENT_LEFT, 60, 14, Color(0.94, 0.87, 1.0))
 	if player_level >= 20:
-		var spec_button := Rect2(viewport_size.x - 222, 54, 96, 34)
+		var spec_button := _touch_button_rect("class", viewport_size)
 		draw_rect(spec_button, Color(0.2, 0.1, 0.29, 0.9))
 		draw_rect(spec_button, Color(0.76, 0.58, 0.95), false, 1.5)
 		draw_string(ThemeDB.fallback_font, spec_button.position + Vector2(9, 22), "CLASS", HORIZONTAL_ALIGNMENT_LEFT, 80, 13, Color(0.96, 0.9, 1.0))
-	var skill_labels := ["Q", "R", "F"]
+	var skill_labels := ["SOUL", "BONE", "STEP"]
 	var skill_keys := ["soul_nova", "bone_storm", "shadow_step"]
+	var skill_names := ["skill_1", "skill_2", "skill_3"]
 	for i in range(3):
-		var skill_rect := Rect2(viewport_size.x - 310 + i * 70, viewport_size.y - 174, 60, 48)
+		var skill_rect := _touch_button_rect(skill_names[i], viewport_size)
 		var cd := float(skill_cooldowns[skill_keys[i]])
-		draw_rect(skill_rect, Color(0.20, 0.12, 0.34, 0.94) if cd <= 0.0 else Color(0.07, 0.06, 0.10, 0.92))
+		draw_rect(skill_rect, Color(0.20, 0.12, 0.34, 0.96) if cd <= 0.0 else Color(0.07, 0.06, 0.10, 0.94))
 		draw_rect(skill_rect, Color(0.72, 0.48, 0.95, 0.95), false, 1.5)
-		draw_string(ThemeDB.fallback_font, skill_rect.position + Vector2(8, 19), skill_labels[i], HORIZONTAL_ALIGNMENT_LEFT, 42, 15, Color(0.98, 0.9, 1.0))
+		draw_string(ThemeDB.fallback_font, skill_rect.position + Vector2(5, 18), skill_labels[i], HORIZONTAL_ALIGNMENT_LEFT, 48, 11, Color(0.98, 0.9, 1.0))
 		if cd > 0.0:
-			draw_string(ThemeDB.fallback_font, skill_rect.position + Vector2(7, 38), "%.1f" % cd, HORIZONTAL_ALIGNMENT_LEFT, 48, 11, Color(0.85, 0.76, 0.92))
-	var loot_button := Rect2(viewport_size.x - 148, viewport_size.y - 214, 120, 38)
-	draw_rect(loot_button, Color(0.12, 0.25, 0.16, 0.9))
-	draw_rect(loot_button, Color(0.55, 0.88, 0.62, 0.85), false, 1.5)
+			draw_string(ThemeDB.fallback_font, skill_rect.position + Vector2(6, 38), "%.1f" % cd, HORIZONTAL_ALIGNMENT_LEFT, 48, 11, Color(0.85, 0.76, 0.92))
+	var loot_button := _touch_button_rect("loot", viewport_size)
+	draw_rect(loot_button, Color(0.12, 0.25, 0.16, 0.94))
+	draw_rect(loot_button, Color(0.55, 0.88, 0.62, 0.9), false, 1.5)
 	draw_string(ThemeDB.fallback_font, loot_button.position + Vector2(20 if dungeon_active else 28, 24), "EXIT" if dungeon_active else "LOOT", HORIZONTAL_ALIGNMENT_LEFT, 80, 15, Color(0.9, 1.0, 0.9))
+	var potion_button := _touch_button_rect("potion", viewport_size)
+	draw_rect(potion_button, Color(0.28, 0.08, 0.14, 0.94))
+	draw_rect(potion_button, Color(1.0, 0.45, 0.55, 0.9), false, 1.5)
+	draw_string(ThemeDB.fallback_font, potion_button.position + Vector2(12, 24), "POTION x%d" % int(inventory.get("health_potion", 0)), HORIZONTAL_ALIGNMENT_LEFT, 110, 13, Color(1.0, 0.9, 0.92))
