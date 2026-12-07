@@ -375,8 +375,9 @@ func _spawn_initial_enemies() -> void:
 		var angle := TAU * float(i) / float(kinds.size())
 		var distance := rng.randf_range(230.0, 620.0)
 		var index := i % kinds.size()
+		# Spawn around the current checkpoint, not the world origin after leaving a dungeon.
 		enemies.append({
-			"pos": Vector2(cos(angle), sin(angle)) * distance,
+			"pos": player_pos + Vector2(cos(angle), sin(angle)) * distance,
 			"kind": kinds[index], "hp": health[index], "max_hp": health[index],
 			"speed": speeds[index], "attack_cd": rng.randf_range(0.2, 1.0),
 			"alive": true, "bob": rng.randf_range(0.0, TAU), "respawn": 0.0
