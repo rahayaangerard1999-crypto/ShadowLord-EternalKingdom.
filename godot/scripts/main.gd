@@ -399,7 +399,17 @@ func _update_enemies(delta: float) -> void:
 		var distance := offset.length()
 		var enemy_kind := str(enemy.get("kind", "slime"))
 		var ranged := enemy_kind == "wraith" or enemy_kind == "ashen_wyvern" or enemy_kind == "void_stalker" or enemy_kind == "grave_marshal"
-		if ranged:
+		if enemy_kind == "dungeon_boss" and distance <= 320.0 and distance > 70.0 and enemy.attack_cd <= 0.0:
+			var boss_hp_ratio := float(enemy.hp) / float(enemy.max_hp)
+			var boss_phase := 3 if boss_hp_ratio <= 0.30 else (2 if boss_hp_ratio <= 0.65 else 1)
+			var burst_count := 5 if boss_phase == 3 else 3
+			var base_angle := offset.angle()
+			for shot in range(burst_count):
+				var spread := (float(shot) - float(burst_count - 1) * 0.5) * (0.18 if boss_phase == 3 else 0.22)
+				enemy_projectiles.append({"pos": enemy.pos + Vector2(0, -34), "vel": Vector2.RIGHT.rotated(base_angle + spread) * (285.0 if boss_phase == 3 else 235.0), "life": 2.0, "damage": 16 if boss_phase == 3 else 12, "tint": Color(0.9, 0.16, 0.42) if boss_phase == 3 else Color(0.65, 0.22, 1.0)})
+			enemy.attack_cd = 1.85 if boss_phase == 3 else 2.65
+			_spawn_vfx("impact", enemy.pos, Color(0.72, 0.16, 0.85), 0.42, 1.25)
+		elif ranged:
 			if distance < 145.0 and distance > 0.001:
 				enemy.pos -= offset.normalized() * float(enemy.speed) * 0.8 * delta
 			elif distance > 270.0 and distance < 560.0:
@@ -974,14 +984,14 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	# Telegraph a close-range strike before it lands, so mobile players can react.
 	var attack_warning := float(enemy.get("attack_cd", 1.0))
 	var warning_distance := player_pos.distance_to(enemy.pos)
-	var enemy_is_ranged := kind == "wraith" or kind == "ashen_wyvern" or kind == "void_stalker" or kind == "grave_marshal"
+	var enemy_is_ranged := kind == "wraith" or kind == "ashen_wyvern" or kind == "void_stalker" or kind == "grave_marshal" or kind == "dungeon_boss"
 	var warning_pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.025)
 	if warning_distance <= 58.0 and attack_warning <= 0.32:
 		draw_arc(p + Vector2(0, 12), 29.0 + warning_pulse * 4.0, 0.0, TAU, 36, Color(1.0, 0.16, 0.24, 0.35 + warning_pulse * 0.5), 3.0, true)
 		draw_line(p + Vector2(-18, 15), p + Vector2(18, 15), Color(1.0, 0.22, 0.28, 0.45 + warning_pulse * 0.4), 2.0, true)
-	elif enemy_is_ranged and warning_distance <= 360.0 and warning_distance > 70.0 and attack_warning <= 0.38:
+	elif enemy_is_ranged and warning_distance <= (320.0 if kind == "dungeon_boss" else 360.0) and warning_distance > 70.0 and attack_warning <= 0.38:
 		var player_screen := get_viewport_rect().size * 0.5
-		var aim_color := Color(0.68, 0.34, 1.0, 0.2 + warning_pulse * 0.35)
+		var aim_color := Color(1.0, 0.2, 0.38, 0.24 + warning_pulse * 0.38) if kind == "dungeon_boss" else (Color(0.68, 0.34, 1.0, 0.2 + warning_pulse * 0.35))
 		draw_line(p + Vector2(0, -12), player_screen, aim_color, 2.0, true)
 		draw_arc(player_screen, 17.0 + warning_pulse * 5.0, 0.0, TAU, 24, aim_color, 2.0, true)
 	_draw_ellipse(p + Vector2(0, 12), Vector2(25, 8), Color(0.01, 0.025, 0.02, 0.58))
@@ -1045,7 +1055,9 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	draw_rect(Rect2(bar_pos, Vector2(bar_width * hp_ratio, 7 if boss else 5)), Color(0.92, 0.12, 0.35) if boss else Color(0.92, 0.25, 0.29))
 	draw_rect(Rect2(bar_pos, Vector2(bar_width, 7 if boss else 5)), Color(0.95, 0.78, 0.9, 0.5), false, 1.0)
 	if boss:
-		draw_string(ThemeDB.fallback_font, bar_pos + Vector2(16, -8), "ABYSS KING", HORIZONTAL_ALIGNMENT_LEFT, 90, 11, Color(0.95, 0.72, 1.0))
+		var boss_ratio := float(enemy.hp) / float(enemy.max_hp)
+		var phase_label := "PHASE III" if boss_ratio <= 0.30 else ("PHASE II" if boss_ratio <= 0.65 else "PHASE I")
+		draw_string(ThemeDB.fallback_font, bar_pos + Vector2(4, -8), "ABYSS KING  |  " + phase_label, HORIZONTAL_ALIGNMENT_LEFT, 150, 11, Color(0.95, 0.72, 1.0))
 
 
 func _update_loot(delta: float) -> void:
