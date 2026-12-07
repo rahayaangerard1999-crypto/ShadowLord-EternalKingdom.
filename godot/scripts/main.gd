@@ -1038,7 +1038,6 @@ func _load_player_data() -> void:
 	var saved_y := float(config.get_value("player", "world_y", 0.0))
 	var world_bound := float(WORLD_RADIUS) * TILE_W * 0.5
 	player_pos = Vector2(clampf(saved_x, -world_bound, world_bound), clampf(saved_y, -world_bound * 0.5, world_bound * 0.5))
-	player_hp = clampi(int(config.get_value("player", "hp", PLAYER_MAX_HP)), 1, _max_player_hp())
 	player_level = maxi(1, int(config.get_value("player", "level", 1)))
 	player_xp = maxi(0, int(config.get_value("player", "xp", 0)))
 	xp_to_next = maxi(100, int(config.get_value("player", "xp_to_next", 100)))
@@ -1062,6 +1061,7 @@ func _load_player_data() -> void:
 	if saved_inventory is Dictionary:
 		for key in inventory:
 			inventory[key] = maxi(0, int(saved_inventory.get(key, 0)))
+	player_hp = clampi(int(config.get_value("player", "hp", PLAYER_MAX_HP)), 1, _max_player_hp())
 
 func _spawn_vfx(kind: String, pos: Vector2, tint: Color, duration: float, power: float, direction: Vector2 = Vector2.RIGHT) -> void:
 	var count := 18 if kind == "death" else (10 if kind == "impact" else 6)
