@@ -439,6 +439,7 @@ func _update_enemies(delta: float) -> void:
 				enemy.pos = player_pos + Vector2(rng.randf_range(-420.0, 420.0), rng.randf_range(-240.0, 240.0))
 			continue
 		enemy.attack_cd = maxf(0.0, float(enemy.attack_cd) - delta)
+		enemy.hit_flash = maxf(0.0, float(enemy.get("hit_flash", 0.0)) - delta)
 		enemy.bob = fposmod(float(enemy.bob) + delta * 2.8, TAU)
 		var offset: Vector2 = player_pos - enemy.pos
 		var distance := offset.length()
@@ -564,6 +565,7 @@ func _attack() -> void:
 		_register_combat_hit(enemies[target_index].pos)
 		var hit_damage := int(round((ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus() + _gear_stat_total("attack")) * (1.0 + _combo_damage_bonus())))
 		enemies[target_index].hp = int(enemies[target_index].hp) - hit_damage
+		enemies[target_index].hit_flash = 0.14
 		_spawn_combat_text("-%d" % hit_damage, enemies[target_index].pos, Color(1.0, 0.82, 0.48))
 		if int(enemies[target_index].hp) <= 0:
 			if str(enemies[target_index].get("kind", "")) == "dungeon_boss":
@@ -1143,7 +1145,8 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 			var frame := int(Time.get_ticks_msec() / 240) % 4
 			draw_texture_rect_region(character_texture, sprite_rect, Rect2(frame * 128, 0, 128, 128), Color.WHITE, false, false)
 		else:
-			draw_texture_rect(character_texture, sprite_rect, false)
+			var enemy_modulate := Color(1.8, 1.45, 1.8, 1.0) if float(enemy.get("hit_flash", 0.0)) > 0.0 else Color.WHITE
+			draw_texture_rect(character_texture, sprite_rect, false, enemy_modulate)
 	else:
 		draw_circle(p + Vector2(0, -26), 26.0, Color(0.35, 0.035, 0.48, 0.25))
 	var hp_ratio := clampf(float(enemy.hp) / float(enemy.max_hp), 0.0, 1.0)
