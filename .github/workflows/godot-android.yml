@@ -3,7 +3,7 @@ name: Godot Android Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, game-foundation]
+    branches: [main, game-foundation, fix/auto-battle-mobile-0.6]
     paths:
       - "godot/**"
       - "backend/**"
