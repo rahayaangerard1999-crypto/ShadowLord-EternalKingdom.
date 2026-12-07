@@ -430,7 +430,7 @@ func _attack() -> void:
 		target_index = i
 	if target_index >= 0:
 		_spawn_vfx("impact", enemies[target_index].pos, Color(0.82, 0.56, 1.0), 0.42, 1.0)
-		enemies[target_index].hp = int(enemies[target_index].hp) - (ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus())
+		enemies[target_index].hp = int(enemies[target_index].hp) - (ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus() + int(equipped_gear.get("weapon", {}).get("attack", 0)))
 		if int(enemies[target_index].hp) <= 0:
 			if str(enemies[target_index].get("kind", "")) == "dungeon_boss":
 				dungeon_boss_defeated = true
