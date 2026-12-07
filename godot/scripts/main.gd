@@ -590,20 +590,29 @@ func _apply_skill_damage(index: int, damage: int) -> void:
 		coins += 250
 		player_xp += 300
 		notice = "RAJA ABYSS TUMBANG! +300 XP, +250 koin."
+		_check_level_up()
+		_save_player_data()
+		return
 	else:
 		enemies[index].alive = false
 		enemies[index].respawn = 8.0
-		var reward := 20 if defeated_kind == "slime" else 30
-		coins += 7 if defeated_kind == "slime" else 12
-		player_xp += reward
+		var coin_reward := 5 if defeated_kind == "slime" else (8 if defeated_kind == "skeleton" else (10 if defeated_kind == "wraith" else 16))
+		var xp_reward := 20 if defeated_kind == "slime" else (28 if defeated_kind == "skeleton" else (32 if defeated_kind == "wraith" else 45))
+		coins += coin_reward
+		player_xp += xp_reward
 		var drop := "slime_core" if defeated_kind == "slime" else ("herb" if defeated_kind == "skeleton" else "dark_essence")
 		if inventory.has(drop):
-			loot_drops.append({"pos": enemies[index].pos, "kind": drop, "life": 60.0, "bob": 0.0})
-		if rng.randf() < 0.10:
-			loot_drops.append({"pos": enemies[index].pos + Vector2(16, -8), "kind": "gear", "gear": _create_gear_drop(), "life": 60.0, "bob": 0.0})
-		notice = "%s tumbang oleh skill! +%d XP." % [_enemy_display_name(enemies[index]), reward]
+			loot_drops.append({"pos": enemies[index].pos, "kind": drop, "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
+		if defeated_kind == "brute" and rng.randf() < 0.45:
+			loot_drops.append({"pos": enemies[index].pos + Vector2(18, 8), "kind": "dark_essence", "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
+		if rng.randf() < 0.16:
+			loot_drops.append({"pos": enemies[index].pos + Vector2(-16, 12), "kind": "health_potion", "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
+		if rng.randf() < 0.14:
+			loot_drops.append({"pos": enemies[index].pos + Vector2(16, -10), "kind": "gear", "gear": _create_gear_drop(), "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
+		notice = "%s tumbang oleh skill! +%d XP, +%d koin." % [_enemy_display_name(enemies[index]), xp_reward, coin_reward]
 		_spawn_vfx("death", enemies[index].pos, Color(0.62, 0.22, 0.95), 0.85, 1.7)
 	_check_level_up()
+	_save_player_data()
 
 func _enemy_display_name(enemy: Dictionary) -> String:
 	var names := {"slime": "Forest Slime", "skeleton": "Skeleton", "wraith": "Wraith", "brute": "Brute", "demon_hound": "Demon Hound", "corrupted_knight": "Corrupted Knight", "crypt_spider": "Crypt Spider", "ancient_treant": "Ancient Treant", "ashen_wyvern": "Ashen Wyvern", "grave_marshal": "Grave Marshal", "void_stalker": "Void Stalker", "moss_titan": "Moss Titan", "dungeon_boss": "Abyss King"}
