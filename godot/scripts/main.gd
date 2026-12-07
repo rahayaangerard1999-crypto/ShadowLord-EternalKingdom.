@@ -30,6 +30,13 @@ var skeleton_texture: Texture2D
 var wraith_texture: Texture2D
 var brute_texture: Texture2D
 var boss_texture: Texture2D
+var hound_texture: Texture2D
+var knight_texture: Texture2D
+var spider_texture: Texture2D
+var treant_texture: Texture2D
+var obelisk_texture: Texture2D
+var bone_pile_texture: Texture2D
+var ruined_arch_texture: Texture2D
 var summon_texture: Texture2D
 var health_potion_texture: Texture2D
 var essence_texture: Texture2D
@@ -78,6 +85,13 @@ func _ready() -> void:
 	wraith_texture = load("res://assets/monsters/wraith.svg") as Texture2D
 	brute_texture = load("res://assets/monsters/ember_brute.svg") as Texture2D
 	boss_texture = load("res://assets/monsters/abyss_king.svg") as Texture2D
+	hound_texture = load("res://assets/monsters/demon_hound.svg") as Texture2D
+	knight_texture = load("res://assets/monsters/corrupted_knight.svg") as Texture2D
+	spider_texture = load("res://assets/monsters/crypt_spider.svg") as Texture2D
+	treant_texture = load("res://assets/monsters/ancient_treant.svg") as Texture2D
+	obelisk_texture = load("res://assets/environment/demon_obelisk.svg") as Texture2D
+	bone_pile_texture = load("res://assets/environment/demon_bone_pile.svg") as Texture2D
+	ruined_arch_texture = load("res://assets/environment/ruined_arch.svg") as Texture2D
 	summon_texture = load("res://assets/characters/necromancer_summon.svg") as Texture2D
 	health_potion_texture = load("res://assets/items/health_potion.svg") as Texture2D
 	essence_texture = load("res://assets/items/dark_essence.svg") as Texture2D
@@ -231,9 +245,9 @@ func _spawn_initial_enemies() -> void:
 		var distance := rng.randf_range(230.0, 520.0)
 		enemies.append({
 			"pos": Vector2(cos(angle), sin(angle)) * distance,
-			"kind": ["slime", "skeleton", "wraith", "brute"][i % 4],
-			"hp": [70, 95, 82, 150][i % 4], "max_hp": [70, 95, 82, 150][i % 4],
-			"speed": [56.0, 48.0, 76.0, 30.0][i % 4],
+			"kind": ["slime", "skeleton", "wraith", "brute", "demon_hound", "corrupted_knight", "crypt_spider", "ancient_treant"][i % 8],
+			"hp": [70, 95, 82, 150, 115, 180, 78, 210][i % 8], "max_hp": [70, 95, 82, 150, 115, 180, 78, 210][i % 8],
+			"speed": [56.0, 48.0, 76.0, 30.0, 92.0, 38.0, 68.0, 24.0][i % 8],
 			"attack_cd": rng.randf_range(0.2, 1.0), "alive": true,
 			"bob": rng.randf_range(0.0, TAU), "respawn": 0.0
 		})
@@ -569,6 +583,18 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	elif kind == "brute":
 		character_texture = brute_texture
 		sprite_size = Vector2(104, 108)
+	elif kind == "demon_hound":
+		character_texture = hound_texture
+		sprite_size = Vector2(104, 86)
+	elif kind == "corrupted_knight":
+		character_texture = knight_texture
+		sprite_size = Vector2(86, 104)
+	elif kind == "crypt_spider":
+		character_texture = spider_texture
+		sprite_size = Vector2(108, 82)
+	elif kind == "ancient_treant":
+		character_texture = treant_texture
+		sprite_size = Vector2(104, 116)
 	elif kind == "slime":
 		character_texture = slime_texture
 		sprite_size = Vector2(96, 86)
