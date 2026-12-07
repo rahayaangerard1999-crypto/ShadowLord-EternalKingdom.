@@ -86,6 +86,8 @@ var specialization := 0
 var player_invulnerable := 0.0
 var equipment_level := 0
 var equipment_attack := 0
+var equipped_gear: Dictionary = {"weapon": {}, "helmet": {}, "armor": {}, "boots": {}, "ring": {}}
+var gear_bag: Array[Dictionary] = []
 var summon_cooldown := 0.0
 var dungeon_active := false
 var dungeon_boss_defeated := false
@@ -554,8 +556,80 @@ func _specialization_damage_bonus() -> int:
 		6: return 9
 	return 0
 
+func _gear_stat_total(stat: String) -> int:
+	var total := 0
+	for slot in equipped_gear.keys():
+		var item: Dictionary = equipped_gear[slot]
+		total += int(item.get(stat, 0))
+	return total
+
 func _max_player_hp() -> int:
-	return PLAYER_MAX_HP + (20 if specialization == 2 else (15 if specialization == 4 else 0))
+	return PLAYER_MAX_HP + _gear_stat_total("hp") + (20 if specialization == 2 else (15 if specialization == 4 else 0))
+
+func _inventory_gear_slot_at(point: Vector2, viewport_size: Vector2) -> String:
+	var origin := (viewport_size - Vector2(380.0, 420.0)) * 0.5
+	var slots := ["weapon", "helmet", "armor", "boots", "ring"]
+	for i in range(slots.size()):
+		if Rect2(origin + Vector2(16.0, 82.0 + float(i) * 43.0), Vector2(348.0, 37.0)).has_point(point):
+			return slots[i]
+	return ""
+
+func _create_gear_drop() -> Dictionary:
+	var slots := ["weapon", "helmet", "armor", "boots", "ring"]
+	var slot: String = slots[rng.randi_range(0, slots.size() - 1)]
+	var roll := rng.randf()
+	var rarity := "Common"
+	var tier := 1
+	if roll >= 0.985:
+		rarity = "Legendary"
+		tier = 4
+	elif roll >= 0.91:
+		rarity = "Epic"
+		tier = 3
+	elif roll >= 0.72:
+		rarity = "Rare"
+		tier = 2
+	var scale := 1 + int(player_level / 10)
+	var item: Dictionary = {"slot": slot, "rarity": rarity, "name": rarity + " " + slot.capitalize(), "attack": 0, "hp": 0, "defense": 0}
+	match slot:
+		"weapon":
+			item["attack"] = 2 * tier * scale
+		"helmet":
+			item["hp"] = 4 * tier * scale
+			item["defense"] = tier
+		"armor":
+			item["hp"] = 9 * tier * scale
+			item["defense"] = 2 * tier
+		"boots":
+			item["hp"] = 3 * tier * scale
+			item["defense"] = tier
+		"ring":
+			item["attack"] = tier * scale
+			item["hp"] = 3 * tier * scale
+	return item
+
+func _equip_best_gear(slot: String) -> void:
+	var best_index := -1
+	var best_score := -1
+	for i in range(gear_bag.size()):
+		var candidate: Dictionary = gear_bag[i]
+		if str(candidate.get("slot", "")) != slot:
+			continue
+		var score := int(candidate.get("attack", 0)) * 4 + int(candidate.get("hp", 0)) + int(candidate.get("defense", 0)) * 8
+		if score > best_score:
+			best_score = score
+			best_index = i
+	if best_index < 0:
+		notice = "Belum ada gear " + slot + " di tas."
+		return
+	var previous: Dictionary = equipped_gear.get(slot, {})
+	if not previous.is_empty():
+		gear_bag.append(previous)
+	equipped_gear[slot] = gear_bag[best_index]
+	gear_bag.remove_at(best_index)
+	player_hp = mini(player_hp, _max_player_hp())
+	notice = str(equipped_gear[slot].get("name", slot)) + " berhasil dipasang."
+	_save_player_data()
 
 func _use_health_potion() -> void:
 	var count := int(inventory.get("health_potion", 0))
