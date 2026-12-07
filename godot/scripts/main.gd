@@ -77,7 +77,7 @@ var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
 var vfx: Array[Dictionary] = []
 var loot_drops: Array[Dictionary] = []
-var inventory: Dictionary = {"slime_core": 0, "herb": 0, "dark_essence": 0, "abyss_seal": 0}
+var inventory: Dictionary = {"slime_core": 0, "herb": 0, "dark_essence": 0, "abyss_seal": 0, "health_potion": 2}
 var save_timer := 0.0
 var bag_open := false
 var specialization_open := false
@@ -226,6 +226,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cast_skill("bone_storm")
 		elif event.keycode == KEY_F:
 			_cast_skill("shadow_step")
+		elif event.keycode == KEY_H:
+			_use_health_potion()
 		elif event.keycode == KEY_E:
 			if dungeon_active:
 				_leave_dungeon()
@@ -385,6 +387,8 @@ func _attack() -> void:
 			loot_drops.append({"pos": enemies[target_index].pos, "kind": drop_type, "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
 			if defeated_kind == "brute" and rng.randf() < 0.45:
 				loot_drops.append({"pos": enemies[target_index].pos + Vector2(18, 8), "kind": "dark_essence", "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
+			if rng.randf() < 0.16:
+				loot_drops.append({"pos": enemies[target_index].pos + Vector2(-16, 12), "kind": "health_potion", "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
 			player_xp += xp_reward
 			_check_level_up()
 			_save_player_data()
@@ -485,6 +489,21 @@ func _specialization_damage_bonus() -> int:
 
 func _max_player_hp() -> int:
 	return PLAYER_MAX_HP + (20 if specialization == 2 else (15 if specialization == 4 else 0))
+
+func _use_health_potion() -> void:
+	var count := int(inventory.get("health_potion", 0))
+	if count <= 0:
+		notice = "Tidak ada Health Potion. Cari dari monster yang dikalahkan."
+		return
+	if player_hp >= _max_player_hp():
+		notice = "HP masih penuh; simpan potion untuk nanti."
+		return
+	inventory["health_potion"] = count - 1
+	var restored := mini(55, _max_player_hp() - player_hp)
+	player_hp += restored
+	_spawn_vfx("impact", player_pos, Color(0.25, 1.0, 0.58), 0.65, 1.2)
+	notice = "Health Potion digunakan: +%d HP." % restored
+	_save_player_data()
 
 func _upgrade_equipment() -> void:
 	var cost_coins := 40 + equipment_level * 35
@@ -933,7 +952,7 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(30, 68), "LEVEL %d     HP %d/%d     %s" % [player_level, player_hp, _max_player_hp(), _specialization_name(specialization)], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.92, 0.83, 0.92))
 	draw_rect(Rect2(30, 78, 210, 8), Color(0.12, 0.08, 0.12))
 	draw_rect(Rect2(30, 78, 210.0 * float(player_xp) / float(xp_to_next), 8), Color(0.56, 0.32, 0.86))
-	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d" % [player_xp, xp_to_next, coins], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
+	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d     POTION %d [H]" % [player_xp, xp_to_next, coins, int(inventory.get("health_potion", 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
 	draw_rect(Rect2(16, viewport_size.y - 48, viewport_size.x - 32, 32), Color(0.025, 0.02, 0.055, 0.82))
 	draw_string(ThemeDB.fallback_font, Vector2(28, viewport_size.y - 27), notice, HORIZONTAL_ALIGNMENT_LEFT, viewport_size.x - 56, 13, Color(0.88, 0.84, 0.93))
 	if logo_texture != null:
@@ -957,7 +976,9 @@ func _draw_inventory_panel(viewport_size: Vector2) -> void:
 	var rows := [
 		["Slime Core", int(inventory.get("slime_core", 0)), Color(0.45, 0.9, 0.95)],
 		["Herb", int(inventory.get("herb", 0)), Color(0.55, 0.95, 0.62)],
-		["Dark Essence", int(inventory.get("dark_essence", 0)), Color(0.83, 0.55, 1.0)]
+		["Dark Essence", int(inventory.get("dark_essence", 0)), Color(0.83, 0.55, 1.0)],
+		["Health Potion (H)", int(inventory.get("health_potion", 0)), Color(1.0, 0.28, 0.36)],
+		["Abyss Seal", int(inventory.get("abyss_seal", 0)), Color(0.55, 0.36, 1.0)]
 	]
 	for i in range(rows.size()):
 		var y := panel.position.y + 108.0 + float(i) * 48.0
