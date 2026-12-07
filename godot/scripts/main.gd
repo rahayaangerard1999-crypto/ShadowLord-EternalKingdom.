@@ -26,7 +26,6 @@ var rng := RandomNumberGenerator.new()
 var touch_move_id := -1
 var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
-var paused := false
 
 func _ready() -> void:
 	rng.randomize()
@@ -61,9 +60,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_attack()
 		elif event.keycode == KEY_E:
 			notice = "Tidak ada quest. Jelajahi, berburu, dan kumpulkan loot."
-		elif event.keycode == KEY_ESCAPE:
-			paused = not paused
-			get_tree().paused = paused
 
 func _handle_movement(delta: float) -> void:
 	var direction := touch_vector
