@@ -523,21 +523,35 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 		if player_pos.x < -520.0:
 			regional_props = [
 				{"pos": Vector2(-720, -180), "texture": broken_fence_texture, "size": Vector2(150, 86)},
-				{"pos": Vector2(-850, 120), "texture": dead_tree_texture, "size": Vector2(112, 148)}
+				{"pos": Vector2(-850, 120), "texture": dead_tree_texture, "size": Vector2(112, 148)},
+				{"pos": Vector2(-650, 210), "texture": altar_texture, "size": Vector2(92, 108)},
+				{"pos": Vector2(-920, -120), "texture": lantern_texture, "size": Vector2(52, 74)}
 			]
 		elif player_pos.x < -180.0:
 			regional_props = [
 				{"pos": Vector2(-360, -160), "texture": kingdom_banner_texture, "size": Vector2(76, 126)},
-				{"pos": Vector2(-460, 130), "texture": dead_tree_texture, "size": Vector2(100, 132)}
+				{"pos": Vector2(-460, 130), "texture": dead_tree_texture, "size": Vector2(100, 132)},
+				{"pos": Vector2(-300, 210), "texture": fountain_texture, "size": Vector2(108, 112)},
+				{"pos": Vector2(-520, -230), "texture": altar_texture, "size": Vector2(82, 96)}
 			]
 		elif player_pos.x > 520.0:
 			regional_props = [
 				{"pos": Vector2(700, -150), "texture": bone_pillar_texture, "size": Vector2(82, 142)},
-				{"pos": Vector2(850, 120), "texture": lava_vent_texture, "size": Vector2(112, 86)}
+				{"pos": Vector2(850, 120), "texture": lava_vent_texture, "size": Vector2(112, 86)},
+				{"pos": Vector2(640, 230), "texture": crystal_texture, "size": Vector2(92, 120)},
+				{"pos": Vector2(920, -210), "texture": brazier_texture, "size": Vector2(76, 112)}
+			]
+		elif player_pos.x > 180.0:
+			regional_props = [
+				{"pos": Vector2(300, -180), "texture": blackroot_texture, "size": Vector2(112, 148)},
+				{"pos": Vector2(470, 180), "texture": lantern_texture, "size": Vector2(58, 82)},
+				{"pos": Vector2(220, 210), "texture": altar_texture, "size": Vector2(90, 108)}
 			]
 		else:
 			regional_props = [
-				{"pos": Vector2(300, -180), "texture": dead_tree_texture, "size": Vector2(92, 126)}
+				{"pos": Vector2(300, -180), "texture": blackroot_texture, "size": Vector2(92, 126)},
+				{"pos": Vector2(-120, 180), "texture": fountain_texture, "size": Vector2(100, 106)},
+				{"pos": Vector2(120, -220), "texture": lantern_texture, "size": Vector2(54, 78)}
 			]
 		for prop in regional_props:
 			var prop_texture: Texture2D = prop.texture
