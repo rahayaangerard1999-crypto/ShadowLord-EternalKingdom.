@@ -181,13 +181,13 @@ func _attack() -> void:
 func _facing_vector() -> Vector2:
 	match hero_facing:
 		1:
-			return Vector2.LEFT
+			return Vector2(-1.0, -0.5).normalized()
 		2:
-			return Vector2.RIGHT
+			return Vector2(1.0, 0.5).normalized()
 		3:
-			return Vector2.UP
+			return Vector2(-1.0, 0.5).normalized()
 		_:
-			return Vector2.DOWN
+			return Vector2(1.0, -0.5).normalized()
 
 func _check_level_up() -> void:
 	while player_xp >= xp_to_next:
