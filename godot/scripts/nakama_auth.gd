@@ -680,6 +680,8 @@ func leave_online_guild_chat() -> void:
     _guild_channel_id = ""
 
 func _on_guild_chat_message(message: Variant) -> void:
+    if str(_read_nakama_field(message, "channel_id")) != _guild_channel_id:
+        return
     var content: Variant = JSON.parse_string(str(_read_nakama_field(message, "content")))
     if content is Dictionary:
         guild_chat_message_received.emit(
