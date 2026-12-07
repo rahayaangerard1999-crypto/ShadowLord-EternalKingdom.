@@ -509,13 +509,7 @@ func _update_enemies(delta: float) -> void:
 					enemy.attack_cd = 1.15
 					hit_flash = 0.18
 					if player_hp <= 0:
-						player_hp = _max_player_hp()
-						player_pos = Vector2.ZERO
-						enemy_projectiles.clear()
-						player_invulnerable = 1.0
-						coins = maxi(0, coins - 10)
-						_save_player_data()
-						notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
+						_handle_player_defeat()
 		else:
 			enemy.windup_active = false
 			enemy.windup = 0.0
@@ -539,13 +533,7 @@ func _update_enemy_projectiles(delta: float) -> void:
 				player_invulnerable = 0.75
 				hit_flash = 0.18
 				if player_hp <= 0:
-					player_hp = _max_player_hp()
-					player_pos = Vector2.ZERO
-					enemy_projectiles.clear()
-					player_invulnerable = 1.0
-					coins = maxi(0, coins - 10)
-					_save_player_data()
-					notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
+					_handle_player_defeat()
 			enemy_projectiles.remove_at(i)
 		else:
 			enemy_projectiles[i] = projectile
@@ -1280,6 +1268,19 @@ func _load_player_data() -> void:
 		for key in inventory:
 			inventory[key] = maxi(0, int(saved_inventory.get(key, 0)))
 	player_hp = clampi(int(config.get_value("player", "hp", PLAYER_MAX_HP)), 1, _max_player_hp())
+
+func _handle_player_defeat() -> void:
+	# Defeat always returns the player to the safe overworld checkpoint.
+	player_hp = _max_player_hp()
+	dungeon_active = false
+	player_pos = Vector2(650.0, 0.0)
+	enemy_projectiles.clear()
+	enemies.clear()
+	_spawn_initial_enemies()
+	player_invulnerable = 1.0
+	coins = maxi(0, coins - 10)
+	_save_player_data()
+	notice = "Kamu tumbang! Kembali ke Hutan Berbisik. 10 koin hilang."
 
 func _break_combo() -> void:
 	if combo_count >= 5:
