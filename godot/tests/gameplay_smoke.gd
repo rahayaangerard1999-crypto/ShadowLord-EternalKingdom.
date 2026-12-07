@@ -1,0 +1,47 @@
+extends SceneTree
+
+func _initialize() -> void:
+    call_deferred("_run_gameplay_checks")
+
+func _run_gameplay_checks() -> void:
+    var packed: PackedScene = load("res://scenes/main.tscn")
+    if packed == null:
+        push_error("Gameplay test: main scene could not be loaded.")
+        quit(1)
+        return
+    var game: Node2D = packed.instantiate()
+    root.add_child(game)
+    await process_frame
+
+    var start_position: Vector2 = game.hero
+    await create_timer(2.5).timeout
+    if game.hero.distance_to(start_position) < 0.25:
+        push_error("Gameplay test: auto-battle did not move the hero toward an enemy.")
+        game.queue_free()
+        quit(1)
+        return
+
+    var previous_auto: bool = game.auto_battle
+    game._toggle_auto_battle()
+    if game.auto_battle == previous_auto:
+        push_error("Gameplay test: AUTO/MANUAL toggle did not change state.")
+        game.queue_free()
+        quit(1)
+        return
+
+    var save := ConfigFile.new()
+    if save.load("user://shadow_lord_save.cfg") != OK:
+        push_error("Gameplay test: save file was not created.")
+        game.queue_free()
+        quit(1)
+        return
+    var saved_auto: bool = bool(save.get_value("player", "auto_battle", not game.auto_battle))
+    if saved_auto != game.auto_battle:
+        push_error("Gameplay test: auto-battle setting was not persisted.")
+        game.queue_free()
+        quit(1)
+        return
+
+    print("GAMEPLAY_SMOKE_OK: auto movement, toggle, and persistence passed.")
+    game.queue_free()
+    quit(0)
