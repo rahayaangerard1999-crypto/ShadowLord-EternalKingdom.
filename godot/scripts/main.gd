@@ -26,6 +26,7 @@ var rng := RandomNumberGenerator.new()
 var touch_move_id := -1
 var hero_atlas: Texture2D
 var slime_texture: Texture2D
+var tree_texture: Texture2D
 var hero_facing := 0 # 0 front, 1 left, 2 right, 3 back
 var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
@@ -40,6 +41,8 @@ func _ready() -> void:
 		hero_atlas = load("res://assets/characters/hero_directions.png") as Texture2D
 	if ResourceLoader.exists("res://assets/monsters/forest_slime.svg"):
 		slime_texture = load("res://assets/monsters/forest_slime.svg") as Texture2D
+	if ResourceLoader.exists("res://assets/environment/forest_pine.svg"):
+		tree_texture = load("res://assets/environment/forest_pine.svg") as Texture2D
 	_load_player_data()
 	_spawn_initial_enemies()
 	queue_redraw()
@@ -237,8 +240,13 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 		var p := center + _iso(world - player_pos)
 		if p.distance_to(center) > 760.0:
 			continue
-		draw_circle(p + Vector2(0, 7), 15.0, Color(0.025, 0.07, 0.045, 0.65))
-		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -42), p + Vector2(20, -8), p, p + Vector2(-20, -8)]), Color(0.08, 0.22, 0.12))
+		draw_circle(p + Vector2(0, 7), 19.0, Color(0.015, 0.035, 0.025, 0.62))
+		if tree_texture != null:
+			var tree_scale := 0.78 + float(i % 4) * 0.12
+			var tree_size := Vector2(82.0, 112.0) * tree_scale
+			draw_texture_rect(tree_texture, Rect2(p - Vector2(tree_size.x * 0.5, tree_size.y - 8.0), tree_size), i % 2 == 0)
+		else:
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -42), p + Vector2(20, -8), p, p + Vector2(-20, -8)]), Color(0.08, 0.22, 0.12))
 
 func _draw_player(center: Vector2) -> void:
 	_draw_ellipse(center + Vector2(0, 12), Vector2(24, 9), Color(0.015, 0.01, 0.025, 0.68))
