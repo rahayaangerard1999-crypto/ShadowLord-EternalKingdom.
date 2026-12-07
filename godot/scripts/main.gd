@@ -216,13 +216,18 @@ func _attack() -> void:
 			enemies[target_index].alive = false
 			enemies[target_index].respawn = 8.0
 			_spawn_vfx("death", enemies[target_index].pos, Color(0.48, 0.16, 0.86), 0.9, 1.8)
-			coins += rng.randi_range(4, 12)
-			var drop_type := ["slime_core", "herb", "dark_essence"][rng.randi_range(0, 2)]
-			loot_drops.append({"pos": enemies[target_index].pos, "kind": drop_type, "life": 45.0, "bob": rng.randf_range(0.0, TAU)})
-			player_xp += 25
-			_save_player_data()
-			notice = "%s dikalahkan! +25 XP dan koin." % _enemy_display_name(enemies[target_index])
+			var defeated_kind := str(enemies[target_index].get("kind", "slime"))
+			var coin_reward := 5 if defeated_kind == "slime" else (8 if defeated_kind == "skeleton" else (10 if defeated_kind == "wraith" else 16))
+			var xp_reward := 20 if defeated_kind == "slime" else (28 if defeated_kind == "skeleton" else (32 if defeated_kind == "wraith" else 45))
+			coins += coin_reward
+			var drop_type := "slime_core" if defeated_kind == "slime" else ("herb" if defeated_kind == "skeleton" else "dark_essence")
+			loot_drops.append({"pos": enemies[target_index].pos, "kind": drop_type, "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
+			if defeated_kind == "brute" and rng.randf() < 0.45:
+				loot_drops.append({"pos": enemies[target_index].pos + Vector2(18, 8), "kind": "dark_essence", "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
+			player_xp += xp_reward
 			_check_level_up()
+			_save_player_data()
+			notice = "%s dikalahkan! +%d XP, +%d koin." % [_enemy_display_name(enemies[target_index]), xp_reward, coin_reward]
 		else:
 			notice = "Serangan mengenai %s." % _enemy_display_name(enemies[target_index])
 	else:
@@ -438,8 +443,10 @@ func _update_loot(delta: float) -> void:
 func _collect_nearby_loot() -> void:
 	var collected := 0
 	for i in range(loot_drops.size() - 1, -1, -1):
-		if player_pos.distance_to(loot_drops[i].pos) <= 82.0:
-			var kind: String = loot_drops[i].kind
+		if player_pos.distance_to(loot_drops[i].pos) <= 96.0:
+			var kind: String = str(loot_drops[i].kind)
+			if not inventory.has(kind):
+				continue
 			inventory[kind] = int(inventory.get(kind, 0)) + 1
 			loot_drops.remove_at(i)
 			collected += 1
