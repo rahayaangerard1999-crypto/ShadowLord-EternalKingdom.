@@ -97,7 +97,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					specialization_open = false
 			elif event.position.x > size.x - 150.0 and event.position.y > size.y - 220.0 and event.position.y < size.y - 165.0:
-				_collect_nearby_loot()
+				if dungeon_active:
+					_leave_dungeon()
+				elif player_pos.distance_to(Vector2(650.0, 0.0)) <= 100.0:
+					_enter_dungeon()
+				else:
+					_collect_nearby_loot()
 			elif event.position.x < size.x * 0.48 and event.position.y > size.y * 0.48:
 				touch_move_id = event.index
 				touch_origin = event.position
@@ -192,6 +197,8 @@ func _spawn_initial_enemies() -> void:
 func _update_enemies(delta: float) -> void:
 	for enemy in enemies:
 		if not enemy.alive:
+			if str(enemy.get("kind", "")) == "dungeon_boss" and dungeon_boss_defeated:
+				continue
 			enemy.respawn = maxf(0.0, float(enemy.get("respawn", 0.0)) - delta)
 			if float(enemy.respawn) <= 0.0:
 				enemy.alive = true
@@ -279,7 +286,7 @@ func _attack() -> void:
 		notice = "Tidak ada monster di depan. Putar arah lalu serang."
 
 func _enemy_display_name(enemy: Dictionary) -> String:
-	var names := {"slime": "Forest Slime", "skeleton": "Skeleton", "wraith": "Wraith", "brute": "Brute"}
+	var names := {"slime": "Forest Slime", "skeleton": "Skeleton", "wraith": "Wraith", "brute": "Brute", "dungeon_boss": "Abyss King"}
 	return str(names.get(str(enemy.get("kind", "slime")), "Monster"))
 
 func _specialization_name(id: int) -> String:
@@ -454,7 +461,14 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	var p := screen_pos + Vector2(0, bob_offset)
 	var kind := str(enemy.get("kind", "slime"))
 	_draw_ellipse(p + Vector2(0, 12), Vector2(25, 8), Color(0.01, 0.025, 0.02, 0.58))
-	if kind == "slime":
+	if kind == "dungeon_boss":
+		draw_circle(p + Vector2(0, -26), 43.0, Color(0.35, 0.035, 0.48, 0.25))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-38, 5), p + Vector2(-31, -48), p + Vector2(-15, -68), p + Vector2(15, -68), p + Vector2(31, -48), p + Vector2(38, 5), p + Vector2(18, 24), p + Vector2(-18, 24)]), Color(0.19, 0.075, 0.27))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-28, -48), p + Vector2(-40, -76), p + Vector2(-10, -61), p + Vector2(0, -53), p + Vector2(10, -61), p + Vector2(40, -76), p + Vector2(28, -48)]), Color(0.42, 0.12, 0.48))
+		draw_circle(p + Vector2(-12, -39), 5.0, Color(1.0, 0.22, 0.58))
+		draw_circle(p + Vector2(12, -39), 5.0, Color(1.0, 0.22, 0.58))
+		draw_arc(p + Vector2(0, -24), 49.0, 0.0, TAU, 48, Color(0.72, 0.2, 0.95, 0.75), 3.0)
+	elif kind == "slime":
 		if slime_texture != null:
 			draw_texture_rect(slime_texture, Rect2(p + Vector2(-48, -58), Vector2(96, 86)), false)
 		else:
@@ -477,10 +491,14 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 		draw_circle(p + Vector2(-8, -22), 3.5, Color(1.0, 0.42, 0.16))
 		draw_circle(p + Vector2(8, -22), 3.5, Color(1.0, 0.42, 0.16))
 	var hp_ratio := clampf(float(enemy.hp) / float(enemy.max_hp), 0.0, 1.0)
-	var bar_pos := p + Vector2(-22, -50)
-	draw_rect(Rect2(bar_pos, Vector2(44, 5)), Color(0.035, 0.018, 0.035, 0.9))
-	draw_rect(Rect2(bar_pos, Vector2(44 * hp_ratio, 5)), Color(0.92, 0.25, 0.29))
-	draw_rect(Rect2(bar_pos, Vector2(44, 5)), Color(0.95, 0.78, 0.9, 0.5), false, 1.0)
+	var boss := kind == "dungeon_boss"
+	var bar_width := 104.0 if boss else 44.0
+	var bar_pos := p + Vector2(-bar_width * 0.5, -88 if boss else -50)
+	draw_rect(Rect2(bar_pos, Vector2(bar_width, 7 if boss else 5)), Color(0.035, 0.018, 0.035, 0.9))
+	draw_rect(Rect2(bar_pos, Vector2(bar_width * hp_ratio, 7 if boss else 5)), Color(0.92, 0.12, 0.35) if boss else Color(0.92, 0.25, 0.29))
+	draw_rect(Rect2(bar_pos, Vector2(bar_width, 7 if boss else 5)), Color(0.95, 0.78, 0.9, 0.5), false, 1.0)
+	if boss:
+		draw_string(ThemeDB.fallback_font, bar_pos + Vector2(16, -8), "ABYSS KING", HORIZONTAL_ALIGNMENT_LEFT, 90, 11, Color(0.95, 0.72, 1.0))
 
 
 func _update_loot(delta: float) -> void:
@@ -661,4 +679,4 @@ func _draw_touch_controls(viewport_size: Vector2) -> void:
 	var loot_button := Rect2(viewport_size.x - 148, viewport_size.y - 214, 120, 38)
 	draw_rect(loot_button, Color(0.12, 0.25, 0.16, 0.9))
 	draw_rect(loot_button, Color(0.55, 0.88, 0.62, 0.85), false, 1.5)
-	draw_string(ThemeDB.fallback_font, loot_button.position + Vector2(28, 24), "LOOT", HORIZONTAL_ALIGNMENT_LEFT, 70, 15, Color(0.9, 1.0, 0.9))
+	draw_string(ThemeDB.fallback_font, loot_button.position + Vector2(20 if dungeon_active else 28, 24), "EXIT" if dungeon_active else "LOOT", HORIZONTAL_ALIGNMENT_LEFT, 80, 15, Color(0.9, 1.0, 0.9))
