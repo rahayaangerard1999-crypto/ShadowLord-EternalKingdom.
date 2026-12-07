@@ -141,17 +141,24 @@ func _attack() -> void:
 		return
 	attack_timer = ATTACK_COOLDOWN
 	attack_flash = 0.28
-	_spawn_vfx("slash", player_pos + Vector2(26, -8), Color(0.72, 0.35, 1.0), 0.34, 1.0)
+	var facing := _facing_vector()
+	var slash_pos := player_pos + facing * 34.0
+	_spawn_vfx("slash", slash_pos, Color(0.72, 0.35, 1.0), 0.34, 1.0, facing)
 	var target_index := -1
 	var best_distance := ATTACK_RANGE
 	for i in range(enemies.size()):
 		var enemy := enemies[i]
 		if not enemy.alive:
 			continue
-		var distance: float = player_pos.distance_to(enemy.pos)
-		if distance < best_distance:
-			best_distance = distance
-			target_index = i
+		var to_enemy: Vector2 = enemy.pos - player_pos
+		var distance := to_enemy.length()
+		if distance >= best_distance or distance <= 0.001:
+			continue
+		# Attack only in the character's facing arc; no more hitting enemies behind the hero.
+		if facing.dot(to_enemy.normalized()) < 0.05:
+			continue
+		best_distance = distance
+		target_index = i
 	if target_index >= 0:
 		_spawn_vfx("impact", enemies[target_index].pos, Color(0.82, 0.56, 1.0), 0.42, 1.0)
 		enemies[target_index].hp = int(enemies[target_index].hp) - ATTACK_DAMAGE
@@ -169,7 +176,18 @@ func _attack() -> void:
 		else:
 			notice = "Serangan mengenai Slime."
 	else:
-		notice = "Serangan meleset. Dekati monster."
+		notice = "Tidak ada monster di depan. Putar arah lalu serang."
+
+func _facing_vector() -> Vector2:
+	match hero_facing:
+		1:
+			return Vector2.LEFT
+		2:
+			return Vector2.RIGHT
+		3:
+			return Vector2.UP
+		_:
+			return Vector2.DOWN
 
 func _check_level_up() -> void:
 	while player_xp >= xp_to_next:
@@ -299,14 +317,14 @@ func _load_player_data() -> void:
 		for key in inventory:
 			inventory[key] = maxi(0, int(saved_inventory.get(key, 0)))
 
-func _spawn_vfx(kind: String, pos: Vector2, tint: Color, duration: float, power: float) -> void:
+func _spawn_vfx(kind: String, pos: Vector2, tint: Color, duration: float, power: float, direction: Vector2 = Vector2.RIGHT) -> void:
 	var count := 18 if kind == "death" else (10 if kind == "impact" else 6)
 	for i in range(count):
 		var angle := TAU * float(i) / float(count) + rng.randf_range(-0.22, 0.22)
 		var speed := rng.randf_range(55.0, 180.0) * power
 		vfx.append({"kind": kind, "pos": pos, "vel": Vector2(cos(angle), sin(angle)) * speed,
 			"life": duration * rng.randf_range(0.65, 1.0), "max_life": duration,
-			"size": rng.randf_range(2.0, 5.5) * power, "tint": tint})
+			"size": rng.randf_range(2.0, 5.5) * power, "tint": tint, "angle": direction.angle()})
 
 func _update_vfx(delta: float) -> void:
 	for i in range(vfx.size() - 1, -1, -1):
