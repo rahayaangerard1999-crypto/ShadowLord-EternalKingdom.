@@ -89,7 +89,7 @@ jobs:
         working-directory: godot
         run: |
           set -o pipefail
-          godot --headless --path . --quit-after 5 2>&1 | tee /tmp/godot-runtime-smoke.log
+          godot --headless --verbose --path . --quit-after 5 2>&1 | tee /tmp/godot-runtime-smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|ERROR: Failed to create an autoload' /tmp/godot-runtime-smoke.log; then
             echo 'Game startup smoke test failed.'
             exit 1
@@ -99,7 +99,7 @@ jobs:
         working-directory: godot
         run: |
           set -o pipefail
-          godot --headless --path . --script res://tests/gameplay_smoke.gd 2>&1 | tee /tmp/godot-gameplay-smoke.log
+          godot --headless --verbose --path . --script res://tests/gameplay_smoke.gd 2>&1 | tee /tmp/godot-gameplay-smoke.log
           if grep -E 'SCRIPT ERROR:|ERROR:|Gameplay test:' /tmp/godot-gameplay-smoke.log; then
             echo 'Gameplay smoke test failed.'
             exit 1
