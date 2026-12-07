@@ -191,7 +191,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						_save_player_data()
 				specialization_open = false
 			elif bag_open:
-				bag_open = false
+				if _inventory_upgrade_rect(size).has_point(point):
+					_upgrade_equipment()
+				else:
+					bag_open = false
 			elif _touch_button_rect("potion", size).has_point(point):
 				_use_health_potion()
 			elif _touch_button_rect("loot", size).has_point(point):
@@ -244,6 +247,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_save_player_data()
 		elif event.keycode == KEY_U:
 			_upgrade_equipment()
+
+func _inventory_upgrade_rect(viewport_size: Vector2) -> Rect2:
+	var panel_size := Vector2(380.0, 390.0)
+	var panel_pos := (viewport_size - panel_size) * 0.5
+	return Rect2(panel_pos + Vector2(202.0, 326.0), Vector2(158.0, 42.0))
 
 func _touch_button_rect(button: String, viewport_size: Vector2) -> Rect2:
 	match button:
@@ -971,7 +979,7 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(30, 68), "LEVEL %d     HP %d/%d     %s" % [player_level, player_hp, _max_player_hp(), _specialization_name(specialization)], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.92, 0.83, 0.92))
 	draw_rect(Rect2(30, 78, 210, 8), Color(0.12, 0.08, 0.12))
 	draw_rect(Rect2(30, 78, 210.0 * float(player_xp) / float(xp_to_next), 8), Color(0.56, 0.32, 0.86))
-	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d     POTION %d [H]" % [player_xp, xp_to_next, coins, int(inventory.get("health_potion", 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
+	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d     POTION %d" % [player_xp, xp_to_next, coins, int(inventory.get("health_potion", 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
 	draw_rect(Rect2(16, viewport_size.y - 48, viewport_size.x - 32, 32), Color(0.025, 0.02, 0.055, 0.82))
 	draw_string(ThemeDB.fallback_font, Vector2(28, viewport_size.y - 27), notice, HORIZONTAL_ALIGNMENT_LEFT, viewport_size.x - 56, 13, Color(0.88, 0.84, 0.93))
 	if logo_texture != null:
@@ -985,7 +993,7 @@ func _draw_hud(viewport_size: Vector2) -> void:
 		_draw_specialization_panel(viewport_size)
 
 func _draw_inventory_panel(viewport_size: Vector2) -> void:
-	var panel_size := Vector2(340.0, 360.0)
+	var panel_size := Vector2(380.0, 390.0)
 	var panel := Rect2((viewport_size - panel_size) * 0.5, panel_size)
 	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.005, 0.004, 0.012, 0.58))
 	draw_rect(panel, Color(0.035, 0.025, 0.065, 0.98))
@@ -996,7 +1004,7 @@ func _draw_inventory_panel(viewport_size: Vector2) -> void:
 		["Slime Core", int(inventory.get("slime_core", 0)), Color(0.45, 0.9, 0.95)],
 		["Herb", int(inventory.get("herb", 0)), Color(0.55, 0.95, 0.62)],
 		["Dark Essence", int(inventory.get("dark_essence", 0)), Color(0.83, 0.55, 1.0)],
-		["Health Potion (H)", int(inventory.get("health_potion", 0)), Color(1.0, 0.28, 0.36)],
+		["Health Potion", int(inventory.get("health_potion", 0)), Color(1.0, 0.28, 0.36)],
 		["Abyss Seal", int(inventory.get("abyss_seal", 0)), Color(0.55, 0.36, 1.0)]
 	]
 	for i in range(rows.size()):
@@ -1006,7 +1014,14 @@ func _draw_inventory_panel(viewport_size: Vector2) -> void:
 		draw_circle(Vector2(row.position.x + 22, row.position.y + 20), 7.0, rows[i][2])
 		draw_string(ThemeDB.fallback_font, Vector2(row.position.x + 42, y + 15), str(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, 190, 16, Color(0.91, 0.88, 0.95))
 		draw_string(ThemeDB.fallback_font, Vector2(row.position.x + row.size.x - 48, y + 15), "x%d" % int(rows[i][1]), HORIZONTAL_ALIGNMENT_RIGHT, 32, 16, Color(0.96, 0.83, 0.62))
-	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 338), "H: gunakan potion untuk memulihkan HP", HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color(0.7, 0.64, 0.78))
+	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 315), "SENJATA +%d ATK  |  LEVEL UPGRADE %d" % [equipment_attack, equipment_level], HORIZONTAL_ALIGNMENT_LEFT, 350, 13, Color(0.83, 0.77, 0.92))
+	var upgrade_cost := 40 + equipment_level * 35
+	var essence_cost := 2 + equipment_level
+	var upgrade_button := _inventory_upgrade_rect(viewport_size)
+	draw_rect(upgrade_button, Color(0.24, 0.12, 0.34, 0.98))
+	draw_rect(upgrade_button, Color(0.85, 0.65, 1.0, 0.95), false, 1.5)
+	draw_string(ThemeDB.fallback_font, upgrade_button.position + Vector2(12, 26), "UPGRADE", HORIZONTAL_ALIGNMENT_LEFT, 136, 15, Color(1.0, 0.91, 0.72))
+	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 380), "Biaya: %d koin + %d essence" % [upgrade_cost, essence_cost], HORIZONTAL_ALIGNMENT_LEFT, 350, 12, Color(0.7, 0.64, 0.78))
 
 func _draw_specialization_panel(viewport_size: Vector2) -> void:
 	var panel := Rect2(viewport_size * 0.5 - Vector2(160, 150), Vector2(320, 300))
