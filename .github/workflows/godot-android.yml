@@ -85,6 +85,15 @@ jobs:
             exit 1
           fi
 
+      - name: Validate guild chat channel isolation
+        working-directory: godot
+        run: |
+          set -e
+          grep -Fq '!= _global_channel_id' scripts/nakama_auth.gd
+          grep -Fq 'join_chat_async(_active_guild_id, 2, true, false)' scripts/nakama_auth.gd
+          grep -Fq '_guild_channel_group_id == _active_guild_id' scripts/nakama_auth.gd
+          grep -Fq 'clean_message.substr(0, 240)' scripts/nakama_auth.gd
+
       - name: Smoke test game startup
         working-directory: godot
         run: |
