@@ -533,12 +533,14 @@ func _save_player_data() -> void:
 	config.set_value("player", "equipment_level", equipment_level)
 	config.set_value("player", "equipment_attack", equipment_attack)
 	config.set_value("player", "inventory", inventory)
+	config.set_value("progress", "dungeon_boss_defeated", dungeon_boss_defeated)
 	config.save("user://shadow_lord_player.cfg")
 
 func _load_player_data() -> void:
 	var config := ConfigFile.new()
 	if config.load("user://shadow_lord_player.cfg") != OK:
 		return
+	dungeon_boss_defeated = bool(config.get_value("progress", "dungeon_boss_defeated", false))
 	player_level = maxi(1, int(config.get_value("player", "level", 1)))
 	player_xp = maxi(0, int(config.get_value("player", "xp", 0)))
 	xp_to_next = maxi(100, int(config.get_value("player", "xp_to_next", 100)))
