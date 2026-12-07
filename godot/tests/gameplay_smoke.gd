@@ -17,7 +17,7 @@ func _run_gameplay_checks() -> void:
     await create_timer(2.5).timeout
     if Vector2(game.get("hero")).distance_to(start_position) < 0.25:
         push_error("Gameplay test: auto-battle did not move the hero toward an enemy.")
-        game.queue_free()
+        game.free()
         quit(1)
         return
 
@@ -25,23 +25,23 @@ func _run_gameplay_checks() -> void:
     game.call("_toggle_auto_battle")
     if bool(game.get("auto_battle")) == previous_auto:
         push_error("Gameplay test: AUTO/MANUAL toggle did not change state.")
-        game.queue_free()
+        game.free()
         quit(1)
         return
 
     var save := ConfigFile.new()
     if save.load("user://shadow_lord_save.cfg") != OK:
         push_error("Gameplay test: save file was not created.")
-        game.queue_free()
+        game.free()
         quit(1)
         return
     var saved_auto: bool = bool(save.get_value("player", "auto_battle", not bool(game.get("auto_battle"))))
     if saved_auto != bool(game.get("auto_battle")):
         push_error("Gameplay test: auto-battle setting was not persisted.")
-        game.queue_free()
+        game.free()
         quit(1)
         return
 
     print("GAMEPLAY_SMOKE_OK: auto movement, toggle, and persistence passed.")
-    game.queue_free()
+    game.free()
     quit(0)
