@@ -627,3 +627,59 @@ func cancel_player_market_listing(listing_id: String) -> void:
     if parsed != null:
         market_action_result.emit(str(parsed.get("message", "Listing dibatalkan.")))
         await browse_player_market()
+
+
+# Private guild chat uses Nakama's group channel (channel type 2).
+# It is available only to authenticated members after a realtime socket is open.
+signal guild_chat_message_received(sender: String, message: String)
+signal guild_chat_action_result(message: String)
+var _guild_channel_id := ""
+
+func join_online_guild_chat() -> void:
+    if _active_session == null or _nakama_socket == null:
+        guild_chat_action_result.emit("Hubungkan akun ke dunia online terlebih dahulu.")
+        return
+    if _active_guild_id.is_empty():
+        guild_chat_action_result.emit("Pilih atau bergabung dengan guild terlebih dahulu.")
+        return
+    if not _guild_channel_id.is_empty():
+        return
+    var result: Variant = await _nakama_socket.join_chat_async(_active_guild_id, 2, true, false)
+    if _is_nakama_exception(result):
+        guild_chat_action_result.emit("Gagal masuk chat guild: " + str(result.get_exception()))
+        return
+    if result == null:
+        guild_chat_action_result.emit("Server tidak mengembalikan channel chat guild.")
+        return
+    _guild_channel_id = str(_read_nakama_field(result, "id"))
+    if _guild_channel_id.is_empty():
+        guild_chat_action_result.emit("ID channel chat guild tidak valid.")
+        return
+    guild_chat_action_result.emit("Chat guild tersambung.")
+
+func send_online_guild_chat(message: String) -> void:
+    var clean_message := message.strip_edges()
+    if clean_message.is_empty():
+        return
+    if _nakama_socket == null or _guild_channel_id.is_empty():
+        guild_chat_action_result.emit("Masuk ke chat guild terlebih dahulu.")
+        return
+    var result: Variant = await _nakama_socket.write_chat_message_async(
+        _guild_channel_id,
+        {"text": clean_message.substr(0, 240)}
+    )
+    if _is_nakama_exception(result):
+        guild_chat_action_result.emit("Pesan guild gagal dikirim: " + str(result.get_exception()))
+
+func leave_online_guild_chat() -> void:
+    if _nakama_socket != null and not _guild_channel_id.is_empty():
+        await _nakama_socket.leave_chat_async(_guild_channel_id)
+    _guild_channel_id = ""
+
+func _on_guild_chat_message(message: Variant) -> void:
+    var content: Variant = JSON.parse_string(str(_read_nakama_field(message, "content")))
+    if content is Dictionary:
+        guild_chat_message_received.emit(
+            str(_read_nakama_field(message, "username")),
+            str(content.get("text", "")).substr(0, 240)
+        )
