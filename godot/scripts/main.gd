@@ -80,6 +80,7 @@ var loot_drops: Array[Dictionary] = []
 var inventory: Dictionary = {"slime_core": 0, "herb": 0, "dark_essence": 0, "abyss_seal": 0, "health_potion": 2}
 var save_timer := 0.0
 var bag_open := false
+var pause_open := false
 var specialization_open := false
 var specialization := 0
 var player_invulnerable := 0.0
@@ -151,6 +152,9 @@ func _ready() -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
+	if pause_open:
+		queue_redraw()
+		return
 	attack_timer = maxf(0.0, attack_timer - delta)
 	for skill in skill_cooldowns.keys():
 		skill_cooldowns[skill] = maxf(0.0, float(skill_cooldowns[skill]) - delta)
@@ -174,7 +178,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			var size := get_viewport_rect().size
 			var point: Vector2 = event.position
-			if _touch_button_rect("bag", size).has_point(point):
+			if _touch_button_rect("pause", size).has_point(point):
+				pause_open = not pause_open
+				bag_open = false
+				specialization_open = false
+				if pause_open:
+					_save_player_data()
+			elif pause_open:
+				if _pause_action_rect("resume", size).has_point(point):
+					pause_open = false
+				elif _pause_action_rect("save", size).has_point(point):
+					_save_player_data()
+					notice = "Progres berhasil disimpan."
+				elif _pause_action_rect("close", size).has_point(point):
+					pause_open = false
+			elif _touch_button_rect("bag", size).has_point(point):
 				bag_open = not bag_open
 				specialization_open = false
 			elif player_level >= 20 and specialization == 0 and _touch_button_rect("class", size).has_point(point):
@@ -253,8 +271,21 @@ func _inventory_upgrade_rect(viewport_size: Vector2) -> Rect2:
 	var panel_pos := (viewport_size - panel_size) * 0.5
 	return Rect2(panel_pos + Vector2(202.0, 344.0), Vector2(158.0, 42.0))
 
+func _pause_action_rect(action: String, viewport_size: Vector2) -> Rect2:
+	var panel_pos := viewport_size * 0.5 - Vector2(180.0, 130.0)
+	match action:
+		"resume":
+			return Rect2(panel_pos + Vector2(24.0, 88.0), Vector2(132.0, 48.0))
+		"save":
+			return Rect2(panel_pos + Vector2(24.0, 148.0), Vector2(132.0, 48.0))
+		"close":
+			return Rect2(panel_pos + Vector2(180.0, 88.0), Vector2(132.0, 48.0))
+	return Rect2()
+
 func _touch_button_rect(button: String, viewport_size: Vector2) -> Rect2:
 	match button:
+		"pause":
+			return Rect2(viewport_size.x - 320.0, 54.0, 88.0, 42.0)
 		"bag":
 			return Rect2(viewport_size.x - 108.0, 54.0, 88.0, 42.0)
 		"class":
@@ -987,10 +1018,27 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 220, 132), "RUANG RAJA ABYSS" if dungeon_active else _current_region(), HORIZONTAL_ALIGNMENT_LEFT, 210, 13, Color(0.85, 0.75, 1.0))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 128), "BAG  CORE:%d  HERB:%d  ESSENCE:%d  SEAL:%d" % [inventory.slime_core, inventory.herb, inventory.dark_essence, inventory.abyss_seal], HORIZONTAL_ALIGNMENT_LEFT, 420, 12, Color(0.72, 0.68, 0.82))
 	_draw_touch_controls(viewport_size)
+	if pause_open:
+		_draw_pause_panel(viewport_size)
 	if bag_open:
 		_draw_inventory_panel(viewport_size)
 	if specialization_open:
 		_draw_specialization_panel(viewport_size)
+
+func _draw_pause_panel(viewport_size: Vector2) -> void:
+	var panel_pos := viewport_size * 0.5 - Vector2(180.0, 130.0)
+	var panel := Rect2(panel_pos, Vector2(360.0, 260.0))
+	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.004, 0.003, 0.012, 0.76))
+	draw_rect(panel, Color(0.035, 0.025, 0.065, 0.99))
+	draw_rect(panel, Color(0.68, 0.48, 0.88, 0.98), false, 2.0)
+	draw_string(ThemeDB.fallback_font, panel_pos + Vector2(24.0, 42.0), "PERMAINAN DIJEDA", HORIZONTAL_ALIGNMENT_LEFT, 310, 22, Color(0.97, 0.84, 0.66))
+	draw_string(ThemeDB.fallback_font, panel_pos + Vector2(24.0, 68.0), "Progres otomatis disimpan saat jeda", HORIZONTAL_ALIGNMENT_LEFT, 310, 13, Color(0.77, 0.72, 0.86))
+	var actions := [["resume", "LANJUT"], ["save", "SIMPAN"], ["close", "TUTUP"]]
+	for item in actions:
+		var rect := _pause_action_rect(str(item[0]), viewport_size)
+		draw_rect(rect, Color(0.18, 0.11, 0.27, 0.98))
+		draw_rect(rect, Color(0.79, 0.62, 0.94, 0.9), false, 1.5)
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(16.0, 29.0), str(item[1]), HORIZONTAL_ALIGNMENT_LEFT, 110, 15, Color(0.96, 0.9, 1.0))
 
 func _draw_inventory_panel(viewport_size: Vector2) -> void:
 	var panel_size := Vector2(380.0, 420.0)
@@ -1045,6 +1093,10 @@ func _draw_touch_controls(viewport_size: Vector2) -> void:
 	draw_circle(right, 48.0, Color(0.42, 0.12, 0.17, 0.58))
 	draw_arc(right, 48.0, 0.0, TAU, 48, Color(1.0, 0.65, 0.62, 0.75), 3.0)
 	draw_string(ThemeDB.fallback_font, right + Vector2(-19, 6), "ATK", HORIZONTAL_ALIGNMENT_LEFT, 42, 17, Color(1.0, 0.91, 0.86))
+	var pause_button := _touch_button_rect("pause", viewport_size)
+	draw_rect(pause_button, Color(0.12, 0.08, 0.2, 0.88))
+	draw_rect(pause_button, Color(0.82, 0.63, 1.0, 0.9), false, 1.5)
+	draw_string(ThemeDB.fallback_font, pause_button.position + Vector2(12.0, 22.0), "PAUSE", HORIZONTAL_ALIGNMENT_LEFT, 70, 13, Color(0.94, 0.87, 1.0))
 	var bag_button := _touch_button_rect("bag", viewport_size)
 	draw_rect(bag_button, Color(0.18, 0.1, 0.28, 0.9) if bag_open else Color(0.12, 0.08, 0.2, 0.78))
 	draw_rect(bag_button, Color(0.82, 0.63, 1.0, 0.9), false, 1.5)
