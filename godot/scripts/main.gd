@@ -447,13 +447,17 @@ func _update_enemies(delta: float) -> void:
 		if enemy_kind == "dungeon_boss" and distance <= 320.0 and distance > 70.0 and enemy.attack_cd <= 0.0:
 			var boss_hp_ratio := float(enemy.hp) / float(enemy.max_hp)
 			var boss_phase := 3 if boss_hp_ratio <= 0.30 else (2 if boss_hp_ratio <= 0.65 else 1)
-			var burst_count := 5 if boss_phase == 3 else 3
+			var burst_count := 6 if boss_phase == 3 else (4 if boss_phase == 2 else 3)
+			var spread_angle := 0.16 if boss_phase == 3 else (0.24 if boss_phase == 2 else 0.22)
+			var projectile_speed := 305.0 if boss_phase == 3 else (265.0 if boss_phase == 2 else 235.0)
+			var projectile_damage := 17 if boss_phase == 3 else (14 if boss_phase == 2 else 12)
+			var projectile_tint := Color(1.0, 0.12, 0.32) if boss_phase == 3 else (Color(0.82, 0.24, 1.0) if boss_phase == 2 else Color(0.65, 0.22, 1.0))
 			var base_angle := offset.angle()
 			for shot in range(burst_count):
-				var spread := (float(shot) - float(burst_count - 1) * 0.5) * (0.18 if boss_phase == 3 else 0.22)
-				enemy_projectiles.append({"pos": enemy.pos + Vector2(0, -34), "vel": Vector2.RIGHT.rotated(base_angle + spread) * (285.0 if boss_phase == 3 else 235.0), "life": 2.0, "damage": 16 if boss_phase == 3 else 12, "tint": Color(0.9, 0.16, 0.42) if boss_phase == 3 else Color(0.65, 0.22, 1.0)})
-			enemy.attack_cd = 1.85 if boss_phase == 3 else 2.65
-			_spawn_vfx("impact", enemy.pos, Color(0.72, 0.16, 0.85), 0.42, 1.25)
+				var spread := (float(shot) - float(burst_count - 1) * 0.5) * spread_angle
+				enemy_projectiles.append({"pos": enemy.pos + Vector2(0, -34), "vel": Vector2.RIGHT.rotated(base_angle + spread) * projectile_speed, "life": 2.0, "damage": projectile_damage, "tint": projectile_tint})
+			enemy.attack_cd = 1.65 if boss_phase == 3 else (2.15 if boss_phase == 2 else 2.65)
+			_spawn_vfx("impact", enemy.pos, projectile_tint, 0.42, 1.25)
 		elif ranged:
 			if distance < 145.0 and distance > 0.001:
 				enemy.pos -= offset.normalized() * float(enemy.speed) * 0.8 * delta
