@@ -23,6 +23,10 @@ var hit_flash := 0.0
 var notice := "WASD / arrows: move   SPACE: attack"
 var enemies: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
+var touch_move_id := -1
+var touch_origin := Vector2.ZERO
+var touch_vector := Vector2.ZERO
+var paused := false
 
 func _ready() -> void:
 	rng.randomize()
@@ -38,22 +42,41 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			var size := get_viewport_rect().size
+			if event.position.x < size.x * 0.48 and event.position.y > size.y * 0.48:
+				touch_move_id = event.index
+				touch_origin = event.position
+				touch_vector = Vector2.ZERO
+			elif event.position.x > size.x * 0.55 and event.position.y > size.y * 0.48:
+				_attack()
+		elif event.index == touch_move_id:
+			touch_move_id = -1
+			touch_vector = Vector2.ZERO
+	elif event is InputEventScreenDrag and event.index == touch_move_id:
+		touch_vector = (event.position - touch_origin).limit_length(62.0) / 62.0
+	elif event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_SPACE:
 			_attack()
 		elif event.keycode == KEY_E:
 			notice = "Tidak ada quest. Jelajahi, berburu, dan kumpulkan loot."
+		elif event.keycode == KEY_ESCAPE:
+			paused = not paused
+			get_tree().paused = paused
 
 func _handle_movement(delta: float) -> void:
-	var direction := Vector2.ZERO
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		direction.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		direction.x += 1.0
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		direction.y -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		direction.y += 1.0
+	var direction := touch_vector
+	if touch_move_id < 0:
+		direction = Vector2.ZERO
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			direction.x -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			direction.x += 1.0
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			direction.y -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			direction.y += 1.0
 	if direction.length_squared() > 0.0:
 		direction = direction.normalized()
 		player_pos += Vector2(direction.x - direction.y, (direction.x + direction.y) * 0.5) * PLAYER_SPEED * delta
@@ -168,7 +191,7 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 
 func _draw_player(center: Vector2) -> void:
 	var body_color := Color(0.48, 0.27, 0.78) if hit_flash <= 0.0 else Color(1.0, 0.25, 0.25)
-	draw_ellipse(center + Vector2(0, 11), Vector2(19, 8), Color(0.015, 0.02, 0.025, 0.55))
+	_draw_ellipse(center + Vector2(0, 11), Vector2(19, 8), Color(0.015, 0.02, 0.025, 0.55))
 	draw_colored_polygon(PackedVector2Array([center + Vector2(0, -31), center + Vector2(17, -5), center + Vector2(0, 19), center + Vector2(-17, -5)]), body_color)
 	draw_circle(center + Vector2(0, -27), 9.0, Color(0.86, 0.72, 0.59))
 	draw_arc(center + Vector2(0, -7), 20.0, 0.0, TAU, 32, Color(0.78, 0.58, 1.0), 2.0)
@@ -183,7 +206,7 @@ func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
 	draw_colored_polygon(points, color)
 
 func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
-	draw_ellipse(screen_pos + Vector2(0, 9), Vector2(18, 7), Color(0.01, 0.025, 0.02, 0.55))
+	_draw_ellipse(screen_pos + Vector2(0, 9), Vector2(18, 7), Color(0.01, 0.025, 0.02, 0.55))
 	draw_colored_polygon(PackedVector2Array([screen_pos + Vector2(-19, 2), screen_pos + Vector2(-13, -15), screen_pos + Vector2(0, -22), screen_pos + Vector2(14, -14), screen_pos + Vector2(19, 2), screen_pos + Vector2(12, 10), screen_pos + Vector2(-12, 10)]), Color(0.18, 0.72, 0.43))
 	draw_circle(screen_pos + Vector2(-6, -7), 2.5, Color(0.025, 0.06, 0.04))
 	draw_circle(screen_pos + Vector2(6, -7), 2.5, Color(0.025, 0.06, 0.04))
@@ -198,6 +221,18 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_rect(Rect2(30, 78, 210, 8), Color(0.12, 0.08, 0.12))
 	draw_rect(Rect2(30, 78, 210.0 * float(player_xp) / float(xp_to_next), 8), Color(0.56, 0.32, 0.86))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d" % [player_xp, xp_to_next, coins], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
-	draw_rect(Rect2(16, viewport_size.y - 52, 600, 36), Color(0.025, 0.02, 0.055, 0.88))
-	draw_string(ThemeDB.fallback_font, Vector2(30, viewport_size.y - 29), notice, HORIZONTAL_ALIGNMENT_LEFT, 560, 14, Color(0.88, 0.84, 0.93))
+	draw_rect(Rect2(16, viewport_size.y - 48, viewport_size.x - 32, 32), Color(0.025, 0.02, 0.055, 0.82))
+	draw_string(ThemeDB.fallback_font, Vector2(28, viewport_size.y - 27), notice, HORIZONTAL_ALIGNMENT_LEFT, viewport_size.x - 56, 13, Color(0.88, 0.84, 0.93))
 	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 250, 34), "WHISPERING FOREST", HORIZONTAL_ALIGNMENT_LEFT, 230, 14, Color(0.75, 0.85, 0.72))
+	_draw_touch_controls(viewport_size)
+
+func _draw_touch_controls(viewport_size: Vector2) -> void:
+	var left := Vector2(88, viewport_size.y - 126)
+	var right := Vector2(viewport_size.x - 88, viewport_size.y - 126)
+	draw_circle(left, 54.0, Color(0.08, 0.07, 0.12, 0.48))
+	draw_arc(left, 54.0, 0.0, TAU, 48, Color(0.72, 0.65, 0.85, 0.55), 2.0)
+	var knob := left + touch_vector * 34.0 if touch_move_id >= 0 else left
+	draw_circle(knob, 23.0, Color(0.62, 0.52, 0.78, 0.65))
+	draw_circle(right, 48.0, Color(0.42, 0.12, 0.17, 0.58))
+	draw_arc(right, 48.0, 0.0, TAU, 48, Color(1.0, 0.65, 0.62, 0.75), 3.0)
+	draw_string(ThemeDB.fallback_font, right + Vector2(-19, 6), "ATK", HORIZONTAL_ALIGNMENT_LEFT, 42, 17, Color(1.0, 0.91, 0.86))
