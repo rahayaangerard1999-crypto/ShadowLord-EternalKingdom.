@@ -966,7 +966,7 @@ func _draw_hud(viewport_size: Vector2) -> void:
 		_draw_specialization_panel(viewport_size)
 
 func _draw_inventory_panel(viewport_size: Vector2) -> void:
-	var panel_size := Vector2(340.0, 300.0)
+	var panel_size := Vector2(340.0, 360.0)
 	var panel := Rect2((viewport_size - panel_size) * 0.5, panel_size)
 	draw_rect(Rect2(Vector2.ZERO, viewport_size), Color(0.005, 0.004, 0.012, 0.58))
 	draw_rect(panel, Color(0.035, 0.025, 0.065, 0.98))
@@ -987,7 +987,7 @@ func _draw_inventory_panel(viewport_size: Vector2) -> void:
 		draw_circle(Vector2(row.position.x + 22, row.position.y + 20), 7.0, rows[i][2])
 		draw_string(ThemeDB.fallback_font, Vector2(row.position.x + 42, y + 15), str(rows[i][0]), HORIZONTAL_ALIGNMENT_LEFT, 190, 16, Color(0.91, 0.88, 0.95))
 		draw_string(ThemeDB.fallback_font, Vector2(row.position.x + row.size.x - 48, y + 15), "x%d" % int(rows[i][1]), HORIZONTAL_ALIGNMENT_RIGHT, 32, 16, Color(0.96, 0.83, 0.62))
-	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 276), "Tekan I / TAB atau tombol BAG untuk menutup", HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color(0.7, 0.64, 0.78))
+	draw_string(ThemeDB.fallback_font, panel.position + Vector2(22, 338), "H: gunakan potion untuk memulihkan HP", HORIZONTAL_ALIGNMENT_LEFT, 300, 12, Color(0.7, 0.64, 0.78))
 
 func _draw_specialization_panel(viewport_size: Vector2) -> void:
 	var panel := Rect2(viewport_size * 0.5 - Vector2(160, 150), Vector2(320, 300))
