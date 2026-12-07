@@ -26,6 +26,11 @@ var rng := RandomNumberGenerator.new()
 var touch_move_id := -1
 var hero_atlas: Texture2D
 var slime_texture: Texture2D
+var skeleton_texture: Texture2D
+var wraith_texture: Texture2D
+var brute_texture: Texture2D
+var boss_texture: Texture2D
+var summon_texture: Texture2D
 var tree_texture: Texture2D
 var dungeon_floor_texture: Texture2D
 var dungeon_cracked_texture: Texture2D
@@ -60,6 +65,11 @@ func _ready() -> void:
 		hero_atlas = load("res://assets/characters/hero_directions.png") as Texture2D
 	if ResourceLoader.exists("res://assets/monsters/forest_slime.svg"):
 		slime_texture = load("res://assets/monsters/forest_slime.svg") as Texture2D
+	skeleton_texture = load("res://assets/monsters/skeleton_warrior.svg") as Texture2D
+	wraith_texture = load("res://assets/monsters/wraith.svg") as Texture2D
+	brute_texture = load("res://assets/monsters/ember_brute.svg") as Texture2D
+	boss_texture = load("res://assets/monsters/abyss_king.svg") as Texture2D
+	summon_texture = load("res://assets/characters/necromancer_summon.svg") as Texture2D
 	if ResourceLoader.exists("res://assets/environment/forest_pine.svg"):
 		tree_texture = load("res://assets/environment/forest_pine.svg") as Texture2D
 	dungeon_floor_texture = load("res://assets/environment/dungeon_floor.svg") as Texture2D
@@ -509,35 +519,29 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	var p := screen_pos + Vector2(0, bob_offset)
 	var kind := str(enemy.get("kind", "slime"))
 	_draw_ellipse(p + Vector2(0, 12), Vector2(25, 8), Color(0.01, 0.025, 0.02, 0.58))
+	var character_texture: Texture2D = null
+	var sprite_size := Vector2(76, 92)
 	if kind == "dungeon_boss":
-		draw_circle(p + Vector2(0, -26), 43.0, Color(0.35, 0.035, 0.48, 0.25))
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-38, 5), p + Vector2(-31, -48), p + Vector2(-15, -68), p + Vector2(15, -68), p + Vector2(31, -48), p + Vector2(38, 5), p + Vector2(18, 24), p + Vector2(-18, 24)]), Color(0.19, 0.075, 0.27))
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-28, -48), p + Vector2(-40, -76), p + Vector2(-10, -61), p + Vector2(0, -53), p + Vector2(10, -61), p + Vector2(40, -76), p + Vector2(28, -48)]), Color(0.42, 0.12, 0.48))
-		draw_circle(p + Vector2(-12, -39), 5.0, Color(1.0, 0.22, 0.58))
-		draw_circle(p + Vector2(12, -39), 5.0, Color(1.0, 0.22, 0.58))
-		draw_arc(p + Vector2(0, -24), 49.0, 0.0, TAU, 48, Color(0.72, 0.2, 0.95, 0.75), 3.0)
-	elif kind == "slime":
-		if slime_texture != null:
-			draw_texture_rect(slime_texture, Rect2(p + Vector2(-48, -58), Vector2(96, 86)), false)
-		else:
-			draw_colored_polygon(PackedVector2Array([p + Vector2(-23, 4), p + Vector2(-17, -20), p + Vector2(0, -29), p + Vector2(18, -19), p + Vector2(23, 4), p + Vector2(13, 13), p + Vector2(-14, 13)]), Color(0.12, 0.66, 0.38))
-			draw_circle(p + Vector2(-7, -7), 3.0, Color(0.02, 0.06, 0.04))
-			draw_circle(p + Vector2(7, -7), 3.0, Color(0.02, 0.06, 0.04))
+		character_texture = boss_texture
+		sprite_size = Vector2(156, 168)
 	elif kind == "skeleton":
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -24), p + Vector2(0, -36), p + Vector2(13, -24), p + Vector2(10, 7), p + Vector2(-10, 7)]), Color(0.72, 0.68, 0.57))
-		draw_circle(p + Vector2(0, -30), 10, Color(0.84, 0.8, 0.68))
-		draw_circle(p + Vector2(-4, -31), 2.5, Color(0.18, 0.04, 0.06))
-		draw_circle(p + Vector2(4, -31), 2.5, Color(0.18, 0.04, 0.06))
-		draw_line(p + Vector2(-13, -8), p + Vector2(13, -8), Color(0.92, 0.84, 0.68), 3.0)
+		character_texture = skeleton_texture
+		sprite_size = Vector2(76, 92)
 	elif kind == "wraith":
-		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -42), p + Vector2(18, -18), p + Vector2(13, 12), p + Vector2(0, 22), p + Vector2(-13, 12), p + Vector2(-18, -18)]), Color(0.18, 0.52, 0.78, 0.95))
-		draw_circle(p + Vector2(-6, -20), 3, Color(0.65, 0.95, 1.0))
-		draw_circle(p + Vector2(6, -20), 3, Color(0.65, 0.95, 1.0))
-		draw_arc(p + Vector2(0, -10), 24, 0.2, 2.9, 20, Color(0.38, 0.82, 1.0, 0.75), 2.0)
+		character_texture = wraith_texture
+		sprite_size = Vector2(84, 102)
+	elif kind == "brute":
+		character_texture = brute_texture
+		sprite_size = Vector2(104, 108)
+	elif kind == "slime":
+		character_texture = slime_texture
+		sprite_size = Vector2(96, 86)
+	if character_texture != null:
+		if kind == "dungeon_boss":
+			draw_circle(p + Vector2(0, -35), 76.0, Color(0.48, 0.08, 0.72, 0.16))
+		draw_texture_rect(character_texture, Rect2(p - Vector2(sprite_size.x * 0.5, sprite_size.y - 12.0), sprite_size), false)
 	else:
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-24, 5), p + Vector2(-21, -22), p + Vector2(-12, -33), p + Vector2(12, -33), p + Vector2(21, -22), p + Vector2(24, 5), p + Vector2(12, 15), p + Vector2(-12, 15)]), Color(0.42, 0.19, 0.16))
-		draw_circle(p + Vector2(-8, -22), 3.5, Color(1.0, 0.42, 0.16))
-		draw_circle(p + Vector2(8, -22), 3.5, Color(1.0, 0.42, 0.16))
+		draw_circle(p + Vector2(0, -26), 26.0, Color(0.35, 0.035, 0.48, 0.25))
 	var hp_ratio := clampf(float(enemy.hp) / float(enemy.max_hp), 0.0, 1.0)
 	var boss := kind == "dungeon_boss"
 	var bar_width := 104.0 if boss else 44.0
