@@ -32,6 +32,7 @@ var dungeon_cracked_texture: Texture2D
 var dungeon_rune_texture: Texture2D
 var dungeon_pillar_texture: Texture2D
 var dungeon_brazier_texture: Texture2D
+var dungeon_chest_texture: Texture2D
 var dungeon_gate_texture: Texture2D
 var dungeon_ruins_texture: Texture2D
 var hero_facing := 0 # 0 front, 1 left, 2 right, 3 back
@@ -66,6 +67,7 @@ func _ready() -> void:
 	dungeon_rune_texture = load("res://assets/environment/dungeon_rune_tile.svg") as Texture2D
 	dungeon_pillar_texture = load("res://assets/environment/dungeon_pillar.svg") as Texture2D
 	dungeon_brazier_texture = load("res://assets/environment/dungeon_brazier.svg") as Texture2D
+	dungeon_chest_texture = load("res://assets/environment/dungeon_chest.svg") as Texture2D
 	dungeon_gate_texture = load("res://assets/environment/dungeon_gate.svg") as Texture2D
 	dungeon_ruins_texture = load("res://assets/environment/dungeon_ruins.svg") as Texture2D
 	_load_player_data()
@@ -453,6 +455,11 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 			var screen_pos := center + _iso(world_pos - player_pos)
 			if screen_pos.distance_to(center) < 760.0:
 				draw_texture_rect(dungeon_ruins_texture, Rect2(screen_pos - Vector2(52, 64), Vector2(104, 75)), false)
+		var chest_positions := [Vector2(-250, 70), Vector2(250, -70)]
+		for world_pos in chest_positions:
+			var chest_screen := center + _iso(world_pos - player_pos)
+			if chest_screen.distance_to(center) < 760.0:
+				draw_texture_rect(dungeon_chest_texture, Rect2(chest_screen - Vector2(38, 42), Vector2(76, 58)), false)
 		var gate_pos := center + _iso(Vector2(0, -420) - player_pos)
 		if gate_pos.distance_to(center) < 760.0:
 			draw_texture_rect(dungeon_gate_texture, Rect2(gate_pos - Vector2(88, 190), Vector2(176, 198)), false)
