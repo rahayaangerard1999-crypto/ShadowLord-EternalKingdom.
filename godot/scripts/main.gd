@@ -86,6 +86,8 @@ var specialization_open := false
 var specialization := 0
 var player_invulnerable := 0.0
 var dodge_cooldown := 0.0
+var combo_count := 0
+var combo_timer := 0.0
 var equipment_level := 0
 var equipment_attack := 0
 var equipped_gear: Dictionary = {"weapon": {}, "helmet": {}, "armor": {}, "boots": {}, "ring": {}}
@@ -167,6 +169,10 @@ func _process(delta: float) -> void:
 	hit_flash = maxf(0.0, hit_flash - delta)
 	player_invulnerable = maxf(0.0, player_invulnerable - delta)
 	dodge_cooldown = maxf(0.0, dodge_cooldown - delta)
+	if combo_timer > 0.0:
+		combo_timer = maxf(0.0, combo_timer - delta)
+		if combo_timer <= 0.0:
+			combo_count = 0
 	_handle_movement(delta)
 	_update_enemies(delta)
 	_update_enemy_projectiles(delta)
@@ -532,7 +538,8 @@ func _attack() -> void:
 		target_index = i
 	if target_index >= 0:
 		_spawn_vfx("impact", enemies[target_index].pos, Color(0.82, 0.56, 1.0), 0.42, 1.0)
-		var hit_damage := ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus() + _gear_stat_total("attack")
+		_register_combat_hit(enemies[target_index].pos)
+		var hit_damage := int(round((ATTACK_DAMAGE + equipment_attack + _specialization_damage_bonus() + _gear_stat_total("attack")) * (1.0 + _combo_damage_bonus())))
 		enemies[target_index].hp = int(enemies[target_index].hp) - hit_damage
 		_spawn_combat_text("-%d" % hit_damage, enemies[target_index].pos, Color(1.0, 0.82, 0.48))
 		if int(enemies[target_index].hp) <= 0:
@@ -622,7 +629,8 @@ func _cast_skill(skill: String) -> void:
 func _apply_skill_damage(index: int, damage: int) -> void:
 	if index < 0 or index >= enemies.size() or not enemies[index].alive:
 		return
-	var final_damage := damage + _gear_stat_total("attack")
+	_register_combat_hit(enemies[index].pos)
+	var final_damage := int(round((damage + _gear_stat_total("attack")) * (1.0 + _combo_damage_bonus())))
 	enemies[index].hp = int(enemies[index].hp) - final_damage
 	_spawn_combat_text("-%d" % final_damage, enemies[index].pos, Color(0.82, 0.68, 1.0))
 	_spawn_vfx("impact", enemies[index].pos, Color(0.76, 0.48, 1.0), 0.42, 1.25)
@@ -1202,6 +1210,16 @@ func _load_player_data() -> void:
 			inventory[key] = maxi(0, int(saved_inventory.get(key, 0)))
 	player_hp = clampi(int(config.get_value("player", "hp", PLAYER_MAX_HP)), 1, _max_player_hp())
 
+func _combo_damage_bonus() -> float:
+	return float(mini(20, int(combo_count / 5) * 2)) / 100.0
+
+func _register_combat_hit(pos: Vector2) -> void:
+	combo_count = mini(combo_count + 1, 50)
+	combo_timer = 4.5
+	if combo_count >= 2 and combo_count % 5 == 0:
+		_spawn_combat_text("COMBO x%d" % combo_count, pos + Vector2(0, -28), Color(1.0, 0.76, 0.28))
+		_spawn_vfx("impact", pos, Color(1.0, 0.66, 0.22), 0.38, 0.9)
+
 func _spawn_combat_text(label: String, pos: Vector2, tint: Color) -> void:
 	vfx.append({"kind": "number", "text": label, "pos": pos, "vel": Vector2(0.0, -34.0),
 		"life": 0.82, "max_life": 0.82, "size": 1.0, "tint": tint, "angle": 0.0})
@@ -1287,6 +1305,9 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_rect(Rect2(16, 16, 360, 116), Color(0.025, 0.02, 0.055, 0.92))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 42), "SHADOW LORD: ETERNAL KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.95, 0.82, 0.61))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 68), "LEVEL %d     HP %d/%d     %s" % [player_level, player_hp, _max_player_hp(), _specialization_name(specialization)], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.92, 0.83, 0.92))
+	if combo_count >= 2:
+		draw_string(ThemeDB.fallback_font, Vector2(266, 42), "COMBO x%d" % combo_count, HORIZONTAL_ALIGNMENT_LEFT, 92, 14, Color(1.0, 0.76, 0.32))
+		draw_rect(Rect2(266, 49, 82.0 * combo_timer / 4.5, 4), Color(1.0, 0.62, 0.22, 0.9))
 	draw_rect(Rect2(30, 78, 210, 8), Color(0.12, 0.08, 0.12))
 	draw_rect(Rect2(30, 78, 210.0 * float(player_xp) / float(xp_to_next), 8), Color(0.56, 0.32, 0.86))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d     POTION %d" % [player_xp, xp_to_next, coins, int(inventory.get("health_potion", 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
