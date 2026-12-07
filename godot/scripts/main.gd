@@ -69,12 +69,17 @@ func _spawn_initial_enemies() -> void:
 			"pos": Vector2(cos(angle), sin(angle)) * distance,
 			"hp": 70, "max_hp": 70, "speed": rng.randf_range(42.0, 62.0),
 			"attack_cd": rng.randf_range(0.2, 1.0), "alive": true,
-			"bob": rng.randf_range(0.0, TAU)
+			"bob": rng.randf_range(0.0, TAU), "respawn": 0.0
 		})
 
 func _update_enemies(delta: float) -> void:
 	for enemy in enemies:
 		if not enemy.alive:
+			enemy.respawn = maxf(0.0, float(enemy.get("respawn", 0.0)) - delta)
+			if float(enemy.respawn) <= 0.0:
+				enemy.alive = true
+				enemy.hp = enemy.max_hp
+				enemy.pos = player_pos + Vector2(rng.randf_range(-420.0, 420.0), rng.randf_range(-240.0, 240.0))
 			continue
 		enemy.attack_cd = maxf(0.0, float(enemy.attack_cd) - delta)
 		var offset: Vector2 = player_pos - enemy.pos
@@ -110,6 +115,7 @@ func _attack() -> void:
 		enemies[target_index].hp = int(enemies[target_index].hp) - ATTACK_DAMAGE
 		if int(enemies[target_index].hp) <= 0:
 			enemies[target_index].alive = false
+			enemies[target_index].respawn = 8.0
 			coins += rng.randi_range(4, 12)
 			player_xp += 25
 			notice = "Slime dikalahkan! +25 XP dan koin."
