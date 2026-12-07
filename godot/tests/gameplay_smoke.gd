@@ -20,6 +20,11 @@ func _run_gameplay_checks() -> void:
         game.free()
         quit(1)
         return
+    if int(game.get("kills")) < 1:
+        push_error("Gameplay test: auto-battle did not defeat a nearby enemy.")
+        game.free()
+        quit(1)
+        return
 
     var previous_auto: bool = bool(game.get("auto_battle"))
     game.call("_toggle_auto_battle")
@@ -42,6 +47,6 @@ func _run_gameplay_checks() -> void:
         quit(1)
         return
 
-    print("GAMEPLAY_SMOKE_OK: auto movement, toggle, and persistence passed.")
+    print("GAMEPLAY_SMOKE_OK: auto movement, combat, toggle, and persistence passed.")
     game.free()
     quit(0)
