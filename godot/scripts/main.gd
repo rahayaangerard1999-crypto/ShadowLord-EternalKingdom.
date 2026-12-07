@@ -440,6 +440,7 @@ func _update_enemies(delta: float) -> void:
 			continue
 		enemy.attack_cd = maxf(0.0, float(enemy.attack_cd) - delta)
 		enemy.hit_flash = maxf(0.0, float(enemy.get("hit_flash", 0.0)) - delta)
+		enemy.windup = maxf(0.0, float(enemy.get("windup", 0.0)) - delta)
 		enemy.bob = fposmod(float(enemy.bob) + delta * 2.8, TAU)
 		var offset: Vector2 = player_pos - enemy.pos
 		var distance := offset.length()
@@ -489,14 +490,9 @@ func _update_enemies(delta: float) -> void:
 			enemy.pos += offset.normalized() * float(enemy.speed) * delta
 		elif distance <= 48.0:
 			if enemy.attack_cd <= 0.0:
-				enemy.windup = maxf(0.0, float(enemy.get("windup", 0.0)) - delta)
-				if float(enemy.windup) <= 0.0:
+				if float(enemy.get("windup", 0.0)) <= 0.0:
 					enemy.windup = 0.28
 				else:
-					continue
-			if float(enemy.get("windup", 0.0)) > 0.0:
-				enemy.windup = maxf(0.0, float(enemy.windup) - delta)
-				if float(enemy.windup) <= 0.0 and enemy.attack_cd <= 0.0:
 					var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else 14))
 					if player_invulnerable <= 0.0:
 						var received_damage := maxi(1, enemy_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
@@ -505,6 +501,7 @@ func _update_enemies(delta: float) -> void:
 						_spawn_combat_text("-%d" % received_damage, player_pos + Vector2(0, -24), Color(1.0, 0.34, 0.34))
 						_spawn_vfx("impact", player_pos, Color(1.0, 0.18, 0.28), 0.34, 1.1)
 						player_invulnerable = 0.75
+					enemy.windup = 0.0
 					enemy.attack_cd = 1.15
 					hit_flash = 0.18
 					if player_hp <= 0:
