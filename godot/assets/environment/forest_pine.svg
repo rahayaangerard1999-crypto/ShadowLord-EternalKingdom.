@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="176" viewBox="0 0 128 176">
+<defs>
+ <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#477d55"/><stop offset=".42" stop-color="#1c513b"/><stop offset="1" stop-color="#08251f"/></linearGradient>
+ <linearGradient id="bark" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#211b27"/><stop offset=".5" stop-color="#59404a"/><stop offset="1" stop-color="#1b1a24"/></linearGradient>
+ <radialGradient id="shine"><stop stop-color="#b0dc91" stop-opacity=".5"/><stop offset="1" stop-color="#7dbd7c" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="64" cy="164" rx="38" ry="8" fill="#030b0b" opacity=".65"/>
+<path d="M57 166 L61 99 L69 99 L74 166Z" fill="url(#bark)"/>
+<path d="M63 146 L36 117 M67 135 L91 108" stroke="#352733" stroke-width="6" stroke-linecap="round"/>
+<path d="M64 5 L18 76 L38 72 L9 111 L43 102 L22 137 L64 126 L106 137 L85 102 L119 111 L90 72 L110 76Z" fill="url(#leaf)" stroke="#6b9c69" stroke-opacity=".4" stroke-width="2"/>
+<path d="M64 13 L34 75 L52 67 L25 105 L54 95 L38 126 L64 116Z" fill="#78a66e" opacity=".23"/>
+<ellipse cx="49" cy="72" rx="34" ry="48" fill="url(#shine)"/>
+<path d="M64 20 L64 117" stroke="#a4d18a" stroke-opacity=".18" stroke-width="3"/>
+<circle cx="33" cy="87" r="3" fill="#a5ce87" opacity=".5"/><circle cx="91" cy="92" r="2.5" fill="#b7d995" opacity=".45"/>
+</svg>
