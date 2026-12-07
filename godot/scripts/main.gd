@@ -181,8 +181,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif player_pos.distance_to(Vector2(650.0, 0.0)) <= 100.0:
 				_enter_dungeon()
 			else:
-				_collect_nearby_loot()		elif event.keycode == KEY_E:
-			_collect_nearby_loot()
+				_collect_nearby_loot()
 		elif event.keycode == KEY_I or event.keycode == KEY_TAB:
 			bag_open = not bag_open
 		elif event.keycode >= KEY_1 and event.keycode <= KEY_6 and player_level >= 20 and specialization == 0:
@@ -278,7 +277,6 @@ func _update_enemies(delta: float) -> void:
 			enemy.attack_cd = 1.15 if enemy.get("kind") != "wraith" else 0.85
 			hit_flash = 0.18
 			if player_hp <= 0:
-				player_hp = _max_player_hp()			if player_hp <= 0:
 				player_hp = _max_player_hp()
 				player_pos = Vector2.ZERO
 				coins = maxi(0, coins - 10)
