@@ -423,7 +423,7 @@ func _spawn_initial_enemies() -> void:
 		enemies.append({
 			"pos": player_pos + Vector2(cos(angle), sin(angle)) * distance,
 			"kind": kinds[index], "hp": health[index], "max_hp": health[index],
-			"speed": speeds[index], "attack_cd": rng.randf_range(0.2, 1.0),
+			"speed": speeds[index], "attack_cd": rng.randf_range(0.2, 1.0), "windup": 0.0,
 			"alive": true, "bob": rng.randf_range(0.0, TAU), "respawn": 0.0
 		})
 
@@ -487,25 +487,36 @@ func _update_enemies(delta: float) -> void:
 				_spawn_vfx("impact", enemy.pos + offset.normalized() * 18.0, shot_color, 0.22, 0.55)
 		elif distance > 48.0 and distance < 560.0:
 			enemy.pos += offset.normalized() * float(enemy.speed) * delta
-		elif distance <= 48.0 and enemy.attack_cd <= 0.0:
-			var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else 14))
-			if player_invulnerable <= 0.0:
-				var received_damage := maxi(1, enemy_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
-				_break_combo()
-				player_hp -= received_damage
-				_spawn_combat_text("-%d" % received_damage, player_pos + Vector2(0, -24), Color(1.0, 0.34, 0.34))
-				_spawn_vfx("impact", player_pos, Color(1.0, 0.18, 0.28), 0.34, 1.1)
-				player_invulnerable = 0.75
-			enemy.attack_cd = 1.15
-			hit_flash = 0.18
-			if player_hp <= 0:
-				player_hp = _max_player_hp()
-				player_pos = Vector2.ZERO
-				enemy_projectiles.clear()
-				player_invulnerable = 1.0
-				coins = maxi(0, coins - 10)
-				_save_player_data()
-				notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
+		elif distance <= 48.0:
+			if enemy.attack_cd <= 0.0:
+				enemy.windup = maxf(0.0, float(enemy.get("windup", 0.0)) - delta)
+				if float(enemy.windup) <= 0.0:
+					enemy.windup = 0.28
+				else:
+					continue
+			if float(enemy.get("windup", 0.0)) > 0.0:
+				enemy.windup = maxf(0.0, float(enemy.windup) - delta)
+				if float(enemy.windup) <= 0.0 and enemy.attack_cd <= 0.0:
+					var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else 14))
+					if player_invulnerable <= 0.0:
+						var received_damage := maxi(1, enemy_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
+						_break_combo()
+						player_hp -= received_damage
+						_spawn_combat_text("-%d" % received_damage, player_pos + Vector2(0, -24), Color(1.0, 0.34, 0.34))
+						_spawn_vfx("impact", player_pos, Color(1.0, 0.18, 0.28), 0.34, 1.1)
+						player_invulnerable = 0.75
+					enemy.attack_cd = 1.15
+					hit_flash = 0.18
+					if player_hp <= 0:
+						player_hp = _max_player_hp()
+						player_pos = Vector2.ZERO
+						enemy_projectiles.clear()
+						player_invulnerable = 1.0
+						coins = maxi(0, coins - 10)
+						_save_player_data()
+						notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
+		else:
+			enemy.windup = 0.0
 
 func _update_enemy_projectiles(delta: float) -> void:
 	for i in range(enemy_projectiles.size() - 1, -1, -1):
