@@ -1,32 +1,51 @@
 # Shadow Lord: Eternal Kingdom
 
-Godot 4, Android-first 2D isometric dark-fantasy action RPG.
+**Shadow Lord: Eternal Kingdom** is an Android-first, 2D isometric dark-fantasy action RPG built with Godot 4.
 
-## Current status
-This repository contains an early playable prototype, not a release-ready game. It currently has basic movement and melee combat, slime enemies, XP/coins, material drops, local player saving and touch input. Character art, real sprite animations, summons, complete inventory/equipment, regions, dungeons, audio and Android release builds are still in development.
+> Development status: active prototype. The repository is not yet a release candidate.
 
-## Project
+## Current playable systems
+
+- Isometric world movement, keyboard input and Android touch controls.
+- Necromancer progression, XP, levels, coins and six specialization choices.
+- Melee combat, dodge/invulnerability, combo feedback and active skills.
+- Twelve enemy archetypes, ranged attacks, enemy hit feedback and respawning.
+- Abyss King dungeon encounter with three escalating attack phases and a boss health display.
+- Equipment across five slots, rarity tiers, inventory, gear stats and loot drops.
+- Health potions, materials, player save/load and a safe overworld return after defeat.
+- Combat telegraphs, hit effects, loot readability and critical-health feedback.
+
+## Design commitments
+
+- No quests: no main, side, daily, weekly, hidden or guild quest chains.
+- One playable base class: Necromancer. Awakening and specialization unlock through character progression.
+- Progress through exploration, hunting, gathering, loot, equipment upgrades and dungeon discovery.
+- Mobile-first interface and controls, with readable combat cues.
+- Dark-fantasy art direction; placeholder visuals are not considered final production art.
+
+## Project layout
+
 - Godot project: `godot/`
 - Main scene: `godot/scenes/main.tscn`
-- Current gameplay script: `godot/scripts/main.gd`
-- Design: `docs/OPEN_WORLD_SURVIVAL_DESIGN.md`
-- Godot status: `docs/GODOT_CORE_GAMEPLAY.md`
-- Indonesia-first production plan: `docs/INDONESIA_LAUNCH_ROADMAP.md`
-
-## Design principles
-- No quests of any kind.
-- One playable class: Necromancer; awakening at level 10 and specialization at level 20.
-- Explore, hunt, gather, collect loot, upgrade equipment and discover dungeons.
-- Mobile-first controls and readable interface.
-- Consistent 2D isometric dark-fantasy visuals; placeholder shapes are not acceptable as final art.
+- Main gameplay script: `godot/scripts/main.gd`
+- Game design: `docs/OPEN_WORLD_SURVIVAL_DESIGN.md`
+- Core gameplay notes: `docs/GODOT_CORE_GAMEPLAY.md`
+- Launch planning: `docs/INDONESIA_LAUNCH_ROADMAP.md`
 
 ## Run locally
-1. Install Godot 4.4.1 or a compatible Godot 4.x release.
-2. Import the project from the `godot/` directory.
-3. Run the main scene.
 
-## Validation
-GitHub Actions performs a headless Godot import and main-scene startup check. A passing CI run is not proof of visual quality, Android export readiness or real-device compatibility.
+1. Install Godot 4.4.1 or a compatible Godot 4.x release.
+2. Open the `godot/` directory as a project in Godot.
+3. Import the project and run the main scene.
+
+## Automated validation
+
+GitHub Actions runs a headless Godot import and main-scene startup check when game files change. A passing check confirms only that the project imports and starts in headless mode; it does **not** prove visual quality, balanced gameplay, Android compatibility, performance on physical devices or store readiness.
+
+## Not release-ready yet
+
+Before public release, the project still needs production-quality character and environment animation, distinct and fully realized region biomes, complete music and sound effects, accessibility and language review, performance profiling on low-end Android devices, device QA, signed Android release builds, privacy/data-safety review, store assets and a tested update/backup process.
 
 ## Android publishing
-The release target is Indonesia first. Google Play distribution requires a signed Android App Bundle (AAB), store assets and compliance preparation. See the production roadmap before treating the project as launch-ready.
+
+Google Play distribution requires a correctly signed Android App Bundle (AAB), store listing assets and compliance preparation. Do not treat a successful headless CI run as an Android release build. See `docs/INDONESIA_LAUNCH_ROADMAP.md` before planning a launch.
