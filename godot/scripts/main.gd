@@ -1,76 +1,197 @@
 extends Node2D
-## Lightweight procedural 2D isometric test scene.
-## Art assets and full combat systems are added in later migration stages.
+## Playable 2D isometric survival-combat prototype for Shadow Lord: Eternal Kingdom.
+## Controls: WASD/arrows move, Space attack, E interact (reserved).
 
 const TILE_W := 96.0
 const TILE_H := 48.0
 const WORLD_RADIUS := 18
+const PLAYER_SPEED := 245.0
+const PLAYER_MAX_HP := 100
+const ATTACK_RANGE := 92.0
+const ATTACK_DAMAGE := 35
+const ATTACK_COOLDOWN := 0.42
 
-var player_grid := Vector2(0, 0)
-var move_speed := 5.0
-var move_cooldown := 0.0
-var player_world := Vector2.ZERO
-var notice := "WASD / Arrow keys: move"
+var player_pos := Vector2.ZERO
+var player_hp := PLAYER_MAX_HP
+var player_level := 1
+var player_xp := 0
+var xp_to_next := 100
+var coins := 0
+var attack_timer := 0.0
+var attack_flash := 0.0
+var hit_flash := 0.0
+var notice := "WASD / arrows: move   SPACE: attack"
+var enemies: Array[Dictionary] = []
+var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
-	player_world = grid_to_world(player_grid)
+	rng.randomize()
+	_spawn_initial_enemies()
 	queue_redraw()
 
 func _process(delta: float) -> void:
-	move_cooldown = maxf(0.0, move_cooldown - delta)
-	if move_cooldown <= 0.0:
-		var direction := Vector2.ZERO
-		if Input.is_action_pressed("ui_left") or Input.is_key_pressed(KEY_A):
-			direction.x -= 1.0
-		if Input.is_action_pressed("ui_right") or Input.is_key_pressed(KEY_D):
-			direction.x += 1.0
-		if Input.is_action_pressed("ui_up") or Input.is_key_pressed(KEY_W):
-			direction.y -= 1.0
-		if Input.is_action_pressed("ui_down") or Input.is_key_pressed(KEY_S):
-			direction.y += 1.0
-		if direction != Vector2.ZERO:
-			player_grid += Vector2(signf(direction.x), signf(direction.y))
-			player_grid.x = clampf(player_grid.x, -WORLD_RADIUS, WORLD_RADIUS)
-			player_grid.y = clampf(player_grid.y, -WORLD_RADIUS, WORLD_RADIUS)
-			player_world = grid_to_world(player_grid)
-			move_cooldown = 0.13
-			queue_redraw()
+	attack_timer = maxf(0.0, attack_timer - delta)
+	attack_flash = maxf(0.0, attack_flash - delta)
+	hit_flash = maxf(0.0, hit_flash - delta)
+	_handle_movement(delta)
+	_update_enemies(delta)
+	queue_redraw()
 
-func grid_to_world(cell: Vector2) -> Vector2:
-	return Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_SPACE:
+			_attack()
+		elif event.keycode == KEY_E:
+			notice = "Tidak ada quest. Jelajahi, berburu, dan kumpulkan loot."
+
+func _handle_movement(delta: float) -> void:
+	var direction := Vector2.ZERO
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		direction.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		direction.x += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		direction.y -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		direction.y += 1.0
+	if direction.length_squared() > 0.0:
+		direction = direction.normalized()
+		player_pos += Vector2(direction.x - direction.y, (direction.x + direction.y) * 0.5) * PLAYER_SPEED * delta
+		var bound := float(WORLD_RADIUS) * TILE_W * 0.5
+		player_pos.x = clampf(player_pos.x, -bound, bound)
+		player_pos.y = clampf(player_pos.y, -bound * 0.5, bound * 0.5)
+
+func _spawn_initial_enemies() -> void:
+	for i in range(9):
+		var angle := TAU * float(i) / 9.0
+		var distance := rng.randf_range(230.0, 520.0)
+		enemies.append({
+			"pos": Vector2(cos(angle), sin(angle)) * distance,
+			"hp": 70, "max_hp": 70, "speed": rng.randf_range(42.0, 62.0),
+			"attack_cd": rng.randf_range(0.2, 1.0), "alive": true,
+			"bob": rng.randf_range(0.0, TAU)
+		})
+
+func _update_enemies(delta: float) -> void:
+	for enemy in enemies:
+		if not enemy.alive:
+			continue
+		enemy.attack_cd = maxf(0.0, float(enemy.attack_cd) - delta)
+		var offset: Vector2 = player_pos - enemy.pos
+		var distance := offset.length()
+		if distance > 48.0 and distance < 560.0:
+			enemy.pos += offset.normalized() * float(enemy.speed) * delta
+		elif distance <= 48.0 and enemy.attack_cd <= 0.0:
+			player_hp -= 8
+			enemy.attack_cd = 1.15
+			hit_flash = 0.18
+			if player_hp <= 0:
+				player_hp = PLAYER_MAX_HP
+				player_pos = Vector2.ZERO
+				coins = maxi(0, coins - 10)
+				notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
+
+func _attack() -> void:
+	if attack_timer > 0.0:
+		return
+	attack_timer = ATTACK_COOLDOWN
+	attack_flash = 0.16
+	var target_index := -1
+	var best_distance := ATTACK_RANGE
+	for i in range(enemies.size()):
+		var enemy := enemies[i]
+		if not enemy.alive:
+			continue
+		var distance: float = player_pos.distance_to(enemy.pos)
+		if distance < best_distance:
+			best_distance = distance
+			target_index = i
+	if target_index >= 0:
+		enemies[target_index].hp = int(enemies[target_index].hp) - ATTACK_DAMAGE
+		if int(enemies[target_index].hp) <= 0:
+			enemies[target_index].alive = false
+			coins += rng.randi_range(4, 12)
+			player_xp += 25
+			notice = "Slime dikalahkan! +25 XP dan koin."
+			_check_level_up()
+		else:
+			notice = "Serangan mengenai Slime."
+	else:
+		notice = "Serangan meleset. Dekati monster."
+
+func _check_level_up() -> void:
+	while player_xp >= xp_to_next:
+		player_xp -= xp_to_next
+		player_level += 1
+		xp_to_next = int(float(xp_to_next) * 1.35)
+		player_hp = PLAYER_MAX_HP
+		notice = "LEVEL UP! Sekarang level %d." % player_level
 
 func _draw() -> void:
-	var center := get_viewport_rect().size * 0.5
-	for x in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
-		for y in range(-WORLD_RADIUS, WORLD_RADIUS + 1):
-			var p := center + grid_to_world(Vector2(x, y)) - player_world
-			if p.x < -TILE_W or p.x > get_viewport_rect().size.x + TILE_W:
-				continue
-			if p.y < -TILE_H or p.y > get_viewport_rect().size.y + TILE_H:
-				continue
-			var points := PackedVector2Array([
-				p + Vector2(0, -TILE_H * 0.5),
-				p + Vector2(TILE_W * 0.5, 0),
-				p + Vector2(0, TILE_H * 0.5),
-				p + Vector2(-TILE_W * 0.5, 0)
-			])
-			var shade := 0.16 + float((x + y) & 1) * 0.025
-			draw_colored_polygon(points, Color(0.07, shade + 0.13, 0.11))
-			draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), Color(0.22, 0.31, 0.23, 0.65), 1.0)
+	var viewport_size := get_viewport_rect().size
+	var center := viewport_size * 0.5
+	_draw_world(center, viewport_size)
+	for enemy in enemies:
+		if enemy.alive:
+			_draw_slime(center + _iso(enemy.pos - player_pos), enemy)
 	_draw_player(center)
-	_draw_hud()
+	_draw_hud(viewport_size)
+
+func _iso(point: Vector2) -> Vector2:
+	return Vector2((point.x - point.y) * 0.5, (point.x + point.y) * 0.25)
+
+func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
+	var offset := Vector2(fposmod(player_pos.x, TILE_W), fposmod(player_pos.y, TILE_H))
+	for x in range(-22, 23):
+		for y in range(-22, 23):
+			var p := center + Vector2((x - y) * TILE_W * 0.5, (x + y) * TILE_H * 0.5) - _iso(offset)
+			if p.x < -TILE_W or p.x > viewport_size.x + TILE_W or p.y < -TILE_H or p.y > viewport_size.y + TILE_H:
+				continue
+			var points := PackedVector2Array([p + Vector2(0, -24), p + Vector2(48, 0), p + Vector2(0, 24), p + Vector2(-48, 0)])
+			var variation := float((x + y) & 1) * 0.025
+			draw_colored_polygon(points, Color(0.055, 0.16 + variation, 0.105))
+			draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), Color(0.16, 0.28, 0.19, 0.55), 1.0)
+	# Scattered forest silhouettes for depth.
+	for i in range(18):
+		var world := Vector2(float((i * 173) % 1100 - 550), float((i * 97) % 600 - 300))
+		var p := center + _iso(world - player_pos)
+		if p.distance_to(center) > 760.0:
+			continue
+		draw_circle(p + Vector2(0, 7), 15.0, Color(0.025, 0.07, 0.045, 0.65))
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -42), p + Vector2(20, -8), p, p + Vector2(-20, -8)]), Color(0.08, 0.22, 0.12))
 
 func _draw_player(center: Vector2) -> void:
-	var body := PackedVector2Array([
-		center + Vector2(0, -31), center + Vector2(17, -7),
-		center + Vector2(0, 18), center + Vector2(-17, -7)
-	])
-	draw_colored_polygon(body, Color(0.32, 0.19, 0.58))
-	draw_circle(center + Vector2(0, -25), 9.0, Color(0.83, 0.72, 0.61))
-	draw_arc(center + Vector2(0, -7), 19.0, 0.0, TAU, 32, Color(0.75, 0.58, 1.0), 2.0)
+	var body_color := Color(0.48, 0.27, 0.78) if hit_flash <= 0.0 else Color(1.0, 0.25, 0.25)
+	draw_ellipse(center + Vector2(0, 11), Vector2(19, 8), Color(0.015, 0.02, 0.025, 0.55))
+	draw_colored_polygon(PackedVector2Array([center + Vector2(0, -31), center + Vector2(17, -5), center + Vector2(0, 19), center + Vector2(-17, -5)]), body_color)
+	draw_circle(center + Vector2(0, -27), 9.0, Color(0.86, 0.72, 0.59))
+	draw_arc(center + Vector2(0, -7), 20.0, 0.0, TAU, 32, Color(0.78, 0.58, 1.0), 2.0)
+	if attack_flash > 0.0:
+		draw_arc(center + Vector2(0, -5), 61.0, -1.0, 1.0, 24, Color(0.78, 0.65, 1.0, 0.9), 5.0)
 
-func _draw_hud() -> void:
-	draw_rect(Rect2(18, 18, 430, 82), Color(0.025, 0.02, 0.055, 0.88))
-	draw_string(ThemeDB.fallback_font, Vector2(34, 47), "SHADOW LORD: ETERNAL KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.93, 0.82, 0.61))
-	draw_string(ThemeDB.fallback_font, Vector2(34, 73), notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.78, 0.88))
-	draw_string(ThemeDB.fallback_font, Vector2(34, 91), "Godot 4 • 2D Isometric Prototype", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.62, 0.65, 0.72))
+func _draw_ellipse(center: Vector2, radius: Vector2, color: Color) -> void:
+	var points := PackedVector2Array()
+	for i in range(24):
+		var angle := TAU * float(i) / 24.0
+		points.append(center + Vector2(cos(angle) * radius.x, sin(angle) * radius.y))
+	draw_colored_polygon(points, color)
+
+func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
+	draw_ellipse(screen_pos + Vector2(0, 9), Vector2(18, 7), Color(0.01, 0.025, 0.02, 0.55))
+	draw_colored_polygon(PackedVector2Array([screen_pos + Vector2(-19, 2), screen_pos + Vector2(-13, -15), screen_pos + Vector2(0, -22), screen_pos + Vector2(14, -14), screen_pos + Vector2(19, 2), screen_pos + Vector2(12, 10), screen_pos + Vector2(-12, 10)]), Color(0.18, 0.72, 0.43))
+	draw_circle(screen_pos + Vector2(-6, -7), 2.5, Color(0.025, 0.06, 0.04))
+	draw_circle(screen_pos + Vector2(6, -7), 2.5, Color(0.025, 0.06, 0.04))
+	var hp_ratio := clampf(float(enemy.hp) / float(enemy.max_hp), 0.0, 1.0)
+	draw_rect(Rect2(screen_pos + Vector2(-18, -31), Vector2(36, 4)), Color(0.08, 0.04, 0.04))
+	draw_rect(Rect2(screen_pos + Vector2(-18, -31), Vector2(36 * hp_ratio, 4)), Color(0.86, 0.22, 0.2))
+
+func _draw_hud(viewport_size: Vector2) -> void:
+	draw_rect(Rect2(16, 16, 360, 116), Color(0.025, 0.02, 0.055, 0.92))
+	draw_string(ThemeDB.fallback_font, Vector2(30, 42), "SHADOW LORD: ETERNAL KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.95, 0.82, 0.61))
+	draw_string(ThemeDB.fallback_font, Vector2(30, 68), "LEVEL %d     HP %d/%d" % [player_level, player_hp, PLAYER_MAX_HP], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.92, 0.83, 0.92))
+	draw_rect(Rect2(30, 78, 210, 8), Color(0.12, 0.08, 0.12))
+	draw_rect(Rect2(30, 78, 210.0 * float(player_xp) / float(xp_to_next), 8), Color(0.56, 0.32, 0.86))
+	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d" % [player_xp, xp_to_next, coins], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
+	draw_rect(Rect2(16, viewport_size.y - 52, 600, 36), Color(0.025, 0.02, 0.055, 0.88))
+	draw_string(ThemeDB.fallback_font, Vector2(30, viewport_size.y - 29), notice, HORIZONTAL_ALIGNMENT_LEFT, 560, 14, Color(0.88, 0.84, 0.93))
+	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 250, 34), "WHISPERING FOREST", HORIZONTAL_ALIGNMENT_LEFT, 230, 14, Color(0.75, 0.85, 0.72))
