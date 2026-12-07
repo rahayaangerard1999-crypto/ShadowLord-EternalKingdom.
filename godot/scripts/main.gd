@@ -56,6 +56,11 @@ var dungeon_brazier_texture: Texture2D
 var dungeon_chest_texture: Texture2D
 var dungeon_gate_texture: Texture2D
 var dungeon_ruins_texture: Texture2D
+var dead_tree_texture: Texture2D
+var broken_fence_texture: Texture2D
+var bone_pillar_texture: Texture2D
+var lava_vent_texture: Texture2D
+var kingdom_banner_texture: Texture2D
 var hero_facing := 0 # 0 front, 1 left, 2 right, 3 back
 var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
@@ -112,6 +117,11 @@ func _ready() -> void:
 	dungeon_chest_texture = load("res://assets/environment/dungeon_chest.svg") as Texture2D
 	dungeon_gate_texture = load("res://assets/environment/dungeon_gate.svg") as Texture2D
 	dungeon_ruins_texture = load("res://assets/environment/dungeon_ruins.svg") as Texture2D
+	dead_tree_texture = load("res://assets/environment/forest_dead_tree.svg") as Texture2D
+	broken_fence_texture = load("res://assets/environment/cemetery_broken_fence.svg") as Texture2D
+	bone_pillar_texture = load("res://assets/environment/abyss_bone_pillar.svg") as Texture2D
+	lava_vent_texture = load("res://assets/environment/demon_realm_lava_vent.svg") as Texture2D
+	kingdom_banner_texture = load("res://assets/environment/forgotten_kingdom_banner.svg") as Texture2D
 	_load_player_data()
 	_spawn_initial_enemies()
 	queue_redraw()
@@ -483,6 +493,35 @@ func _draw_world(center: Vector2, viewport_size: Vector2) -> void:
 			draw_colored_polygon(points, floor_color)
 			var edge_color := Color(0.30, 0.12, 0.38, 0.55) if dungeon_active else Color(0.16, 0.28, 0.19, 0.55)
 			draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), edge_color, 1.0)
+	# Regional landmarks: each biome now renders its own imported props in-world.
+	if not dungeon_active:
+		var regional_props: Array[Dictionary] = []
+		if player_pos.x < -520.0:
+			regional_props = [
+				{"pos": Vector2(-720, -180), "texture": broken_fence_texture, "size": Vector2(150, 86)},
+				{"pos": Vector2(-850, 120), "texture": dead_tree_texture, "size": Vector2(112, 148)}
+			]
+		elif player_pos.x < -180.0:
+			regional_props = [
+				{"pos": Vector2(-360, -160), "texture": kingdom_banner_texture, "size": Vector2(76, 126)},
+				{"pos": Vector2(-460, 130), "texture": dead_tree_texture, "size": Vector2(100, 132)}
+			]
+		elif player_pos.x > 520.0:
+			regional_props = [
+				{"pos": Vector2(700, -150), "texture": bone_pillar_texture, "size": Vector2(82, 142)},
+				{"pos": Vector2(850, 120), "texture": lava_vent_texture, "size": Vector2(112, 86)}
+			]
+		else:
+			regional_props = [
+				{"pos": Vector2(300, -180), "texture": dead_tree_texture, "size": Vector2(92, 126)}
+			]
+		for prop in regional_props:
+			var prop_texture: Texture2D = prop.texture
+			if prop_texture != null:
+				var prop_pos: Vector2 = center + _iso(prop.pos - player_pos)
+				if prop_pos.distance_to(center) < 760.0:
+					var prop_size: Vector2 = prop.size
+					draw_texture_rect(prop_texture, Rect2(prop_pos - Vector2(prop_size.x * 0.5, prop_size.y - 8.0), prop_size), false)
 	# Imported environment art: pillars, braziers, ruins and the sealed gate.
 	if dungeon_active:
 		var pillars := [Vector2(-300, -220), Vector2(300, -220), Vector2(-300, 220), Vector2(300, 220), Vector2(-460, 0), Vector2(460, 0)]
