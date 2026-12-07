@@ -132,7 +132,9 @@ func _spawn_initial_enemies() -> void:
 		var distance := rng.randf_range(230.0, 520.0)
 		enemies.append({
 			"pos": Vector2(cos(angle), sin(angle)) * distance,
-			"hp": 70, "max_hp": 70, "speed": rng.randf_range(42.0, 62.0),
+			"kind": ["slime", "skeleton", "wraith", "brute"][i % 4],
+			"hp": [70, 95, 82, 150][i % 4], "max_hp": [70, 95, 82, 150][i % 4],
+			"speed": [56.0, 48.0, 76.0, 30.0][i % 4],
 			"attack_cd": rng.randf_range(0.2, 1.0), "alive": true,
 			"bob": rng.randf_range(0.0, TAU), "respawn": 0.0
 		})
@@ -153,8 +155,9 @@ func _update_enemies(delta: float) -> void:
 		if distance > 48.0 and distance < 560.0:
 			enemy.pos += offset.normalized() * float(enemy.speed) * delta
 		elif distance <= 48.0 and enemy.attack_cd <= 0.0:
-			player_hp -= 8
-			enemy.attack_cd = 1.15
+			var enemy_damage := 6 if enemy.get("kind", "slime") == "slime" else (9 if enemy.get("kind") == "skeleton" else (7 if enemy.get("kind") == "wraith" else 14))
+			player_hp -= enemy_damage
+			enemy.attack_cd = 1.15 if enemy.get("kind") != "wraith" else 0.85
 			hit_flash = 0.18
 			if player_hp <= 0:
 				player_hp = PLAYER_MAX_HP
@@ -460,6 +463,17 @@ func _draw_vfx(center: Vector2) -> void:
 			draw_circle(p, float(fx.size) * ratio + 1.0, Color(0.88, 0.72, 1.0, ratio))
 			draw_line(p, p - fx.vel.normalized() * 10.0, tint, 2.0 * ratio, true)
 
+func _current_region() -> String:
+	if player_pos.x < -520.0:
+		return "CURSED CEMETERY"
+	if player_pos.x < -180.0:
+		return "FORGOTTEN RUINS"
+	if player_pos.x > 520.0:
+		return "ABYSS FRONTIER"
+	if player_pos.x > 180.0:
+		return "WHISPERING FOREST: DEEP"
+	return "WHISPERING FOREST"
+
 func _draw_hud(viewport_size: Vector2) -> void:
 	draw_rect(Rect2(16, 16, 360, 116), Color(0.025, 0.02, 0.055, 0.92))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 42), "SHADOW LORD: ETERNAL KINGDOM", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.95, 0.82, 0.61))
@@ -469,7 +483,7 @@ func _draw_hud(viewport_size: Vector2) -> void:
 	draw_string(ThemeDB.fallback_font, Vector2(30, 106), "XP %d/%d     COINS %d" % [player_xp, xp_to_next, coins], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.83, 0.79, 0.91))
 	draw_rect(Rect2(16, viewport_size.y - 48, viewport_size.x - 32, 32), Color(0.025, 0.02, 0.055, 0.82))
 	draw_string(ThemeDB.fallback_font, Vector2(28, viewport_size.y - 27), notice, HORIZONTAL_ALIGNMENT_LEFT, viewport_size.x - 56, 13, Color(0.88, 0.84, 0.93))
-	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 250, 34), "WHISPERING FOREST", HORIZONTAL_ALIGNMENT_LEFT, 230, 14, Color(0.75, 0.85, 0.72))
+	draw_string(ThemeDB.fallback_font, Vector2(viewport_size.x - 250, 34), _current_region(), HORIZONTAL_ALIGNMENT_LEFT, 230, 14, Color(0.75, 0.85, 0.72))
 	draw_string(ThemeDB.fallback_font, Vector2(30, 128), "BAG  CORE:%d  HERB:%d  ESSENCE:%d" % [inventory.slime_core, inventory.herb, inventory.dark_essence], HORIZONTAL_ALIGNMENT_LEFT, 330, 12, Color(0.72, 0.68, 0.82))
 	_draw_touch_controls(viewport_size)
 	if bag_open:
