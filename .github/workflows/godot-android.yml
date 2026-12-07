@@ -79,7 +79,7 @@ jobs:
         working-directory: godot
         run: |
           set -o pipefail
-          godot --headless --editor --path . --quit 2>&1 | tee /tmp/godot-editor-validation.log
+          godot --headless --verbose --editor --path . --quit 2>&1 | tee /tmp/godot-editor-validation.log
           if grep -E 'SCRIPT ERROR:|ERROR: Failed to load script|ERROR: Failed to create an autoload' /tmp/godot-editor-validation.log; then
             echo 'Godot script validation failed.'
             exit 1
