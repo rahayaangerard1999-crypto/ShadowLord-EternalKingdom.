@@ -397,7 +397,7 @@ func _enter_dungeon() -> void:
 	enemies.clear()
 	enemy_projectiles.clear()
 	if not dungeon_boss_defeated:
-		enemies.append({"pos": Vector2(0, -190), "kind": "dungeon_boss", "hp": 900, "max_hp": 900, "speed": 42.0, "attack_cd": 1.4, "alive": true, "bob": 0.0, "respawn": 0.0})
+		enemies.append({"pos": Vector2(0, -190), "kind": "dungeon_boss", "hp": 900, "max_hp": 900, "speed": 42.0, "attack_cd": 1.4, "attack_pattern": 0, "alive": true, "bob": 0.0, "respawn": 0.0})
 		dungeon_boss_spawned = true
 		notice = "RUANGAN RAJA ABYSS — kalahkan penjaga kuno!"
 	else:
@@ -452,10 +452,18 @@ func _update_enemies(delta: float) -> void:
 			var projectile_speed := 305.0 if boss_phase == 3 else (265.0 if boss_phase == 2 else 235.0)
 			var projectile_damage := 17 if boss_phase == 3 else (14 if boss_phase == 2 else 12)
 			var projectile_tint := Color(1.0, 0.12, 0.32) if boss_phase == 3 else (Color(0.82, 0.24, 1.0) if boss_phase == 2 else Color(0.65, 0.22, 1.0))
-			var base_angle := offset.angle()
-			for shot in range(burst_count):
-				var spread := (float(shot) - float(burst_count - 1) * 0.5) * spread_angle
-				enemy_projectiles.append({"pos": enemy.pos + Vector2(0, -34), "vel": Vector2.RIGHT.rotated(base_angle + spread) * projectile_speed, "life": 2.0, "damage": projectile_damage, "tint": projectile_tint})
+			var radial_attack := boss_phase >= 2 and int(enemy.get("attack_pattern", 0)) % 2 == 1
+			var radial_count := 12 if boss_phase == 3 else 8
+			if radial_attack:
+				for shot in range(radial_count):
+					var radial_angle := TAU * float(shot) / float(radial_count)
+					enemy_projectiles.append({"pos": enemy.pos + Vector2(0, -34), "vel": Vector2.RIGHT.rotated(radial_angle) * projectile_speed * 0.82, "life": 2.2, "damage": projectile_damage, "tint": projectile_tint})
+			else:
+				var base_angle := offset.angle()
+				for shot in range(burst_count):
+					var spread := (float(shot) - float(burst_count - 1) * 0.5) * spread_angle
+					enemy_projectiles.append({"pos": enemy.pos + Vector2(0, -34), "vel": Vector2.RIGHT.rotated(base_angle + spread) * projectile_speed, "life": 2.0, "damage": projectile_damage, "tint": projectile_tint})
+			enemy.attack_pattern = int(enemy.get("attack_pattern", 0)) + 1
 			enemy.attack_cd = 1.65 if boss_phase == 3 else (2.15 if boss_phase == 2 else 2.65)
 			_spawn_vfx("impact", enemy.pos, projectile_tint, 0.42, 1.25)
 		elif ranged:
