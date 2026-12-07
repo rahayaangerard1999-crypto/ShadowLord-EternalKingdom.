@@ -26,6 +26,7 @@ var rng := RandomNumberGenerator.new()
 var touch_move_id := -1
 var touch_origin := Vector2.ZERO
 var touch_vector := Vector2.ZERO
+var vfx: Array[Dictionary] = []
 
 func _ready() -> void:
 	rng.randomize()
@@ -38,6 +39,7 @@ func _process(delta: float) -> void:
 	hit_flash = maxf(0.0, hit_flash - delta)
 	_handle_movement(delta)
 	_update_enemies(delta)
+	_update_vfx(delta)
 	queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -119,7 +121,8 @@ func _attack() -> void:
 	if attack_timer > 0.0:
 		return
 	attack_timer = ATTACK_COOLDOWN
-	attack_flash = 0.16
+	attack_flash = 0.28
+	_spawn_vfx("slash", player_pos + Vector2(26, -8), Color(0.72, 0.35, 1.0), 0.34, 1.0)
 	var target_index := -1
 	var best_distance := ATTACK_RANGE
 	for i in range(enemies.size()):
@@ -131,10 +134,12 @@ func _attack() -> void:
 			best_distance = distance
 			target_index = i
 	if target_index >= 0:
+		_spawn_vfx("impact", enemies[target_index].pos, Color(0.82, 0.56, 1.0), 0.42, 1.0)
 		enemies[target_index].hp = int(enemies[target_index].hp) - ATTACK_DAMAGE
 		if int(enemies[target_index].hp) <= 0:
 			enemies[target_index].alive = false
 			enemies[target_index].respawn = 8.0
+			_spawn_vfx("death", enemies[target_index].pos, Color(0.48, 0.16, 0.86), 0.9, 1.8)
 			coins += rng.randi_range(4, 12)
 			player_xp += 25
 			notice = "Slime dikalahkan! +25 XP dan koin."
@@ -160,6 +165,7 @@ func _draw() -> void:
 		if enemy.alive:
 			_draw_slime(center + _iso(enemy.pos - player_pos), enemy)
 	_draw_player(center)
+	_draw_vfx(center)
 	_draw_hud(viewport_size)
 
 func _iso(point: Vector2) -> Vector2:
@@ -209,6 +215,44 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	var hp_ratio := clampf(float(enemy.hp) / float(enemy.max_hp), 0.0, 1.0)
 	draw_rect(Rect2(screen_pos + Vector2(-18, -31), Vector2(36, 4)), Color(0.08, 0.04, 0.04))
 	draw_rect(Rect2(screen_pos + Vector2(-18, -31), Vector2(36 * hp_ratio, 4)), Color(0.86, 0.22, 0.2))
+
+
+func _spawn_vfx(kind: String, pos: Vector2, tint: Color, duration: float, power: float) -> void:
+	var count := 18 if kind == "death" else (10 if kind == "impact" else 6)
+	for i in range(count):
+		var angle := TAU * float(i) / float(count) + rng.randf_range(-0.22, 0.22)
+		var speed := rng.randf_range(55.0, 180.0) * power
+		vfx.append({"kind": kind, "pos": pos, "vel": Vector2(cos(angle), sin(angle)) * speed,
+			"life": duration * rng.randf_range(0.65, 1.0), "max_life": duration,
+			"size": rng.randf_range(2.0, 5.5) * power, "tint": tint})
+
+func _update_vfx(delta: float) -> void:
+	for i in range(vfx.size() - 1, -1, -1):
+		var fx: Dictionary = vfx[i]
+		fx.life = float(fx.life) - delta
+		fx.pos = fx.pos + fx.vel * delta
+		fx.vel = fx.vel * (1.0 - delta * 2.4)
+		vfx[i] = fx
+		if float(fx.life) <= 0.0:
+			vfx.remove_at(i)
+
+func _draw_vfx(center: Vector2) -> void:
+	for fx in vfx:
+		var p := center + _iso(fx.pos - player_pos)
+		var ratio := clampf(float(fx.life) / float(fx.max_life), 0.0, 1.0)
+		var tint: Color = fx.tint
+		tint.a = ratio
+		var kind: String = fx.kind
+		if kind == "slash":
+			draw_arc(p, 48.0 * (1.2 - ratio * 0.2), -1.35, 1.1, 28, tint, 7.0 * ratio, true)
+			draw_arc(p, 38.0, -1.2, 0.85, 22, Color(1.0, 0.88, 1.0, ratio * 0.9), 2.0, true)
+		elif kind == "death":
+			draw_circle(p, 13.0 * (1.0 - ratio) + 2.0, Color(tint.r, tint.g, tint.b, ratio * 0.18))
+			draw_arc(p, 24.0 + (1.0 - ratio) * 34.0, 0.0, TAU, 36, tint, 2.2 * ratio, true)
+			draw_circle(p, 3.0 * ratio + 1.0, Color(0.9, 0.72, 1.0, ratio))
+		else:
+			draw_circle(p, float(fx.size) * ratio + 1.0, Color(0.88, 0.72, 1.0, ratio))
+			draw_line(p, p - fx.vel.normalized() * 10.0, tint, 2.0 * ratio, true)
 
 func _draw_hud(viewport_size: Vector2) -> void:
 	draw_rect(Rect2(16, 16, 360, 116), Color(0.025, 0.02, 0.055, 0.92))
