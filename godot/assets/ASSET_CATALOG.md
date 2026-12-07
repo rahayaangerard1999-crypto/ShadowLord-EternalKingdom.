@@ -5,7 +5,7 @@ All artwork in this directory is original project artwork created for this repos
 ## Characters and enemies
 - `characters/hero_directions.png` — player directional atlas.
 - `characters/necromancer.svg`, `characters/blood_mage.svg`, `characters/bone_summoner.svg`, `characters/shadow_reaper.svg`, `characters/plague_lord.svg`, `characters/abyss_walker.svg`, `characters/soul_weaver.svg` — class and awakening concept portraits.
-- `monsters/` — slime, skeleton, wraith, brute, demon hound, corrupted knight, crypt spider, ancient treant, Abyss King, Ashen Wyvern, Grave Marshal, Void Stalker and Moss Titan.
+- `monsters/` — slime, skeleton, wraith, brute, demon hound, corrupted knight, crypt spider, ancient treant, Abyss King, Ashen Wyvern, Grave Marshal, Void Stalker and Moss Titan. Ashen Wyvern has a four-frame hover atlas used by the renderer.
 
 ## Biome environment
 - Whispering Forest: pine/blackroot trees, rocks, mushrooms, altar and lantern.
