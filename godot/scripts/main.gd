@@ -31,6 +31,15 @@ var wraith_texture: Texture2D
 var brute_texture: Texture2D
 var boss_texture: Texture2D
 var summon_texture: Texture2D
+var health_potion_texture: Texture2D
+var essence_texture: Texture2D
+var coin_texture: Texture2D
+var sword_texture: Texture2D
+var slash_texture: Texture2D
+var burst_texture: Texture2D
+var portal_texture: Texture2D
+var forest_rock_texture: Texture2D
+var gravestone_texture: Texture2D
 var tree_texture: Texture2D
 var dungeon_floor_texture: Texture2D
 var dungeon_cracked_texture: Texture2D
@@ -70,6 +79,15 @@ func _ready() -> void:
 	brute_texture = load("res://assets/monsters/ember_brute.svg") as Texture2D
 	boss_texture = load("res://assets/monsters/abyss_king.svg") as Texture2D
 	summon_texture = load("res://assets/characters/necromancer_summon.svg") as Texture2D
+	health_potion_texture = load("res://assets/items/health_potion.svg") as Texture2D
+	essence_texture = load("res://assets/items/dark_essence.svg") as Texture2D
+	coin_texture = load("res://assets/items/ancient_coin.svg") as Texture2D
+	sword_texture = load("res://assets/items/iron_sword.svg") as Texture2D
+	slash_texture = load("res://assets/effects/slash_arc.svg") as Texture2D
+	burst_texture = load("res://assets/effects/necromancy_burst.svg") as Texture2D
+	portal_texture = load("res://assets/effects/abyss_portal.svg") as Texture2D
+	forest_rock_texture = load("res://assets/environment/forest_rock.svg") as Texture2D
+	gravestone_texture = load("res://assets/environment/cemetery_gravestone.svg") as Texture2D
 	if ResourceLoader.exists("res://assets/environment/forest_pine.svg"):
 		tree_texture = load("res://assets/environment/forest_pine.svg") as Texture2D
 	dungeon_floor_texture = load("res://assets/environment/dungeon_floor.svg") as Texture2D
@@ -380,11 +398,12 @@ func _update_summon(delta: float) -> void:
 
 func _draw_summon(center: Vector2) -> void:
 	var p := center + Vector2(cos(summon_phase) * 38.0, sin(summon_phase * 0.8) * 12.0 - 38.0)
-	draw_circle(p + Vector2(0, 8), 16.0, Color(0.03, 0.08, 0.18, 0.5))
-	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(13, -8), p + Vector2(9, 13), p + Vector2(0, 19), p + Vector2(-9, 13), p + Vector2(-13, -8)]), Color(0.16, 0.48, 0.78, 0.92))
-	draw_circle(p + Vector2(-4, -7), 2.5, Color(0.7, 0.95, 1.0))
-	draw_circle(p + Vector2(4, -7), 2.5, Color(0.7, 0.95, 1.0))
-	draw_arc(p, 20.0, 0.0, TAU, 28, Color(0.34, 0.75, 1.0, 0.72), 1.8)
+	draw_circle(p + Vector2(0, 8), 24.0, Color(0.22, 0.55, 0.95, 0.16))
+	draw_arc(p + Vector2(0, 5), 24.0, 0.0, TAU, 32, Color(0.52, 0.78, 1.0, 0.65), 2.0)
+	if summon_texture != null:
+		draw_texture_rect(summon_texture, Rect2(p - Vector2(34, 66), Vector2(68, 82)), false)
+	else:
+		draw_circle(p, 13.0, Color(0.25, 0.65, 0.95))
 
 func _facing_vector() -> Vector2:
 	match hero_facing:
@@ -411,9 +430,13 @@ func _draw() -> void:
 	_draw_world(center, viewport_size)
 	for drop in loot_drops:
 			var p: Vector2 = center + _iso(drop.pos - player_pos) + Vector2(0, -10 + sin(Time.get_ticks_msec() * 0.004 + float(drop.bob)) * 3.0)
-			var tint := Color(0.55, 0.95, 0.65) if drop.kind == "herb" else (Color(0.85, 0.55, 1.0) if drop.kind == "dark_essence" else Color(0.45, 0.9, 0.95))
-			draw_circle(p, 6.0, tint)
-			draw_arc(p, 10.0, 0.0, TAU, 20, Color(tint.r, tint.g, tint.b, 0.65), 1.5)
+			var item_texture: Texture2D = essence_texture if drop.kind == "dark_essence" or drop.kind == "abyss_seal" else coin_texture
+			if drop.kind == "herb":
+				item_texture = health_potion_texture
+			if item_texture != null:
+				draw_texture_rect(item_texture, Rect2(p - Vector2(13, 17), Vector2(26, 30)), false)
+			else:
+				draw_circle(p, 7.0, Color(0.78, 0.52, 1.0))
 	for enemy in enemies:
 		if enemy.alive:
 			_draw_slime(center + _iso(enemy.pos - player_pos), enemy)
@@ -633,7 +656,12 @@ func _draw_vfx(center: Vector2) -> void:
 		var kind: String = fx.kind
 		if kind == "slash":
 			var slash_angle := float(fx.get("angle", 0.0))
-			draw_arc(p, 48.0 * (1.2 - ratio * 0.2), slash_angle - 1.15, slash_angle + 1.15, 28, tint, 7.0 * ratio, true)
+			if slash_texture != null:
+				draw_set_transform(p, slash_angle, Vector2.ONE)
+				draw_texture_rect(slash_texture, Rect2(Vector2(-54, -36), Vector2(108, 72)), false, Color(1.0, 1.0, 1.0, ratio))
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				draw_arc(p, 48.0 * (1.2 - ratio * 0.2), slash_angle - 1.15, slash_angle + 1.15, 28, tint, 7.0 * ratio, true)
 			draw_arc(p, 38.0, slash_angle - 0.92, slash_angle + 0.92, 22, Color(1.0, 0.88, 1.0, ratio * 0.9), 2.0, true)
 		elif kind == "death":
 			draw_circle(p, 13.0 * (1.0 - ratio) + 2.0, Color(tint.r, tint.g, tint.b, ratio * 0.18))
