@@ -178,6 +178,20 @@ func _process(delta: float) -> void:
                 raw = Vector2(toward_target.x - toward_target.y, toward_target.x + toward_target.y).normalized()
             else:
                 _attack()
+        # Let AUTO use area skills on groups or bosses and heal when critically low.
+        if hp <= max_hp * 0.38 and potions > 0:
+            _use_potion()
+        var nearby_targets := 0
+        var boss_in_skill_range := false
+        for candidate in enemies:
+            if float(candidate.get("hp", 0.0)) <= 0.0:
+                continue
+            if Vector2(candidate.get("pos", hero)).distance_to(hero) <= 3.6:
+                nearby_targets += 1
+                if str(candidate.get("kind", "")) == "boss" or str(candidate.get("kind", "")) == "dungeon_elite":
+                    boss_in_skill_range = true
+        if skill_cooldown <= 0.0 and mana >= 25.0 and (nearby_targets >= 2 or boss_in_skill_range):
+            _cast_skill()
     if joystick_vector.length() > raw.length():
         raw = joystick_vector
     var map_dir := Vector2(raw.x + raw.y, raw.y - raw.x)
