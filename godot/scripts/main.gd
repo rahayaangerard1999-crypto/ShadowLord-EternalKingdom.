@@ -59,6 +59,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				touch_move_id = event.index
 				touch_origin = event.position
 				touch_vector = Vector2.ZERO
+			elif event.position.x > size.x * 0.55 and event.position.y < size.y * 0.42:
+				_collect_nearby_loot()
 			elif event.position.x > size.x * 0.55 and event.position.y > size.y * 0.48:
 				_attack()
 		elif event.index == touch_move_id:
@@ -336,3 +338,7 @@ func _draw_touch_controls(viewport_size: Vector2) -> void:
 	draw_circle(right, 48.0, Color(0.42, 0.12, 0.17, 0.58))
 	draw_arc(right, 48.0, 0.0, TAU, 48, Color(1.0, 0.65, 0.62, 0.75), 3.0)
 	draw_string(ThemeDB.fallback_font, right + Vector2(-19, 6), "ATK", HORIZONTAL_ALIGNMENT_LEFT, 42, 17, Color(1.0, 0.91, 0.86))
+	var bag_button := Rect2(viewport_size.x - 108, 54, 88, 34)
+	draw_rect(bag_button, Color(0.12, 0.08, 0.2, 0.78))
+	draw_rect(bag_button, Color(0.72, 0.55, 0.9, 0.7), false, 1.5)
+	draw_string(ThemeDB.fallback_font, Vector2(bag_button.position.x + 15, bag_button.position.y + 22), "LOOT", HORIZONTAL_ALIGNMENT_LEFT, 60, 14, Color(0.94, 0.87, 1.0))
