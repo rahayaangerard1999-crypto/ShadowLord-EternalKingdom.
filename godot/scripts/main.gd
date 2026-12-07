@@ -35,6 +35,11 @@ var loot_drops: Array[Dictionary] = []
 var inventory: Dictionary = {"slime_core": 0, "herb": 0, "dark_essence": 0}
 var save_timer := 0.0
 var bag_open := false
+var specialization := 0
+var equipment_level := 0
+var equipment_attack := 0
+var summon_cooldown := 0.0
+var summon_phase := 0.0
 
 func _ready() -> void:
 	rng.randomize()
@@ -54,6 +59,7 @@ func _process(delta: float) -> void:
 	hit_flash = maxf(0.0, hit_flash - delta)
 	_handle_movement(delta)
 	_update_enemies(delta)
+	_update_summon(delta)
 	_update_vfx(delta)
 	_update_loot(delta)
 	save_timer += delta
@@ -89,6 +95,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			_collect_nearby_loot()
 		elif event.keycode == KEY_I or event.keycode == KEY_TAB:
 			bag_open = not bag_open
+		elif event.keycode >= KEY_1 and event.keycode <= KEY_6 and player_level >= 20:
+			specialization = event.keycode - KEY_0
+			notice = "Spesialisasi: " + _specialization_name(specialization)
+			_save_player_data()
+		elif event.keycode == KEY_U:
+			_upgrade_equipment()
 
 func _handle_movement(delta: float) -> void:
 	var direction := touch_vector
@@ -175,7 +187,7 @@ func _attack() -> void:
 		target_index = i
 	if target_index >= 0:
 		_spawn_vfx("impact", enemies[target_index].pos, Color(0.82, 0.56, 1.0), 0.42, 1.0)
-		enemies[target_index].hp = int(enemies[target_index].hp) - ATTACK_DAMAGE
+		enemies[target_index].hp = int(enemies[target_index].hp) - (ATTACK_DAMAGE + equipment_attack + (12 if specialization == 1 else 0))
 		if int(enemies[target_index].hp) <= 0:
 			enemies[target_index].alive = false
 			enemies[target_index].respawn = 8.0
@@ -191,6 +203,66 @@ func _attack() -> void:
 			notice = "Serangan mengenai Slime."
 	else:
 		notice = "Tidak ada monster di depan. Putar arah lalu serang."
+
+func _specialization_name(id: int) -> String:
+	var names := ["Belum dipilih", "Soul Reaper", "Bone Sovereign", "Wraith Caller", "Grave Oracle", "Abyss Weaver", "Death Knight"]
+	return names[clampi(id, 0, 6)]
+
+func _upgrade_equipment() -> void:
+	var cost_coins := 40 + equipment_level * 35
+	var cost_essence := 2 + equipment_level
+	if coins < cost_coins or int(inventory.get("dark_essence", 0)) < cost_essence:
+		notice = "Butuh %d koin dan %d Dark Essence untuk upgrade." % [cost_coins, cost_essence]
+		return
+	coins -= cost_coins
+	inventory["dark_essence"] = int(inventory.get("dark_essence", 0)) - cost_essence
+	equipment_level += 1
+	equipment_attack += 5
+	notice = "Equipment +%d, serangan bertambah 5." % equipment_level
+	_save_player_data()
+
+func _update_summon(delta: float) -> void:
+	if player_level < 10:
+		return
+	summon_phase = fposmod(summon_phase + delta * 2.0, TAU)
+	summon_cooldown = maxf(0.0, summon_cooldown - delta)
+	if summon_cooldown > 0.0:
+		return
+	var target := -1
+	var nearest := 280.0
+	for i in range(enemies.size()):
+		if not enemies[i].alive:
+			continue
+		var distance: float = player_pos.distance_to(enemies[i].pos)
+		if distance < nearest:
+			nearest = distance
+			target = i
+	if target < 0:
+		return
+	summon_cooldown = 1.8
+	var victim: Vector2 = enemies[target].pos
+	var damage := 18 + (8 if specialization == 3 else 0)
+	enemies[target].hp = int(enemies[target].hp) - damage
+	_spawn_vfx("impact", victim, Color(0.36, 0.72, 1.0), 0.45, 0.85)
+	if int(enemies[target].hp) <= 0:
+		enemies[target].alive = false
+		enemies[target].respawn = 8.0
+		coins += rng.randi_range(4, 12)
+		player_xp += 25
+		var kind := ["slime_core", "herb", "dark_essence"][rng.randi_range(0, 2)]
+		loot_drops.append({"pos": victim, "kind": kind, "life": 45.0, "bob": rng.randf_range(0.0, TAU)})
+		_check_level_up()
+		_save_player_data()
+	else:
+		notice = "Wraith menyerang: %d damage." % damage
+
+func _draw_summon(center: Vector2) -> void:
+	var p := center + Vector2(cos(summon_phase) * 38.0, sin(summon_phase * 0.8) * 12.0 - 38.0)
+	draw_circle(p + Vector2(0, 8), 16.0, Color(0.03, 0.08, 0.18, 0.5))
+	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -26), p + Vector2(13, -8), p + Vector2(9, 13), p + Vector2(0, 19), p + Vector2(-9, 13), p + Vector2(-13, -8)]), Color(0.16, 0.48, 0.78, 0.92))
+	draw_circle(p + Vector2(-4, -7), 2.5, Color(0.7, 0.95, 1.0))
+	draw_circle(p + Vector2(4, -7), 2.5, Color(0.7, 0.95, 1.0))
+	draw_arc(p, 20.0, 0.0, TAU, 28, Color(0.34, 0.75, 1.0, 0.72), 1.8)
 
 func _facing_vector() -> Vector2:
 	match hero_facing:
@@ -224,6 +296,8 @@ func _draw() -> void:
 		if enemy.alive:
 			_draw_slime(center + _iso(enemy.pos - player_pos), enemy)
 	_draw_player(center)
+	if player_level >= 10:
+		_draw_summon(center)
 	_draw_vfx(center)
 	_draw_hud(viewport_size)
 
@@ -326,6 +400,9 @@ func _save_player_data() -> void:
 	config.set_value("player", "xp", player_xp)
 	config.set_value("player", "xp_to_next", xp_to_next)
 	config.set_value("player", "coins", coins)
+	config.set_value("player", "specialization", specialization)
+	config.set_value("player", "equipment_level", equipment_level)
+	config.set_value("player", "equipment_attack", equipment_attack)
 	config.set_value("player", "inventory", inventory)
 	config.save("user://shadow_lord_player.cfg")
 
@@ -337,6 +414,9 @@ func _load_player_data() -> void:
 	player_xp = maxi(0, int(config.get_value("player", "xp", 0)))
 	xp_to_next = maxi(100, int(config.get_value("player", "xp_to_next", 100)))
 	coins = maxi(0, int(config.get_value("player", "coins", 0)))
+	specialization = clampi(int(config.get_value("player", "specialization", 0)), 0, 6)
+	equipment_level = maxi(0, int(config.get_value("player", "equipment_level", 0)))
+	equipment_attack = maxi(0, int(config.get_value("player", "equipment_attack", equipment_level * 5)))
 	var saved_inventory: Variant = config.get_value("player", "inventory", inventory)
 	if saved_inventory is Dictionary:
 		for key in inventory:
