@@ -423,7 +423,7 @@ func _spawn_initial_enemies() -> void:
 		enemies.append({
 			"pos": player_pos + Vector2(cos(angle), sin(angle)) * distance,
 			"kind": kinds[index], "hp": health[index], "max_hp": health[index],
-			"speed": speeds[index], "attack_cd": rng.randf_range(0.2, 1.0), "windup": 0.0,
+			"speed": speeds[index], "attack_cd": rng.randf_range(0.2, 1.0), "windup": 0.0, "windup_active": false,
 			"alive": true, "bob": rng.randf_range(0.0, TAU), "respawn": 0.0
 		})
 
@@ -487,12 +487,15 @@ func _update_enemies(delta: float) -> void:
 				enemy.attack_cd = 2.0 if enemy_kind == "grave_marshal" else 2.35
 				_spawn_vfx("impact", enemy.pos + offset.normalized() * 18.0, shot_color, 0.22, 0.55)
 		elif distance > 48.0 and distance < 560.0:
+			enemy.windup_active = false
+			enemy.windup = 0.0
 			enemy.pos += offset.normalized() * float(enemy.speed) * delta
 		elif distance <= 48.0:
 			if enemy.attack_cd <= 0.0:
-				if float(enemy.get("windup", 0.0)) <= 0.0:
+				if not bool(enemy.get("windup_active", false)):
+					enemy.windup_active = true
 					enemy.windup = 0.28
-				else:
+				elif float(enemy.get("windup", 0.0)) <= 0.0:
 					var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else 14))
 					if player_invulnerable <= 0.0:
 						var received_damage := maxi(1, enemy_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
@@ -501,6 +504,7 @@ func _update_enemies(delta: float) -> void:
 						_spawn_combat_text("-%d" % received_damage, player_pos + Vector2(0, -24), Color(1.0, 0.34, 0.34))
 						_spawn_vfx("impact", player_pos, Color(1.0, 0.18, 0.28), 0.34, 1.1)
 						player_invulnerable = 0.75
+					enemy.windup_active = false
 					enemy.windup = 0.0
 					enemy.attack_cd = 1.15
 					hit_flash = 0.18
@@ -513,6 +517,7 @@ func _update_enemies(delta: float) -> void:
 						_save_player_data()
 						notice = "Kamu tumbang! Bangkit kembali. 10 koin hilang."
 		else:
+			enemy.windup_active = false
 			enemy.windup = 0.0
 
 func _update_enemy_projectiles(delta: float) -> void:
@@ -1109,7 +1114,11 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	var warning_distance := player_pos.distance_to(enemy.pos)
 	var enemy_is_ranged := kind == "wraith" or kind == "ashen_wyvern" or kind == "void_stalker" or kind == "grave_marshal" or kind == "dungeon_boss"
 	var warning_pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.025)
-	if warning_distance <= 58.0 and attack_warning <= 0.32:
+	if warning_distance <= 58.0 and bool(enemy.get("windup_active", false)):
+		var melee_warning := Color(1.0, 0.12, 0.22, 0.38 + warning_pulse * 0.48)
+		draw_arc(p + Vector2(0, 12), 29.0 + warning_pulse * 4.0, 0.0, TAU, 36, melee_warning, 3.0, true)
+		draw_line(p + Vector2(-18, 15), p + Vector2(18, 15), melee_warning, 2.0, true)
+	elif warning_distance <= 58.0 and attack_warning <= 0.32:
 		draw_arc(p + Vector2(0, 12), 29.0 + warning_pulse * 4.0, 0.0, TAU, 36, Color(1.0, 0.16, 0.24, 0.35 + warning_pulse * 0.5), 3.0, true)
 		draw_line(p + Vector2(-18, 15), p + Vector2(18, 15), Color(1.0, 0.22, 0.28, 0.45 + warning_pulse * 0.4), 2.0, true)
 	elif kind == "dungeon_boss" and int(enemy.get("phase", 1)) >= 2 and int(enemy.get("attack_pattern", 0)) % 2 == 1 and warning_distance <= 320.0 and warning_distance > 70.0 and attack_warning <= 0.42:
