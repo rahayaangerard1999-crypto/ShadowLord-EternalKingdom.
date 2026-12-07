@@ -9,21 +9,21 @@ func _run_gameplay_checks() -> void:
         push_error("Gameplay test: main scene could not be loaded.")
         quit(1)
         return
-    var game: Node2D = packed.instantiate()
+    var game: Node = packed.instantiate()
     root.add_child(game)
     await process_frame
 
-    var start_position: Vector2 = game.hero
+    var start_position: Vector2 = game.get("hero")
     await create_timer(2.5).timeout
-    if game.hero.distance_to(start_position) < 0.25:
+    if Vector2(game.get("hero")).distance_to(start_position) < 0.25:
         push_error("Gameplay test: auto-battle did not move the hero toward an enemy.")
         game.queue_free()
         quit(1)
         return
 
-    var previous_auto: bool = game.auto_battle
-    game._toggle_auto_battle()
-    if game.auto_battle == previous_auto:
+    var previous_auto: bool = bool(game.get("auto_battle"))
+    game.call("_toggle_auto_battle")
+    if bool(game.get("auto_battle")) == previous_auto:
         push_error("Gameplay test: AUTO/MANUAL toggle did not change state.")
         game.queue_free()
         quit(1)
@@ -35,8 +35,8 @@ func _run_gameplay_checks() -> void:
         game.queue_free()
         quit(1)
         return
-    var saved_auto: bool = bool(save.get_value("player", "auto_battle", not game.auto_battle))
-    if saved_auto != game.auto_battle:
+    var saved_auto: bool = bool(save.get_value("player", "auto_battle", not bool(game.get("auto_battle"))))
+    if saved_auto != bool(game.get("auto_battle")):
         push_error("Gameplay test: auto-battle setting was not persisted.")
         game.queue_free()
         quit(1)
