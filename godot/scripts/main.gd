@@ -211,7 +211,10 @@ func _unhandled_input(event: InputEvent) -> void:
 						_save_player_data()
 				specialization_open = false
 			elif bag_open:
-				if _inventory_upgrade_rect(size).has_point(point):
+				var slot_to_equip := _inventory_gear_slot_at(point, size)
+				if slot_to_equip != "":
+					_equip_best_gear(slot_to_equip)
+				elif _inventory_upgrade_rect(size).has_point(point):
 					_upgrade_equipment()
 				else:
 					bag_open = false
@@ -396,7 +399,7 @@ func _update_enemies(delta: float) -> void:
 			var enemy_kind := str(enemy.get("kind", "slime"))
 			var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else (7 if enemy_kind == "wraith" else 14)))
 			if player_invulnerable <= 0.0:
-				player_hp -= maxi(1, enemy_damage - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
+				player_hp -= maxi(1, enemy_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
 				player_invulnerable = 0.75
 			enemy.attack_cd = 1.15 if enemy.get("kind") != "wraith" else 0.85
 			hit_flash = 0.18
@@ -458,6 +461,8 @@ func _attack() -> void:
 				loot_drops.append({"pos": enemies[target_index].pos + Vector2(18, 8), "kind": "dark_essence", "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
 			if rng.randf() < 0.16:
 				loot_drops.append({"pos": enemies[target_index].pos + Vector2(-16, 12), "kind": "health_potion", "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
+			if rng.randf() < 0.14:
+				loot_drops.append({"pos": enemies[target_index].pos + Vector2(16, -10), "kind": "gear", "gear": _create_gear_drop(), "life": 60.0, "bob": rng.randf_range(0.0, TAU)})
 			player_xp += xp_reward
 			_check_level_up()
 			_save_player_data()
@@ -983,11 +988,17 @@ func _collect_nearby_loot() -> void:
 	for i in range(loot_drops.size() - 1, -1, -1):
 		if player_pos.distance_to(loot_drops[i].pos) <= 96.0:
 			var kind: String = str(loot_drops[i].kind)
-			if not inventory.has(kind):
+			if kind == "gear":
+				var dropped_gear: Dictionary = loot_drops[i].get("gear", {})
+				if not dropped_gear.is_empty():
+					gear_bag.append(dropped_gear)
+					collected += 1
+			elif inventory.has(kind):
+				inventory[kind] = int(inventory.get(kind, 0)) + 1
+				collected += 1
+			else:
 				continue
-			inventory[kind] = int(inventory.get(kind, 0)) + 1
 			loot_drops.remove_at(i)
-			collected += 1
 	if collected > 0:
 		notice = "%d material diambil. Material tersimpan di tas." % collected
 		_save_player_data()
@@ -1010,6 +1021,8 @@ func _save_player_data() -> void:
 	config.set_value("player", "specialization", specialization)
 	config.set_value("player", "equipment_level", equipment_level)
 	config.set_value("player", "equipment_attack", equipment_attack)
+	config.set_value("player", "equipped_gear", equipped_gear)
+	config.set_value("player", "gear_bag", gear_bag)
 	config.set_value("player", "inventory", inventory)
 	config.set_value("progress", "dungeon_boss_defeated", dungeon_boss_defeated)
 	config.save("user://shadow_lord_player.cfg")
@@ -1031,6 +1044,18 @@ func _load_player_data() -> void:
 	specialization = clampi(int(config.get_value("player", "specialization", 0)), 0, 6)
 	equipment_level = maxi(0, int(config.get_value("player", "equipment_level", 0)))
 	equipment_attack = maxi(0, int(config.get_value("player", "equipment_attack", equipment_level * 5)))
+	var saved_equipment: Variant = config.get_value("player", "equipped_gear", equipped_gear)
+	if saved_equipment is Dictionary:
+		for slot in equipped_gear.keys():
+			var saved_item: Variant = saved_equipment.get(slot, {})
+			if saved_item is Dictionary:
+				equipped_gear[slot] = saved_item
+	var saved_gear_bag: Variant = config.get_value("player", "gear_bag", [])
+	if saved_gear_bag is Array:
+		gear_bag.clear()
+		for saved_item in saved_gear_bag:
+			if saved_item is Dictionary:
+				gear_bag.append(saved_item)
 	var saved_inventory: Variant = config.get_value("player", "inventory", inventory)
 	if saved_inventory is Dictionary:
 		for key in inventory:
