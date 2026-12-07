@@ -400,6 +400,7 @@ func _update_enemies(delta: float) -> void:
 			var enemy_damage := 22 if enemy_kind == "dungeon_boss" else (6 if enemy_kind == "slime" else (9 if enemy_kind == "skeleton" else (7 if enemy_kind == "wraith" else 14)))
 			if player_invulnerable <= 0.0:
 				player_hp -= maxi(1, enemy_damage - _gear_stat_total("defense") - (3 if specialization == 4 else (2 if specialization == 6 else 0)))
+				_spawn_vfx("impact", player_pos, Color(1.0, 0.18, 0.28), 0.34, 1.1)
 				player_invulnerable = 0.75
 			enemy.attack_cd = 1.15 if enemy.get("kind") != "wraith" else 0.85
 			hit_flash = 0.18
@@ -923,6 +924,13 @@ func _draw_slime(screen_pos: Vector2, enemy: Dictionary) -> void:
 	var bob_offset := sin(float(enemy.bob)) * 3.5
 	var p := screen_pos + Vector2(0, bob_offset)
 	var kind := str(enemy.get("kind", "slime"))
+	# Telegraph a close-range strike before it lands, so mobile players can react.
+	var attack_warning := float(enemy.get("attack_cd", 1.0))
+	var warning_distance := player_pos.distance_to(enemy.pos)
+	if warning_distance <= 58.0 and attack_warning <= 0.32:
+		var warning_pulse := 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.025)
+		draw_arc(p + Vector2(0, 12), 29.0 + warning_pulse * 4.0, 0.0, TAU, 36, Color(1.0, 0.16, 0.24, 0.35 + warning_pulse * 0.5), 3.0, true)
+		draw_line(p + Vector2(-18, 15), p + Vector2(18, 15), Color(1.0, 0.22, 0.28, 0.45 + warning_pulse * 0.4), 2.0, true)
 	_draw_ellipse(p + Vector2(0, 12), Vector2(25, 8), Color(0.01, 0.025, 0.02, 0.58))
 	var character_texture: Texture2D = null
 	var sprite_size := Vector2(76, 92)
@@ -1106,6 +1114,15 @@ func _draw_vfx(center: Vector2) -> void:
 			else:
 				draw_arc(p, 48.0 * (1.2 - ratio * 0.2), slash_angle - 1.15, slash_angle + 1.15, 28, tint, 7.0 * ratio, true)
 			draw_arc(p, 38.0, slash_angle - 0.92, slash_angle + 0.92, 22, Color(1.0, 0.88, 1.0, ratio * 0.9), 2.0, true)
+		elif kind == "impact":
+			var impact_radius := 12.0 + (1.0 - ratio) * 46.0
+			draw_arc(p, impact_radius, 0.0, TAU, 32, Color(tint.r, tint.g, tint.b, ratio * 0.9), 3.2 * ratio + 0.5, true)
+			draw_circle(p, impact_radius * 0.34, Color(tint.r, tint.g, tint.b, ratio * 0.14))
+			for ray in range(8):
+				var ray_angle := TAU * float(ray) / 8.0
+				var ray_start := p + Vector2(cos(ray_angle), sin(ray_angle)) * impact_radius * 0.55
+				var ray_end := p + Vector2(cos(ray_angle), sin(ray_angle)) * (impact_radius + 9.0)
+				draw_line(ray_start, ray_end, Color(1.0, 0.88, 1.0, ratio * 0.8), 2.0 * ratio, true)
 		elif kind == "death":
 			if burst_texture != null:
 				var burst_size := 52.0 + (1.0 - ratio) * 48.0
