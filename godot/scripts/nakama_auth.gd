@@ -242,6 +242,8 @@ func _on_realtime_socket_closed() -> void:
     _global_channel_id = ""
     _guild_channel_id = ""
     _guild_channel_group_id = ""
+    _direct_channel_id = ""
+    _direct_recipient_id = ""
     realtime_world_failed.emit("Koneksi dunia online terputus.")
 
 func get_multiplayer_peer() -> MultiplayerPeer:
@@ -335,6 +337,7 @@ func _is_nakama_exception(value: Variant) -> bool:
 
 func leave_realtime_world() -> void:
     await leave_online_guild_chat()
+    await close_direct_message()
     if not _global_channel_id.is_empty() and _nakama_socket != null:
         await _nakama_socket.leave_chat_async(_global_channel_id)
         _global_channel_id = ""
@@ -701,6 +704,65 @@ func _on_guild_chat_message(message: Variant) -> void:
     var content: Variant = JSON.parse_string(str(_read_nakama_field(message, "content")))
     if content is Dictionary:
         guild_chat_message_received.emit(
+            str(_read_nakama_field(message, "username")),
+            str(content.get("text", "")).substr(0, 240)
+        )
+
+
+# One-to-one direct messages use Nakama's DM channel type (1).
+signal direct_message_received(sender: String, message: String)
+signal direct_message_action_result(message: String)
+var _direct_channel_id := ""
+var _direct_recipient_id := ""
+
+func open_direct_message(target_user_id: String) -> void:
+    if _active_session == null or _nakama_socket == null:
+        direct_message_action_result.emit("Hubungkan akun online terlebih dahulu.")
+        return
+    var target := target_user_id.strip_edges()
+    if target.is_empty() or target == _user_id:
+        direct_message_action_result.emit("ID penerima tidak valid.")
+        return
+    if not _direct_channel_id.is_empty():
+        await close_direct_message()
+    if not _nakama_socket.received_channel_message.is_connected(_on_direct_message):
+        _nakama_socket.received_channel_message.connect(_on_direct_message)
+    var result: Variant = await _nakama_socket.join_chat_async(target, 1, true, false)
+    if _is_nakama_exception(result) or result == null:
+        direct_message_action_result.emit("Gagal membuka pesan pribadi.")
+        return
+    _direct_channel_id = str(_read_nakama_field(result, "id"))
+    if _direct_channel_id.is_empty():
+        direct_message_action_result.emit("Server tidak memberikan ID kanal pesan.")
+        return
+    _direct_recipient_id = target
+    direct_message_action_result.emit("Pesan pribadi siap.")
+
+func send_direct_message(message: String) -> void:
+    var clean := message.strip_edges()
+    if clean.is_empty():
+        return
+    if _nakama_socket == null or _direct_channel_id.is_empty():
+        direct_message_action_result.emit("Buka percakapan terlebih dahulu.")
+        return
+    var result: Variant = await _nakama_socket.write_chat_message_async(
+        _direct_channel_id, {"text": clean.substr(0, 240)}
+    )
+    if _is_nakama_exception(result):
+        direct_message_action_result.emit("Pesan pribadi gagal dikirim.")
+
+func close_direct_message() -> void:
+    if _nakama_socket != null and not _direct_channel_id.is_empty():
+        await _nakama_socket.leave_chat_async(_direct_channel_id)
+    _direct_channel_id = ""
+    _direct_recipient_id = ""
+
+func _on_direct_message(message: Variant) -> void:
+    if str(_read_nakama_field(message, "channel_id")) != _direct_channel_id:
+        return
+    var content: Variant = JSON.parse_string(str(_read_nakama_field(message, "content")))
+    if content is Dictionary:
+        direct_message_received.emit(
             str(_read_nakama_field(message, "username")),
             str(content.get("text", "")).substr(0, 240)
         )
