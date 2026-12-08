@@ -93,6 +93,10 @@ jobs:
           grep -Fq 'join_chat_async(_active_guild_id, 2, true, false)' scripts/nakama_auth.gd
           grep -Fq '_guild_channel_group_id == _active_guild_id' scripts/nakama_auth.gd
           grep -Fq 'clean_message.substr(0, 240)' scripts/nakama_auth.gd
+          grep -Fq 'join_chat_async(target, 1, true, false)' scripts/nakama_auth.gd
+          grep -Fq 'func send_direct_message' scripts/nakama_auth.gd
+          grep -Fq '!= _direct_channel_id' scripts/nakama_auth.gd
+          grep -Fq 'await close_direct_message()' scripts/nakama_auth.gd
 
       - name: Smoke test game startup
         working-directory: godot
