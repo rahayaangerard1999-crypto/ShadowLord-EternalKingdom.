@@ -152,6 +152,7 @@ jobs:
           grep -Fq 'state.attack_cooldowns' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'dispatcher.broadcast_message(20' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'func _send_dungeon_combat_intent' scripts/main_2d.gd
+          grep -Fq 'if op_code < 10 or op_code > 13:' scripts/nakama_auth.gd
           grep -Fq 'send_dungeon_match_state(13' scripts/main_2d.gd
           grep -Fq 'func _apply_authoritative_dungeon_state' scripts/main_2d.gd
           grep -Fq 'elif op_code == 20' scripts/main_2d.gd
