@@ -98,6 +98,18 @@ jobs:
           grep -Fq '!= _direct_channel_id' scripts/nakama_auth.gd
           grep -Fq 'await close_direct_message()' scripts/nakama_auth.gd
 
+      - name: Validate four-player party foundation
+        working-directory: godot
+        run: |
+          set -e
+          grep -Fq 'func create_online_party' scripts/nakama_auth.gd
+          grep -Fq 'func invite_online_party_member' scripts/nakama_auth.gd
+          grep -Fq 'func join_online_party' scripts/nakama_auth.gd
+          grep -Fq 'func refresh_online_party' scripts/nakama_auth.gd
+          grep -Fq 'func leave_online_party' scripts/nakama_auth.gd
+          grep -Fq 'true, 4)' scripts/nakama_auth.gd
+          grep -Fq 'list_group_users_async(_active_session, _active_party_id, null, 4, null)' scripts/nakama_auth.gd
+
       - name: Smoke test game startup
         working-directory: godot
         run: |
