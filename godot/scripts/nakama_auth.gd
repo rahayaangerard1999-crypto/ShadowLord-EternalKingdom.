@@ -181,6 +181,10 @@ func get_session_token() -> String:
 
 signal realtime_world_joined(match_id: String)
 signal realtime_world_failed(message: String)
+signal dungeon_match_joined(match_id: String)
+signal dungeon_match_failed(message: String)
+signal dungeon_match_state_received(op_code: int, data: String, sender_username: String)
+signal dungeon_match_presence_changed(message: String)
 signal global_chat_message_received(sender: String, message: String)
 signal global_chat_presence_changed(message: String)
 signal friends_updated(display_text: String)
@@ -192,6 +196,7 @@ var _nakama_socket: Variant
 var _multiplayer_bridge: Variant
 var _world_match_id := ""
 var _global_channel_id := ""
+var _dungeon_match_id := ""
 
 func connect_realtime_world(match_name: String = "eternal-kingdom-global") -> void:
     if _session_token.is_empty():
@@ -222,6 +227,8 @@ func connect_realtime_world(match_name: String = "eternal-kingdom-global") -> vo
     _nakama_socket.received_party.connect(_on_native_party_received)
     _nakama_socket.received_party_presence.connect(_on_native_party_presence)
     _nakama_socket.received_party_close.connect(_on_native_party_closed)
+    _nakama_socket.received_match_state.connect(_on_dungeon_match_state)
+    _nakama_socket.received_match_presence.connect(_on_dungeon_match_presence)
     var connected_result: Variant = await _nakama_socket.connect_async(restored_session)
     if connected_result != null and connected_result is Object and connected_result.has_method("is_exception") and connected_result.is_exception():
         realtime_world_failed.emit("Koneksi realtime gagal: " + str(connected_result.get_exception()))
@@ -276,6 +283,7 @@ func _on_realtime_socket_error(exception: Variant) -> void:
 
 func _on_realtime_socket_closed() -> void:
     _world_match_id = ""
+    _dungeon_match_id = ""
     _global_channel_id = ""
     _guild_channel_id = ""
     _guild_channel_group_id = ""
@@ -285,6 +293,81 @@ func _on_realtime_socket_closed() -> void:
     _active_party_members.clear()
     party_updated.emit("Koneksi party terputus.")
     realtime_world_failed.emit("Koneksi dunia online terputus.")
+
+
+# Dedicated four-player dungeon room. The Nakama match handler enforces capacity.
+func create_dungeon_match() -> void:
+    if _nakama_socket == null or _active_session == null:
+        dungeon_match_failed.emit("Login dan koneksi dunia online diperlukan.")
+        return
+    if not _dungeon_match_id.is_empty():
+        dungeon_match_failed.emit("Kamu sudah berada di dungeon.")
+        return
+    var result: Variant = await _nakama_socket.create_match_async("eternal_kingdom_dungeon")
+    if _is_nakama_exception(result):
+        dungeon_match_failed.emit("Gagal membuat dungeon: " + str(result.get_exception()))
+        return
+    _dungeon_match_id = str(_read_nakama_field(result, "match_id"))
+    if _dungeon_match_id.is_empty():
+        dungeon_match_failed.emit("Server tidak mengembalikan ID dungeon.")
+        return
+    dungeon_match_joined.emit(_dungeon_match_id)
+
+func join_dungeon_match(match_id: String) -> void:
+    if _nakama_socket == null or _active_session == null:
+        dungeon_match_failed.emit("Login dan koneksi dunia online diperlukan.")
+        return
+    var clean_id := match_id.strip_edges()
+    if clean_id.is_empty():
+        dungeon_match_failed.emit("Masukkan ID dungeon.")
+        return
+    var result: Variant = await _nakama_socket.join_match_async(clean_id)
+    if _is_nakama_exception(result):
+        dungeon_match_failed.emit("Gagal masuk dungeon: " + str(result.get_exception()))
+        return
+    _dungeon_match_id = str(_read_nakama_field(result, "match_id"))
+    dungeon_match_joined.emit(_dungeon_match_id)
+
+func get_dungeon_match_id() -> String:
+    return _dungeon_match_id
+
+func send_dungeon_match_state(op_code: int, payload: Dictionary) -> void:
+    if _nakama_socket == null or _dungeon_match_id.is_empty():
+        return
+    if op_code < 10 or op_code > 12:
+        return
+    var encoded := JSON.stringify(payload)
+    if encoded.to_utf8_buffer().size() > 1024:
+        return
+    _nakama_socket.send_match_state_async(_dungeon_match_id, op_code, encoded)
+
+func leave_dungeon_match() -> void:
+    if _nakama_socket == null or _dungeon_match_id.is_empty():
+        return
+    var leaving_id := _dungeon_match_id
+    _dungeon_match_id = ""
+    await _nakama_socket.leave_match_async(leaving_id)
+
+func _on_dungeon_match_state(message: Variant) -> void:
+    var match_id := str(_read_nakama_field(message, "match_id"))
+    if match_id != _dungeon_match_id:
+        return
+    var op_code := int(_read_nakama_field(message, "op_code"))
+    var data := str(_read_nakama_field(message, "data"))
+    var presence: Variant = _read_nakama_field(message, "presence")
+    var sender := str(_read_nakama_field(presence, "username"))
+    dungeon_match_state_received.emit(op_code, data, sender)
+
+func _on_dungeon_match_presence(event: Variant) -> void:
+    var match_id := str(_read_nakama_field(event, "match_id"))
+    if match_id != _dungeon_match_id:
+        return
+    var joins: Variant = _read_nakama_field(event, "joins")
+    var leaves: Variant = _read_nakama_field(event, "leaves")
+    dungeon_match_presence_changed.emit("Dungeon: %d pemain bergabung, %d keluar." % [
+        joins.size() if joins is Array else 0,
+        leaves.size() if leaves is Array else 0
+    ])
 
 func get_multiplayer_peer() -> MultiplayerPeer:
     if _multiplayer_bridge == null:
