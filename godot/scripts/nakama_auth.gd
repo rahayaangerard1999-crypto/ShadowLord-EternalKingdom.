@@ -219,6 +219,9 @@ func connect_realtime_world(match_name: String = "eternal-kingdom-global") -> vo
     _nakama_socket.received_channel_message.connect(_on_global_chat_message)
     _nakama_socket.received_channel_presence.connect(_on_global_chat_presence)
     _nakama_socket.closed.connect(_on_realtime_socket_closed)
+    _nakama_socket.received_party.connect(_on_native_party_received)
+    _nakama_socket.received_party_presence.connect(_on_native_party_presence)
+    _nakama_socket.received_party_close.connect(_on_native_party_closed)
     var connected_result: Variant = await _nakama_socket.connect_async(restored_session)
     if connected_result != null and connected_result is Object and connected_result.has_method("is_exception") and connected_result.is_exception():
         realtime_world_failed.emit("Koneksi realtime gagal: " + str(connected_result.get_exception()))
@@ -802,52 +805,81 @@ func _on_direct_message(message: Variant) -> void:
         )
 
 
-# Four-player party foundation. Party groups are separate from guild groups/channels.
+# Realtime four-player party using Nakama's native Party API.
 signal party_updated(display_text: String)
 signal party_action_result(message: String)
 var _active_party_id := ""
-var _active_party_name := ""
+var _active_party_name := "Party"
+var _active_party_members: Array[String] = []
 
-func create_online_party(party_name: String = "") -> void:
-    if _active_session == null or _nakama_client == null:
+func _format_party_members() -> String:
+    var member_lines := PackedStringArray()
+    for member in _active_party_members:
+        member_lines.append("• " + member)
+    return "Party: %s\nID: %s\nAnggota (%d/4):\n%s" % [
+        _active_party_name,
+        _active_party_id,
+        _active_party_members.size(),
+        "\n".join(member_lines)
+    ]
+
+func _on_native_party_received(party: Variant) -> void:
+    var party_id := str(_read_nakama_field(party, "party_id"))
+    if party_id.is_empty():
+        return
+    _active_party_id = party_id
+    _active_party_name = "Party Online"
+    _active_party_members.clear()
+    var presences: Variant = _read_nakama_field(party, "presences")
+    if presences is Array:
+        for presence in presences:
+            var username := str(_read_nakama_field(presence, "username"))
+            if username.is_empty():
+                username = str(_read_nakama_field(presence, "user_id"))
+            if not username.is_empty():
+                _active_party_members.append(username)
+    if _active_party_members.is_empty():
+        _active_party_members.append(get_username())
+    party_updated.emit(_format_party_members())
+
+func _on_native_party_presence(event: Variant) -> void:
+    if str(_read_nakama_field(event, "party_id")) != _active_party_id:
+        return
+    var joins: Variant = _read_nakama_field(event, "joins")
+    if joins is Array:
+        for presence in joins:
+            var username := str(_read_nakama_field(presence, "username"))
+            if not username.is_empty() and not _active_party_members.has(username):
+                _active_party_members.append(username)
+    var leaves: Variant = _read_nakama_field(event, "leaves")
+    if leaves is Array:
+        for presence in leaves:
+            var username := str(_read_nakama_field(presence, "username"))
+            _active_party_members.erase(username)
+    party_updated.emit(_format_party_members())
+
+func _on_native_party_closed(_event: Variant) -> void:
+    _active_party_id = ""
+    _active_party_members.clear()
+    party_updated.emit("Party telah dibubarkan.")
+
+func create_online_party(_party_name: String = "") -> void:
+    if _active_session == null or _nakama_socket == null:
         party_action_result.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
         return
     if not _active_party_id.is_empty():
         party_action_result.emit("Keluar dari party aktif sebelum membuat party baru.")
         return
-    var clean_name := party_name.strip_edges()
-    if clean_name.is_empty():
-        clean_name = "%s's Party" % get_username()
-    if clean_name.length() > 32:
-        party_action_result.emit("Nama party maksimal 32 karakter.")
-        return
-    # Nakama enforces the four-member limit server-side.
-    var result: Variant = await _nakama_client.create_group_async(_active_session, clean_name, "Party dungeon Shadow Lord", null, "id", true, 4)
+    # max_size excludes the leader, so 3 gives a total of four players.
+    var result: Variant = await _nakama_socket.create_party_async(true, 3)
     if _is_nakama_exception(result):
         party_action_result.emit("Gagal membuat party: " + str(result.get_exception()))
         return
-    _active_party_id = str(_read_nakama_field(result, "id"))
-    _active_party_name = clean_name
-    party_action_result.emit("Party dibuat. Bagikan ID: %s" % _active_party_id)
-    await refresh_online_party()
-
-func invite_online_party_member(user_id: String) -> void:
-    if _active_session == null or _nakama_client == null or _active_party_id.is_empty():
-        party_action_result.emit("Buat atau bergabung ke party terlebih dahulu.")
-        return
-    var uid := user_id.strip_edges()
-    if uid.is_empty() or uid == get_user_id():
-        party_action_result.emit("Masukkan ID pemain lain yang valid.")
-        return
-    var result: Variant = await _nakama_client.add_group_users_async(_active_session, _active_party_id, PackedStringArray([uid]))
-    if _is_nakama_exception(result):
-        party_action_result.emit("Undangan party gagal: " + str(result.get_exception()))
-        return
-    party_action_result.emit("Pemain ditambahkan ke party.")
-    await refresh_online_party()
+    _on_native_party_received(result)
+    party_action_result.emit("Party 4 pemain berhasil dibuat. Bagikan ID party kepada teman.")
 
 func join_online_party(party_id: String) -> void:
-    if _active_session == null or _nakama_client == null:
+    if _active_session == null or _nakama_socket == null:
         party_action_result.emit("Login dan hubungkan ke dunia online terlebih dahulu.")
         return
     var pid := party_id.strip_edges()
@@ -856,49 +888,44 @@ func join_online_party(party_id: String) -> void:
         return
     if not _active_party_id.is_empty() and _active_party_id != pid:
         await leave_online_party()
-    var result: Variant = await _nakama_client.join_group_async(_active_session, pid)
+    var result: Variant = await _nakama_socket.join_party_async(pid)
     if _is_nakama_exception(result):
         party_action_result.emit("Gagal bergabung ke party: " + str(result.get_exception()))
         return
     _active_party_id = pid
-    _active_party_name = "Party"
-    party_action_result.emit("Berhasil bergabung ke party.")
+    _active_party_name = "Party Online"
+    party_action_result.emit("Permintaan bergabung party dikirim.")
     await refresh_online_party()
 
 func refresh_online_party() -> void:
-    if _active_session == null or _nakama_client == null or _active_party_id.is_empty():
+    if _active_party_id.is_empty():
         party_updated.emit("Belum ada party aktif.")
         return
-    var result: Variant = await _nakama_client.list_group_users_async(_active_session, _active_party_id, null, 4, null)
-    if _is_nakama_exception(result):
-        party_updated.emit("Gagal memuat party: " + str(result.get_exception()))
-        return
-    var entries := PackedStringArray()
-    var members: Variant = _read_nakama_field(result, "group_users")
-    if members is Array:
-        for member in members:
-            var user: Variant = _read_nakama_field(member, "user")
-            var uname := str(_read_nakama_field(user, "username"))
-            var uid := str(_read_nakama_field(user, "id"))
-            var state := int(_read_nakama_field(member, "state"))
-            var role := "Anggota"
-            if state == 0:
-                role = "Ketua"
-            elif state == 1:
-                role = "Wakil"
-            entries.append("%s | %s | %s" % [uname, role, uid])
-    party_updated.emit("Party: %s\nID: %s\n%s" % [_active_party_name, _active_party_id, "\n".join(entries)] if not entries.is_empty() else "Party kosong / anggota belum tersedia.")
+    party_updated.emit(_format_party_members())
+
+func get_active_party_id() -> String:
+    return _active_party_id
 
 func leave_online_party() -> void:
-    if _active_session == null or _nakama_client == null or _active_party_id.is_empty():
+    if _nakama_socket == null or _active_party_id.is_empty():
         party_action_result.emit("Belum ada party aktif.")
         return
-    var old_party_id := _active_party_id
-    var result: Variant = await _nakama_client.leave_group_async(_active_session, old_party_id)
+    var result: Variant = await _nakama_socket.leave_party_async(_active_party_id)
     if _is_nakama_exception(result):
         party_action_result.emit("Gagal keluar dari party: " + str(result.get_exception()))
         return
     _active_party_id = ""
-    _active_party_name = ""
-    party_updated.emit("Belum ada party aktif.")
-    party_action_result.emit("Berhasil keluar dari party.")
+    _active_party_members.clear()
+    party_updated.emit("Berhasil keluar dari party.")
+
+func close_online_party() -> void:
+    if _nakama_socket == null or _active_party_id.is_empty():
+        party_action_result.emit("Belum ada party aktif.")
+        return
+    var result: Variant = await _nakama_socket.close_party_async(_active_party_id)
+    if _is_nakama_exception(result):
+        party_action_result.emit("Gagal membubarkan party: " + str(result.get_exception()))
+        return
+    _active_party_id = ""
+    _active_party_members.clear()
+    party_updated.emit("Party berhasil dibubarkan.")
