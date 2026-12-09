@@ -84,11 +84,11 @@ func _ready() -> void:
 
 func _make_enemies() -> void:
     enemies = [
-        {"name":"Forest Slime", "kind":"slime", "pos":Vector2(14,8), "spawn_pos":Vector2(14,8), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0, "respawn":0.0},
-        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(17,12), "spawn_pos":Vector2(17,12), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0},
-        {"name":"Dusk Wolf", "kind":"wolf", "pos":Vector2(7,16), "spawn_pos":Vector2(7,16), "hp":110.0, "max_hp":110.0, "speed":0.38, "damage":7.0, "attack":0.0, "respawn":0.0},
-        {"name":"Forest Slime", "kind":"slime", "pos":Vector2(5,7), "spawn_pos":Vector2(5,7), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0, "respawn":0.0},
-        {"name":"Ash Goblin", "kind":"goblin", "pos":Vector2(19,18), "spawn_pos":Vector2(19,18), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0}
+        {"server_id":"slime_1", "name":"Forest Slime", "kind":"slime", "pos":Vector2(14,8), "spawn_pos":Vector2(14,8), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0, "respawn":0.0},
+        {"server_id":"goblin_1", "name":"Ash Goblin", "kind":"goblin", "pos":Vector2(17,12), "spawn_pos":Vector2(17,12), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0},
+        {"server_id":"wolf_1", "name":"Dusk Wolf", "kind":"wolf", "pos":Vector2(7,16), "spawn_pos":Vector2(7,16), "hp":110.0, "max_hp":110.0, "speed":0.38, "damage":7.0, "attack":0.0, "respawn":0.0},
+        {"server_id":"slime_2", "name":"Forest Slime", "kind":"slime", "pos":Vector2(5,7), "spawn_pos":Vector2(5,7), "hp":80.0, "max_hp":80.0, "speed":0.22, "damage":5.0, "attack":0.0, "respawn":0.0},
+        {"server_id":"goblin_2", "name":"Ash Goblin", "kind":"goblin", "pos":Vector2(19,18), "spawn_pos":Vector2(19,18), "hp":130.0, "max_hp":130.0, "speed":0.30, "damage":8.0, "attack":0.0, "respawn":0.0}
     ]
     if kills >= 10 and not boss_defeated:
         boss_spawned = false
@@ -211,7 +211,6 @@ func _sync_dungeon_state(delta: float) -> void:
     NakamaAuth.send_dungeon_match_state(10, {
         "x": snappedf(hero.x, 0.01),
         "y": snappedf(hero.y, 0.01),
-        "hp": int(round(hp)),
         "level": level
     })
     var now := Time.get_ticks_msec() / 1000.0
@@ -237,12 +236,35 @@ func _on_dungeon_match_state_received(op_code: int, data: String, sender_usernam
             "seen": Time.get_ticks_msec() / 1000.0,
             "level": clampi(int(parsed.get("level", 1)), 1, 999)
         }
+    elif op_code == 20:
+        _apply_authoritative_dungeon_state(parsed)
     elif op_code == 11 or op_code == 12:
         var px := clampf(float(parsed.get("x", hero.x)), 1.0, MAP_SIZE - 2.0)
         var py := clampf(float(parsed.get("y", hero.y)), 1.0, MAP_SIZE - 2.0)
         var effect_pos := _screen(Vector2(px, py))
         _spawn_burst(effect_pos, Color("#ffe29a") if op_code == 11 else Color("#70dfff"), 12 if op_code == 11 else 28)
         _spawn_text(effect_pos + Vector2(0, -70), "PLAYER ATTACK" if op_code == 11 else "PLAYER SKILL", Color("#d9eaff"))
+
+func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
+    var server_enemies: Variant = data.get("enemies", {})
+    if not server_enemies is Dictionary:
+        return
+    for i in range(enemies.size()):
+        var enemy: Dictionary = enemies[i]
+        var server_id := str(enemy.get("server_id", ""))
+        if server_id.is_empty():
+            continue
+        var server_enemy: Variant = server_enemies.get(server_id)
+        if server_enemy is Dictionary:
+            var old_hp := float(enemy.get("hp", 0.0))
+            enemy.hp = clampf(float(server_enemy.get("hp", old_hp)), 0.0, float(enemy.get("max_hp", old_hp)))
+            enemies[i] = enemy
+            if enemy.hp < old_hp:
+                var damage := int(round(old_hp - float(enemy.hp)))
+                _spawn_text(_screen(Vector2(enemy.pos)) + Vector2(0, -52), str(damage), Color("#fff0a0"))
+                _spawn_burst(_screen(Vector2(enemy.pos)), Color("#ffe29a"), 10)
+            if old_hp > 0.0 and float(enemy.hp) <= 0.0:
+                _spawn_text(_screen(Vector2(enemy.pos)) + Vector2(0, -76), "DEFEATED", Color("#8dffbd"))
 
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size()):
@@ -278,6 +300,8 @@ func _update_enemies(delta: float) -> void:
         enemies[i] = e
 
 func _update_summon_combat() -> void:
+    if has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty():
+        return
     if summon_attack_cooldown > 0.0:
         return
     var target_index := -1
@@ -317,13 +341,34 @@ func _update_particles(delta: float) -> void:
         if float(d.life) <= 0.0:
             damage_texts.remove_at(i)
 
+func _send_dungeon_combat_intent(action: String, range_limit: float) -> void:
+    if not has_node("/root/NakamaAuth") or NakamaAuth.get_dungeon_match_id().is_empty():
+        return
+    var nearest_id := ""
+    var nearest_distance := range_limit
+    for enemy in enemies:
+        if float(enemy.get("hp", 0.0)) <= 0.0:
+            continue
+        var distance := Vector2(enemy.get("pos", hero)).distance_to(hero)
+        var server_id := str(enemy.get("server_id", ""))
+        if not server_id.is_empty() and distance <= nearest_distance:
+            nearest_distance = distance
+            nearest_id = server_id
+    if nearest_id.is_empty():
+        _spawn_text(_screen(hero) + Vector2(0, -70), "NO TARGET IN RANGE", Color("#ffcf8a"))
+        return
+    NakamaAuth.send_dungeon_match_state(13, {"action": action, "enemy_id": nearest_id})
+
 func _attack() -> void:
     if attack_cooldown > 0.0:
         return
     attack_cooldown = 0.42
     attack_time = 0.28
     if has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty():
-        NakamaAuth.send_dungeon_match_state(11, {"x": hero.x, "y": hero.y})
+        _send_dungeon_combat_intent("attack", 2.6)
+        if has_node("/root/AudioManager"):
+            AudioManager.play_combat()
+        return
     if has_node("/root/AudioManager"):
         AudioManager.play_combat()
     var hit := false
@@ -351,7 +396,11 @@ func _cast_skill() -> void:
     skill_cooldown = 5.0
     mana -= 25.0
     if has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty():
-        NakamaAuth.send_dungeon_match_state(12, {"x": hero.x, "y": hero.y})
+        _send_dungeon_combat_intent("skill", 4.0)
+        if has_node("/root/AudioManager"):
+            AudioManager.play_success()
+        _spawn_burst(_screen(hero), Color("#70dfff"), 34)
+        return
     if has_node("/root/AudioManager"):
         AudioManager.play_success()
     _spawn_burst(_screen(hero), Color("#70dfff"), 34)
