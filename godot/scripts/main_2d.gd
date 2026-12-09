@@ -52,7 +52,6 @@ var menu_body: Label
 var menu_title: Label
 var menu_page := "status"
 var party_id_input: LineEdit
-var party_member_input: LineEdit
 var server_host_input: LineEdit
 var server_port_input: LineEdit
 var server_https_toggle: CheckButton
@@ -643,11 +642,6 @@ func _build_game_menu(root: Control) -> void:
     party_id_input.custom_minimum_size = Vector2(0, 32)
     party_id_input.visible = false
     layout.add_child(party_id_input)
-    party_member_input = LineEdit.new()
-    party_member_input.placeholder_text = "ID pemain untuk diundang"
-    party_member_input.custom_minimum_size = Vector2(0, 32)
-    party_member_input.visible = false
-    layout.add_child(party_member_input)
     server_host_input = LineEdit.new()
     server_host_input.placeholder_text = "Alamat server Nakama (IP/domain)"
     server_host_input.custom_minimum_size = Vector2(0, 30)
@@ -703,7 +697,8 @@ func _build_game_menu(root: Control) -> void:
     _add_menu_option(grid, "RESUME", _resume_game)
     _add_menu_option(grid, "CREATE PARTY", _create_party_from_menu)
     _add_menu_option(grid, "JOIN PARTY", _join_party_from_menu)
-    _add_menu_option(grid, "INVITE PLAYER", _invite_party_from_menu)
+    _add_menu_option(grid, "COPY PARTY ID", _share_party_id_from_menu)
+    _add_menu_option(grid, "DISBAND PARTY", _disband_party_from_menu)
     _add_menu_option(grid, "REFRESH PARTY", _refresh_party_from_menu)
     _add_menu_option(grid, "LEAVE PARTY", _leave_party_from_menu)
     _add_menu_option(grid, "REGISTER ACCOUNT", _register_from_menu)
@@ -736,8 +731,6 @@ func _show_menu(page: String) -> void:
     menu_page = page
     if party_id_input != null:
         party_id_input.visible = page == "party"
-    if party_member_input != null:
-        party_member_input.visible = page == "party"
     for field in [server_host_input, server_port_input, server_https_toggle, account_email_input, account_password_input, account_username_input]:
         if field != null:
             field.visible = page == "account"
@@ -830,11 +823,16 @@ func _join_party_from_menu() -> void:
         return
     NakamaAuth.join_online_party(party_id_input.text)
 
-func _invite_party_from_menu() -> void:
-    if party_member_input == null or party_member_input.text.strip_edges().is_empty():
-        menu_body.text = "Masukkan ID pemain yang akan diundang."
+func _share_party_id_from_menu() -> void:
+    var party_id := NakamaAuth.get_active_party_id()
+    if party_id.is_empty():
+        menu_body.text = "Buat atau bergabung ke party terlebih dahulu."
         return
-    NakamaAuth.invite_online_party_member(party_member_input.text)
+    DisplayServer.clipboard_set(party_id)
+    menu_body.text = "ID party disalin. Bagikan kepada teman agar mereka dapat bergabung.\nID: %s" % party_id
+
+func _disband_party_from_menu() -> void:
+    NakamaAuth.close_online_party()
 
 func _refresh_party_from_menu() -> void:
     NakamaAuth.refresh_online_party()
