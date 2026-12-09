@@ -13,6 +13,7 @@ const SESSION_PATH := "user://nakama_session.cfg"
 
 var server_host := DEFAULT_HOST
 var server_port := DEFAULT_PORT
+var server_scheme := "http"
 var _http: HTTPRequest
 var _pending_action := ""
 var _session_token := ""
@@ -27,13 +28,20 @@ func _ready() -> void:
     _http.request_completed.connect(_on_request_completed)
     _restore_saved_session()
 
-func configure_server(host: String, port: int = DEFAULT_PORT) -> void:
+func configure_server(host: String, port: int = DEFAULT_PORT, scheme: String = "http") -> void:
     var clean_host := host.strip_edges()
     if clean_host.is_empty():
         authentication_failed.emit("Alamat server belum diisi.")
         return
+    if scheme != "http" and scheme != "https":
+        authentication_failed.emit("Skema server harus HTTP atau HTTPS.")
+        return
+    if port < 1 or port > 65535:
+        authentication_failed.emit("Port server tidak valid.")
+        return
     server_host = clean_host
     server_port = port
+    server_scheme = scheme
 
 func register_account(email: String, password: String, username: String) -> void:
     _authenticate_email(email, password, username, true)
@@ -56,7 +64,7 @@ func _authenticate_email(email: String, password: String, username: String, crea
     var query := "?create=%s" % ("true" if create else "false")
     if create and not username.strip_edges().is_empty():
         query += "&username=" + username.strip_edges().uri_encode()
-    var url := "http://%s:%d/v2/account/authenticate/email%s" % [server_host, server_port, query]
+    var url := "%s://%s:%d/v2/account/authenticate/email%s" % [server_scheme, server_host, server_port, query]
     var payload := JSON.stringify({"email": clean_email, "password": password})
     var headers := PackedStringArray([
         "Content-Type: application/json",
@@ -174,7 +182,7 @@ func connect_realtime_world(match_name: String = "eternal-kingdom-global") -> vo
     if client_script == null:
         realtime_world_failed.emit("NakamaClient.gd tidak ditemukan.")
         return
-    _nakama_client = nakama_singleton.create_client(CLIENT_API_KEY, server_host, server_port, "http")
+    _nakama_client = nakama_singleton.create_client(CLIENT_API_KEY, server_host, server_port, server_scheme)
     var restored_session: Variant = client_script.restore_session(_session_token)
     if restored_session == null or restored_session.expired:
         realtime_world_failed.emit("Sesi akun kedaluwarsa. Silakan login ulang.")
