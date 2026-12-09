@@ -145,6 +145,11 @@ jobs:
           grep -Fq 'received_match_state.connect(_on_dungeon_match_state)' scripts/nakama_auth.gd
           grep -Fq '"CREATE DUNGEON ROOM"' scripts/main_2d.gd
           grep -Fq '"JOIN DUNGEON ROOM"' scripts/main_2d.gd
+          grep -Fq "func _sync_dungeon_state" scripts/main_2d.gd
+          grep -Fq "func _on_dungeon_match_state_received" scripts/main_2d.gd
+          grep -Fq "func _draw_remote_player" scripts/main_2d.gd
+          grep -Fq "send_dungeon_match_state(11" scripts/main_2d.gd
+          grep -Fq "send_dungeon_match_state(12" scripts/main_2d.gd
 
       - name: Smoke test game startup
         working-directory: godot
