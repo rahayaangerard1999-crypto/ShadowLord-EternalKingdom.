@@ -51,12 +51,17 @@ var menu_root: Control
 var menu_body: Label
 var menu_title: Label
 var menu_page := "status"
+var party_id_input: LineEdit
+var party_member_input: LineEdit
 
 func _ready() -> void:
     _load_progress()
     if enemies.is_empty():
         _make_enemies()
     _build_mobile_controls()
+    if has_node("/root/NakamaAuth"):
+        NakamaAuth.party_updated.connect(_on_party_updated)
+        NakamaAuth.party_action_result.connect(_on_party_action_result)
     camera_offset = _iso(hero)
     get_viewport().size_changed.connect(queue_redraw)
     queue_redraw()
@@ -623,6 +628,16 @@ func _build_game_menu(root: Control) -> void:
     menu_body.add_theme_font_size_override("font_size", 11)
     menu_body.add_theme_color_override("font_color", Color("#e2e8ef"))
     layout.add_child(menu_body)
+    party_id_input = LineEdit.new()
+    party_id_input.placeholder_text = "ID party untuk bergabung"
+    party_id_input.custom_minimum_size = Vector2(0, 32)
+    party_id_input.visible = false
+    layout.add_child(party_id_input)
+    party_member_input = LineEdit.new()
+    party_member_input.placeholder_text = "ID pemain untuk diundang"
+    party_member_input.custom_minimum_size = Vector2(0, 32)
+    party_member_input.visible = false
+    layout.add_child(party_member_input)
     var grid := GridContainer.new()
     grid.columns = 2
     grid.add_theme_constant_override("h_separation", 6)
@@ -633,11 +648,17 @@ func _build_game_menu(root: Control) -> void:
     _add_menu_option(grid, "UPGRADE WEAPON", _upgrade_weapon)
     _add_menu_option(grid, "UPGRADE ARMOR", _upgrade_armor)
     _add_menu_option(grid, "ENTER DUNGEON", _enter_dungeon)
+    _add_menu_option(grid, "PARTY ONLINE", func(): _show_menu("party"))
     _add_menu_option(grid, "AUDIO SETTINGS", func(): _show_menu("audio"))
     _add_menu_option(grid, "TOGGLE MUSIC", _toggle_music_setting)
     _add_menu_option(grid, "TOGGLE SFX", _toggle_sfx_setting)
     _add_menu_option(grid, "SAVE GAME", _save_progress)
     _add_menu_option(grid, "RESUME", _resume_game)
+    _add_menu_option(grid, "CREATE PARTY", _create_party_from_menu)
+    _add_menu_option(grid, "JOIN PARTY", _join_party_from_menu)
+    _add_menu_option(grid, "INVITE PLAYER", _invite_party_from_menu)
+    _add_menu_option(grid, "REFRESH PARTY", _refresh_party_from_menu)
+    _add_menu_option(grid, "LEAVE PARTY", _leave_party_from_menu)
     _refresh_menu()
 
 func _add_menu_option(parent: GridContainer, caption: String, callback: Callable) -> void:
@@ -663,6 +684,10 @@ func _toggle_menu() -> void:
 
 func _show_menu(page: String) -> void:
     menu_page = page
+    if party_id_input != null:
+        party_id_input.visible = page == "party"
+    if party_member_input != null:
+        party_member_input.visible = page == "party"
     paused_by_menu = true
     if menu_root != null:
         menu_root.visible = true
@@ -678,12 +703,47 @@ func _refresh_menu() -> void:
         "equipment":
             menu_title.text = "FORGE & EQUIPMENT"
             menu_body.text = "Weapon +%d  •  Attack: %d\nArmor +%d  •  Damage reduction: %d%%\nNext weapon upgrade: %d gold\nNext armor upgrade: %d gold\nMaximum upgrade level: +10" % [weapon_level,42+weapon_level*9,armor_level,int(minf(45.0,float(armor_level)*4.5)),180*(weapon_level+1),160*(armor_level+1)]
+        "party":
+            menu_title.text = "ONLINE PARTY • MAX 4 PLAYERS"
+            menu_body.text = "Buat party, bagikan ID kepada teman, atau masukkan ID party untuk bergabung. Fitur memerlukan akun dan server Nakama online.\n\nStatus: %s" % ("Terhubung" if NakamaAuth.is_authenticated() else "Belum login")
         "audio":
             menu_title.text = "AUDIO SETTINGS"
             menu_body.text = "Background music: %s\nSound effects: %s\nUse the toggle buttons below." % ["ON" if AudioManager.music_enabled else "OFF","ON" if AudioManager.sfx_enabled else "OFF"]
         _:
             menu_title.text = "SHADOW LORD: ETERNAL KINGDOM"
             menu_body.text = "Level %d   •   XP %d   •   Kills %d\nGold %d   •   Potions %d   •   Crystals %d\nWeapon +%d   •   Armor +%d\nDungeon floor %d   •   Boss %s" % [level,xp,kills,gold,potions,crystals,weapon_level,armor_level,dungeon_floor,"DEFEATED" if boss_defeated else ("AWAKENED" if boss_spawned else "DORMANT")]
+
+
+func _create_party_from_menu() -> void:
+    if not has_node("/root/NakamaAuth"):
+        return
+    NakamaAuth.create_online_party()
+
+func _join_party_from_menu() -> void:
+    if party_id_input == null or party_id_input.text.strip_edges().is_empty():
+        menu_body.text = "Masukkan ID party terlebih dahulu."
+        return
+    NakamaAuth.join_online_party(party_id_input.text)
+
+func _invite_party_from_menu() -> void:
+    if party_member_input == null or party_member_input.text.strip_edges().is_empty():
+        menu_body.text = "Masukkan ID pemain yang akan diundang."
+        return
+    NakamaAuth.invite_online_party_member(party_member_input.text)
+
+func _refresh_party_from_menu() -> void:
+    NakamaAuth.refresh_online_party()
+
+func _leave_party_from_menu() -> void:
+    NakamaAuth.leave_online_party()
+
+func _on_party_updated(display_text: String) -> void:
+    if menu_page == "party" and menu_body != null:
+        menu_body.text = display_text
+
+func _on_party_action_result(message: String) -> void:
+    if menu_page == "party" and menu_body != null:
+        menu_body.text = message
 
 func _upgrade_weapon() -> void:
     var cost := 180 * (weapon_level + 1)
