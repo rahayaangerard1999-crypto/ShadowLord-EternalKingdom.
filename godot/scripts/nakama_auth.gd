@@ -6,7 +6,8 @@ signal authentication_succeeded(user_id: String, username: String)
 signal authentication_failed(message: String)
 signal session_restored(user_id: String)
 
-const DEFAULT_HOST := "127.0.0.1"
+const DEFAULT_HOST := ""
+const SERVER_CONFIG_PATH := "user://nakama_server.cfg"
 const DEFAULT_PORT := 7350
 const CLIENT_API_KEY := "defaultkey"
 const SESSION_PATH := "user://nakama_session.cfg"
@@ -27,6 +28,7 @@ func _ready() -> void:
     add_child(_http)
     _http.request_completed.connect(_on_request_completed)
     _restore_saved_session()
+    _restore_server_config()
 
 func configure_server(host: String, port: int = DEFAULT_PORT, scheme: String = "http") -> void:
     var clean_host := host.strip_edges()
@@ -42,6 +44,30 @@ func configure_server(host: String, port: int = DEFAULT_PORT, scheme: String = "
     server_host = clean_host
     server_port = port
     server_scheme = scheme
+    var config := ConfigFile.new()
+    config.set_value("server", "host", server_host)
+    config.set_value("server", "port", server_port)
+    config.set_value("server", "scheme", server_scheme)
+    config.save(SERVER_CONFIG_PATH)
+
+func _restore_server_config() -> void:
+    var config := ConfigFile.new()
+    if config.load(SERVER_CONFIG_PATH) != OK:
+        return
+    server_host = str(config.get_value("server", "host", DEFAULT_HOST))
+    server_port = int(config.get_value("server", "port", DEFAULT_PORT))
+    server_scheme = str(config.get_value("server", "scheme", "https"))
+    if server_scheme != "http" and server_scheme != "https":
+        server_scheme = "https"
+
+func get_server_host() -> String:
+    return server_host
+
+func get_server_port() -> int:
+    return server_port
+
+func get_server_scheme() -> String:
+    return server_scheme
 
 func register_account(email: String, password: String, username: String) -> void:
     _authenticate_email(email, password, username, true)
