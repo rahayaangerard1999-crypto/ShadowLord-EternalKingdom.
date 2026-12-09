@@ -664,6 +664,9 @@ func _build_game_menu(root: Control) -> void:
     server_https_toggle.button_pressed = true
     server_https_toggle.visible = false
     server_https_toggle.toggled.connect(_on_server_https_toggled)
+    server_host_input.text = NakamaAuth.get_server_host()
+    server_port_input.text = str(NakamaAuth.get_server_port())
+    server_https_toggle.button_pressed = NakamaAuth.get_server_scheme() == "https"
     layout.add_child(server_https_toggle)
     account_email_input = LineEdit.new()
     account_email_input.placeholder_text = "Email akun"
