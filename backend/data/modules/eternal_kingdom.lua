@@ -514,6 +514,15 @@ local DUNGEON_ALLOWED_OPCODES = { [10] = true, [11] = true, [12] = true }
 local function dungeon_match_init(context, dispatcher, tick, params)
     return {
         presences = {},
+        players = {},
+        attack_cooldowns = {},
+        enemies = {
+            slime_1 = { id = "slime_1", kind = "slime", x = 14, y = 8, hp = 80, max_hp = 80 },
+            goblin_1 = { id = "goblin_1", kind = "goblin", x = 17, y = 12, hp = 130, max_hp = 130 },
+            wolf_1 = { id = "wolf_1", kind = "wolf", x = 7, y = 16, hp = 110, max_hp = 110 },
+            slime_2 = { id = "slime_2", kind = "slime", x = 5, y = 7, hp = 80, max_hp = 80 },
+            goblin_2 = { id = "goblin_2", kind = "goblin", x = 19, y = 18, hp = 130, max_hp = 130 }
+        },
         tick_rate = 10,
         label = nk.json_encode({ mode = "dungeon", max_players = DUNGEON_MAX_PLAYERS })
     }
@@ -531,23 +540,70 @@ end
 local function dungeon_match_join(context, dispatcher, tick, state, presences)
     for _, presence in ipairs(presences) do
         state.presences[presence.session_id] = presence
+        state.players[presence.session_id] = { x = 11, y = 11 }
+        state.attack_cooldowns[presence.session_id] = { attack = 0, skill = 0 }
     end
+    dispatcher.broadcast_message(20, nk.json_encode({ enemies = state.enemies }), nil, nil, true)
     return state
 end
 
 local function dungeon_match_leave(context, dispatcher, tick, state, presences)
     for _, presence in ipairs(presences) do
-        state.presences[presence.session_id] = nil
+        local session_id = presence.session_id
+        state.presences[session_id] = nil
+        state.players[session_id] = nil
+        state.attack_cooldowns[session_id] = nil
     end
     return state
 end
 
 local function dungeon_match_loop(context, dispatcher, tick, state, messages)
     for _, message in ipairs(messages) do
-        if DUNGEON_ALLOWED_OPCODES[message.op_code]
-            and message.sender and state.presences[message.sender.session_id]
-            and message.data and #message.data <= 1024 then
-            dispatcher.broadcast_message(message.op_code, message.data, nil, message.sender, true)
+        local sender = message.sender
+        local session_id = sender and sender.session_id
+        if session_id and state.presences[session_id] and message.data and #message.data <= 1024 then
+            if message.op_code == 10 then
+                local ok, payload = pcall(nk.json_decode, message.data)
+                if ok and type(payload) == "table" then
+                    local x = tonumber(payload.x)
+                    local y = tonumber(payload.y)
+                    if x and y and x >= 1 and x <= 22 and y >= 1 and y <= 22 then
+                        state.players[session_id] = { x = x, y = y }
+                        dispatcher.broadcast_message(10, nk.json_encode({
+                            x = x, y = y,
+                            level = math.max(1, math.min(999, math.floor(tonumber(payload.level) or 1)))
+                        }), nil, sender, true)
+                    end
+                end
+            elseif message.op_code == 13 then
+                local ok, payload = pcall(nk.json_decode, message.data)
+                if ok and type(payload) == "table" then
+                    local action = payload.action
+                    local cooldowns = state.attack_cooldowns[session_id] or { attack = 0, skill = 0 }
+                    local now = os.time()
+                    local cooldown_key = action == "skill" and "skill" or "attack"
+                    local cooldown_seconds = action == "skill" and 5 or 1
+                    local player = state.players[session_id]
+                    local enemy_id = tostring(payload.enemy_id or "")
+                    local enemy = state.enemies[enemy_id]
+                    if player and enemy and enemy.hp > 0
+                        and (action == "attack" or action == "skill")
+                        and now >= (cooldowns[cooldown_key] or 0)
+                        and math.sqrt((player.x - enemy.x)^2 + (player.y - enemy.y)^2) <= (action == "skill" and 4.0 or 2.6) then
+                        local damage = action == "skill" and 65 or 42
+                        enemy.hp = math.max(0, enemy.hp - damage)
+                        cooldowns[cooldown_key] = now + cooldown_seconds
+                        state.attack_cooldowns[session_id] = cooldowns
+                        dispatcher.broadcast_message(20, nk.json_encode({
+                            enemies = state.enemies,
+                            hit = { enemy_id = enemy_id, damage = damage, defeated = enemy.hp <= 0 }
+                        }), nil, nil, true)
+                    end
+                end
+            elseif message.op_code == 11 or message.op_code == 12 then
+                -- Visual-only legacy cues; authoritative combat uses opcode 13.
+                dispatcher.broadcast_message(message.op_code, message.data, nil, sender, true)
+            end
         end
     end
     return state
