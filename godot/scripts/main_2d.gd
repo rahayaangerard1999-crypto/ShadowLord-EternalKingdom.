@@ -219,7 +219,7 @@ func _sync_dungeon_state(delta: float) -> void:
             remote_dungeon_players.erase(username)
 
 func _on_dungeon_match_state_received(op_code: int, data: String, sender_username: String) -> void:
-    if sender_username.is_empty() or sender_username == NakamaAuth.get_username():
+    if op_code != 20 and (sender_username.is_empty() or sender_username == NakamaAuth.get_username()):
         return
     var parsed: Variant = JSON.parse_string(data)
     if not parsed is Dictionary:
