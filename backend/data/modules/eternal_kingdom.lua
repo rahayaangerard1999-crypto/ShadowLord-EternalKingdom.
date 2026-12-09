@@ -558,6 +558,18 @@ local function dungeon_match_leave(context, dispatcher, tick, state, presences)
 end
 
 local function dungeon_match_loop(context, dispatcher, tick, state, messages)
+    local now = os.time()
+    local respawned = false
+    for _, enemy in pairs(state.enemies) do
+        if enemy.hp <= 0 and enemy.dead_at and now >= enemy.dead_at + 10 then
+            enemy.hp = enemy.max_hp
+            enemy.dead_at = nil
+            respawned = true
+        end
+    end
+    if respawned then
+        dispatcher.broadcast_message(20, nk.json_encode({ enemies = state.enemies }), nil, nil, true)
+    end
     for _, message in ipairs(messages) do
         local sender = message.sender
         local session_id = sender and sender.session_id
@@ -592,6 +604,9 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                         and math.sqrt((player.x - enemy.x)^2 + (player.y - enemy.y)^2) <= (action == "skill" and 4.0 or 2.6) then
                         local damage = action == "skill" and 65 or 42
                         enemy.hp = math.max(0, enemy.hp - damage)
+                        if enemy.hp <= 0 then
+                            enemy.dead_at = now
+                        end
                         cooldowns[cooldown_key] = now + cooldown_seconds
                         state.attack_cooldowns[session_id] = cooldowns
                         dispatcher.broadcast_message(20, nk.json_encode({
