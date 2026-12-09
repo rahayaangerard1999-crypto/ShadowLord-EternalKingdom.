@@ -504,4 +504,72 @@ nk.register_rpc(player_profile_get, "player_profile_get")
 nk.register_rpc(player_profile_set_name, "player_profile_set_name")
 
 
+
+-- Dedicated dungeon instance. Capacity is four players; clients may relay only
+-- bounded movement/action messages. Rewards and enemy outcomes remain server-owned
+-- and must be implemented here before this mode is considered production-ready.
+local DUNGEON_MAX_PLAYERS = 4
+local DUNGEON_ALLOWED_OPCODES = { [10] = true, [11] = true, [12] = true }
+
+local function dungeon_match_init(context, dispatcher, tick, params)
+    return {
+        presences = {},
+        tick_rate = 10,
+        label = nk.json_encode({ mode = "dungeon", max_players = DUNGEON_MAX_PLAYERS })
+    }
+end
+
+local function dungeon_match_join_attempt(context, dispatcher, tick, state, presence, metadata)
+    local count = 0
+    for _ in pairs(state.presences) do count = count + 1 end
+    if count >= DUNGEON_MAX_PLAYERS then
+        return state, false, "Dungeon sudah penuh (maksimal 4 pemain)."
+    end
+    return state, true
+end
+
+local function dungeon_match_join(context, dispatcher, tick, state, presences)
+    for _, presence in ipairs(presences) do
+        state.presences[presence.session_id] = presence
+    end
+    return state
+end
+
+local function dungeon_match_leave(context, dispatcher, tick, state, presences)
+    for _, presence in ipairs(presences) do
+        state.presences[presence.session_id] = nil
+    end
+    return state
+end
+
+local function dungeon_match_loop(context, dispatcher, tick, state, messages)
+    for _, message in ipairs(messages) do
+        if DUNGEON_ALLOWED_OPCODES[message.op_code]
+            and message.sender and state.presences[message.sender.session_id]
+            and message.data and #message.data <= 1024 then
+            dispatcher.broadcast_message(message.op_code, message.data, nil, message.sender, true)
+        end
+    end
+    return state
+end
+
+local function dungeon_match_terminate(context, dispatcher, tick, state, grace_seconds)
+    return state
+end
+
+local function dungeon_match_signal(context, dispatcher, tick, state, data)
+    return state, data
+end
+
+nk.register_match("eternal_kingdom_dungeon", {
+    match_init = dungeon_match_init,
+    match_join_attempt = dungeon_match_join_attempt,
+    match_join = dungeon_match_join,
+    match_leave = dungeon_match_leave,
+    match_loop = dungeon_match_loop,
+    match_terminate = dungeon_match_terminate,
+    match_signal = dungeon_match_signal
+})
+
+
 return M
