@@ -59,6 +59,8 @@ var server_https_toggle: CheckButton
 var account_email_input: LineEdit
 var account_password_input: LineEdit
 var account_username_input: LineEdit
+var remote_dungeon_players: Dictionary = {}
+var dungeon_sync_timer := 0.0
 
 func _ready() -> void:
     _load_progress()
@@ -75,6 +77,7 @@ func _ready() -> void:
         NakamaAuth.dungeon_match_joined.connect(_on_dungeon_match_joined)
         NakamaAuth.dungeon_match_failed.connect(_on_dungeon_match_failed)
         NakamaAuth.dungeon_match_presence_changed.connect(_on_dungeon_match_presence_changed)
+        NakamaAuth.dungeon_match_state_received.connect(_on_dungeon_match_state_received)
     camera_offset = _iso(hero)
     get_viewport().size_changed.connect(queue_redraw)
     queue_redraw()
@@ -167,6 +170,7 @@ func _process(delta: float) -> void:
         queue_redraw()
         return
     elapsed += delta
+    _sync_dungeon_state(delta)
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     attack_time = maxf(0.0, attack_time - delta)
     skill_cooldown = maxf(0.0, skill_cooldown - delta)
@@ -193,6 +197,52 @@ func _process(delta: float) -> void:
         save_timer = 0.0
         _save_progress()
     queue_redraw()
+
+
+func _sync_dungeon_state(delta: float) -> void:
+    if not has_node("/root/NakamaAuth") or NakamaAuth.get_dungeon_match_id().is_empty():
+        remote_dungeon_players.clear()
+        dungeon_sync_timer = 0.0
+        return
+    dungeon_sync_timer += delta
+    if dungeon_sync_timer < 0.10:
+        return
+    dungeon_sync_timer = 0.0
+    NakamaAuth.send_dungeon_match_state(10, {
+        "x": snappedf(hero.x, 0.01),
+        "y": snappedf(hero.y, 0.01),
+        "hp": int(round(hp)),
+        "level": level
+    })
+    var now := Time.get_ticks_msec() / 1000.0
+    for username in remote_dungeon_players.keys():
+        if now - float(remote_dungeon_players[username].get("seen", now)) > 8.0:
+            remote_dungeon_players.erase(username)
+
+func _on_dungeon_match_state_received(op_code: int, data: String, sender_username: String) -> void:
+    if sender_username.is_empty() or sender_username == NakamaAuth.get_username():
+        return
+    var parsed: Variant = JSON.parse_string(data)
+    if not parsed is Dictionary:
+        return
+    if op_code == 10:
+        var px := clampf(float(parsed.get("x", hero.x)), 1.0, MAP_SIZE - 2.0)
+        var py := clampf(float(parsed.get("y", hero.y)), 1.0, MAP_SIZE - 2.0)
+        var previous: Dictionary = remote_dungeon_players.get(sender_username, {})
+        var target := Vector2(px, py)
+        var current := Vector2(previous.get("pos", target))
+        remote_dungeon_players[sender_username] = {
+            "pos": current.lerp(target, 0.65),
+            "target": target,
+            "seen": Time.get_ticks_msec() / 1000.0,
+            "level": clampi(int(parsed.get("level", 1)), 1, 999)
+        }
+    elif op_code == 11 or op_code == 12:
+        var px := clampf(float(parsed.get("x", hero.x)), 1.0, MAP_SIZE - 2.0)
+        var py := clampf(float(parsed.get("y", hero.y)), 1.0, MAP_SIZE - 2.0)
+        var effect_pos := _screen(Vector2(px, py))
+        _spawn_burst(effect_pos, Color("#ffe29a") if op_code == 11 else Color("#70dfff"), 12 if op_code == 11 else 28)
+        _spawn_text(effect_pos + Vector2(0, -70), "PLAYER ATTACK" if op_code == 11 else "PLAYER SKILL", Color("#d9eaff"))
 
 func _update_enemies(delta: float) -> void:
     for i in range(enemies.size()):
@@ -272,6 +322,8 @@ func _attack() -> void:
         return
     attack_cooldown = 0.42
     attack_time = 0.28
+    if has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty():
+        NakamaAuth.send_dungeon_match_state(11, {"x": hero.x, "y": hero.y})
     if has_node("/root/AudioManager"):
         AudioManager.play_combat()
     var hit := false
@@ -298,6 +350,8 @@ func _cast_skill() -> void:
         return
     skill_cooldown = 5.0
     mana -= 25.0
+    if has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty():
+        NakamaAuth.send_dungeon_match_state(12, {"x": hero.x, "y": hero.y})
     if has_node("/root/AudioManager"):
         AudioManager.play_success()
     _spawn_burst(_screen(hero), Color("#70dfff"), 34)
@@ -448,6 +502,9 @@ func _draw_river_edge() -> void:
 
 func _draw_actors() -> void:
     var actors: Array[Dictionary] = [{"pos":summon,"kind":"summon"},{"pos":hero,"kind":"hero"}]
+    for username in remote_dungeon_players.keys():
+        var remote: Dictionary = remote_dungeon_players[username]
+        actors.append({"pos": remote.get("pos", Vector2.ZERO), "kind": "remote_player", "username": str(username), "level": int(remote.get("level", 1))})
     for i in range(enemies.size()):
         if float(enemies[i].hp)>0.0:
             actors.append({"pos":enemies[i].pos,"kind":"enemy","index":i})
@@ -462,6 +519,8 @@ func _draw_actors() -> void:
                 draw_arc(p + Vector2(25,-52), 48.0, -1.05, 1.05, 18, Color("#fff0b2", clampf(attack_time / 0.28, 0.0, 1.0)), 5.0)
         elif actor.kind=="summon":
             _draw_summon(p)
+        elif actor.kind=="remote_player":
+            _draw_remote_player(p, str(actor.username), int(actor.level))
         elif actor.kind=="loot":
             _draw_loot(p, loot[int(actor.index)])
         else:
@@ -471,6 +530,11 @@ func _draw_sprite_shadow(p: Vector2, tex: Texture2D, size: Vector2, scale: float
     draw_ellipse(p+Vector2(0,12),Vector2(size.x*0.31,10),Color(0,0,0,0.42))
     var bob := sin(elapsed*5.0)*2.2
     draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false)
+
+func _draw_remote_player(p: Vector2, username: String, remote_level: int) -> void:
+    draw_circle(p + Vector2(0, -48), 38.0, Color("#58b9ff", 0.12))
+    _draw_sprite_shadow(p, HERO_TEX, Vector2(108, 136), 1.0)
+    draw_string(ThemeDB.fallback_font, p + Vector2(0, -104), "%s  Lv.%d" % [username, remote_level], HORIZONTAL_ALIGNMENT_CENTER, 190, 11, Color("#a9dcff"))
 
 func _draw_summon(p: Vector2) -> void:
     var pulse := 1.0+sin(elapsed*4.0)*0.035
