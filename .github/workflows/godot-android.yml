@@ -103,14 +103,16 @@ jobs:
         run: |
           set -e
           grep -Fq 'func create_online_party' scripts/nakama_auth.gd
-          grep -Fq 'func invite_online_party_member' scripts/nakama_auth.gd
+          grep -Fq 'func get_active_party_id' scripts/nakama_auth.gd
+          grep -Fq 'func close_online_party' scripts/nakama_auth.gd
           grep -Fq 'func join_online_party' scripts/nakama_auth.gd
           grep -Fq 'func refresh_online_party' scripts/nakama_auth.gd
           grep -Fq 'func leave_online_party' scripts/nakama_auth.gd
           grep -Fq '"PARTY ONLINE"' scripts/main_2d.gd
           grep -Fq '"CREATE PARTY"' scripts/main_2d.gd
           grep -Fq '"JOIN PARTY"' scripts/main_2d.gd
-          grep -Fq '"INVITE PLAYER"' scripts/main_2d.gd
+          grep -Fq '"COPY PARTY ID"' scripts/main_2d.gd
+          grep -Fq '"DISBAND PARTY"' scripts/main_2d.gd
           grep -Fq 'func _on_party_updated' scripts/main_2d.gd
           grep -Fq '"ACCOUNT / ONLINE"' scripts/main_2d.gd
           grep -Fq 'func _register_from_menu' scripts/main_2d.gd
@@ -123,8 +125,8 @@ jobs:
           grep -Fq 'config.save(SERVER_CONFIG_PATH)' scripts/nakama_auth.gd
           grep -Fq 'NakamaAuth.get_server_host()' scripts/main_2d.gd
           grep -Fq '"https" if server_https_toggle.button_pressed else "http"' scripts/main_2d.gd
-          grep -Fq 'true, 4)' scripts/nakama_auth.gd
-          grep -Fq 'list_group_users_async(_active_session, _active_party_id, null, 4, null)' scripts/nakama_auth.gd
+          grep -Fq 'create_party_async(true, 3)' scripts/nakama_auth.gd
+          grep -Fq 'received_party_presence.connect(_on_native_party_presence)' scripts/nakama_auth.gd
 
       - name: Smoke test game startup
         working-directory: godot
