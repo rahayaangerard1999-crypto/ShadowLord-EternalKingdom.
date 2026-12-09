@@ -334,7 +334,7 @@ func get_dungeon_match_id() -> String:
 func send_dungeon_match_state(op_code: int, payload: Dictionary) -> void:
     if _nakama_socket == null or _dungeon_match_id.is_empty():
         return
-    if op_code < 10 or op_code > 12:
+    if op_code < 10 or op_code > 13:
         return
     var encoded := JSON.stringify(payload)
     if encoded.to_utf8_buffer().size() > 1024:
