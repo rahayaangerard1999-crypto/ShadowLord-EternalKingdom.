@@ -53,6 +53,11 @@ var menu_title: Label
 var menu_page := "status"
 var party_id_input: LineEdit
 var party_member_input: LineEdit
+var server_host_input: LineEdit
+var server_port_input: LineEdit
+var account_email_input: LineEdit
+var account_password_input: LineEdit
+var account_username_input: LineEdit
 
 func _ready() -> void:
     _load_progress()
@@ -62,6 +67,10 @@ func _ready() -> void:
     if has_node("/root/NakamaAuth"):
         NakamaAuth.party_updated.connect(_on_party_updated)
         NakamaAuth.party_action_result.connect(_on_party_action_result)
+        NakamaAuth.authentication_succeeded.connect(_on_authentication_succeeded)
+        NakamaAuth.authentication_failed.connect(_on_authentication_failed)
+        NakamaAuth.realtime_world_joined.connect(_on_realtime_world_joined)
+        NakamaAuth.realtime_world_failed.connect(_on_realtime_world_failed)
     camera_offset = _iso(hero)
     get_viewport().size_changed.connect(queue_redraw)
     queue_redraw()
@@ -638,6 +647,33 @@ func _build_game_menu(root: Control) -> void:
     party_member_input.custom_minimum_size = Vector2(0, 32)
     party_member_input.visible = false
     layout.add_child(party_member_input)
+    server_host_input = LineEdit.new()
+    server_host_input.placeholder_text = "Alamat server Nakama (IP/domain)"
+    server_host_input.custom_minimum_size = Vector2(0, 30)
+    server_host_input.visible = false
+    layout.add_child(server_host_input)
+    server_port_input = LineEdit.new()
+    server_port_input.placeholder_text = "Port server (default 7350)"
+    server_port_input.text = "7350"
+    server_port_input.custom_minimum_size = Vector2(0, 30)
+    server_port_input.visible = false
+    layout.add_child(server_port_input)
+    account_email_input = LineEdit.new()
+    account_email_input.placeholder_text = "Email akun"
+    account_email_input.custom_minimum_size = Vector2(0, 30)
+    account_email_input.visible = false
+    layout.add_child(account_email_input)
+    account_password_input = LineEdit.new()
+    account_password_input.placeholder_text = "Password (minimal 8 karakter)"
+    account_password_input.secret = true
+    account_password_input.custom_minimum_size = Vector2(0, 30)
+    account_password_input.visible = false
+    layout.add_child(account_password_input)
+    account_username_input = LineEdit.new()
+    account_username_input.placeholder_text = "Nama pemain (untuk daftar akun)"
+    account_username_input.custom_minimum_size = Vector2(0, 30)
+    account_username_input.visible = false
+    layout.add_child(account_username_input)
     var grid := GridContainer.new()
     grid.columns = 2
     grid.add_theme_constant_override("h_separation", 6)
@@ -649,6 +685,7 @@ func _build_game_menu(root: Control) -> void:
     _add_menu_option(grid, "UPGRADE ARMOR", _upgrade_armor)
     _add_menu_option(grid, "ENTER DUNGEON", _enter_dungeon)
     _add_menu_option(grid, "PARTY ONLINE", func(): _show_menu("party"))
+    _add_menu_option(grid, "ACCOUNT / ONLINE", func(): _show_menu("account"))
     _add_menu_option(grid, "AUDIO SETTINGS", func(): _show_menu("audio"))
     _add_menu_option(grid, "TOGGLE MUSIC", _toggle_music_setting)
     _add_menu_option(grid, "TOGGLE SFX", _toggle_sfx_setting)
@@ -659,6 +696,9 @@ func _build_game_menu(root: Control) -> void:
     _add_menu_option(grid, "INVITE PLAYER", _invite_party_from_menu)
     _add_menu_option(grid, "REFRESH PARTY", _refresh_party_from_menu)
     _add_menu_option(grid, "LEAVE PARTY", _leave_party_from_menu)
+    _add_menu_option(grid, "REGISTER ACCOUNT", _register_from_menu)
+    _add_menu_option(grid, "LOGIN ACCOUNT", _login_from_menu)
+    _add_menu_option(grid, "CONNECT WORLD", _connect_world_from_menu)
     _refresh_menu()
 
 func _add_menu_option(parent: GridContainer, caption: String, callback: Callable) -> void:
@@ -688,6 +728,9 @@ func _show_menu(page: String) -> void:
         party_id_input.visible = page == "party"
     if party_member_input != null:
         party_member_input.visible = page == "party"
+    for field in [server_host_input, server_port_input, account_email_input, account_password_input, account_username_input]:
+        if field != null:
+            field.visible = page == "account"
     paused_by_menu = true
     if menu_root != null:
         menu_root.visible = true
@@ -703,6 +746,9 @@ func _refresh_menu() -> void:
         "equipment":
             menu_title.text = "FORGE & EQUIPMENT"
             menu_body.text = "Weapon +%d  •  Attack: %d\nArmor +%d  •  Damage reduction: %d%%\nNext weapon upgrade: %d gold\nNext armor upgrade: %d gold\nMaximum upgrade level: +10" % [weapon_level,42+weapon_level*9,armor_level,int(minf(45.0,float(armor_level)*4.5)),180*(weapon_level+1),160*(armor_level+1)]
+        "account":
+            menu_title.text = "ACCOUNT & ONLINE SERVER"
+            menu_body.text = "Masukkan alamat server Nakama, port, email, dan password. Daftar akun baru atau login, lalu hubungkan ke dunia online.\n\nStatus akun: %s" % ("Login" if NakamaAuth.is_authenticated() else "Belum login")
         "party":
             menu_title.text = "ONLINE PARTY • MAX 4 PLAYERS"
             menu_body.text = "Buat party, bagikan ID kepada teman, atau masukkan ID party untuk bergabung. Fitur memerlukan akun dan server Nakama online.\n\nStatus: %s" % ("Terhubung" if NakamaAuth.is_authenticated() else "Belum login")
@@ -713,6 +759,51 @@ func _refresh_menu() -> void:
             menu_title.text = "SHADOW LORD: ETERNAL KINGDOM"
             menu_body.text = "Level %d   •   XP %d   •   Kills %d\nGold %d   •   Potions %d   •   Crystals %d\nWeapon +%d   •   Armor +%d\nDungeon floor %d   •   Boss %s" % [level,xp,kills,gold,potions,crystals,weapon_level,armor_level,dungeon_floor,"DEFEATED" if boss_defeated else ("AWAKENED" if boss_spawned else "DORMANT")]
 
+
+
+func _configure_server_from_menu() -> bool:
+    var host := server_host_input.text.strip_edges()
+    var port := int(server_port_input.text) if server_port_input.text.is_valid_int() else 7350
+    if host.is_empty() or port < 1 or port > 65535:
+        menu_body.text = "Alamat server dan port yang valid wajib diisi."
+        return false
+    NakamaAuth.configure_server(host, port)
+    return true
+
+func _register_from_menu() -> void:
+    if not _configure_server_from_menu():
+        return
+    NakamaAuth.register_account(account_email_input.text, account_password_input.text, account_username_input.text)
+
+func _login_from_menu() -> void:
+    if not _configure_server_from_menu():
+        return
+    NakamaAuth.login_account(account_email_input.text, account_password_input.text)
+
+func _connect_world_from_menu() -> void:
+    if not _configure_server_from_menu():
+        return
+    if not NakamaAuth.is_authenticated():
+        menu_body.text = "Login akun terlebih dahulu."
+        return
+    NakamaAuth.connect_realtime_world()
+
+func _on_authentication_succeeded(_user_id: String, username: String) -> void:
+    if menu_page == "account":
+        menu_body.text = "Login berhasil sebagai %s. Menghubungkan ke dunia online..." % username
+    NakamaAuth.connect_realtime_world()
+
+func _on_authentication_failed(message: String) -> void:
+    if menu_page == "account":
+        menu_body.text = message
+
+func _on_realtime_world_joined(match_id: String) -> void:
+    if menu_page == "account":
+        menu_body.text = "Berhasil terhubung ke dunia online. Match: %s" % match_id
+
+func _on_realtime_world_failed(message: String) -> void:
+    if menu_page == "account":
+        menu_body.text = message
 
 func _create_party_from_menu() -> void:
     if not has_node("/root/NakamaAuth"):
