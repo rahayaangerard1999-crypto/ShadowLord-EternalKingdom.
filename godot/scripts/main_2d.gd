@@ -52,6 +52,7 @@ var menu_body: Label
 var menu_title: Label
 var menu_page := "status"
 var party_id_input: LineEdit
+var dungeon_id_input: LineEdit
 var server_host_input: LineEdit
 var server_port_input: LineEdit
 var server_https_toggle: CheckButton
@@ -71,6 +72,9 @@ func _ready() -> void:
         NakamaAuth.authentication_failed.connect(_on_authentication_failed)
         NakamaAuth.realtime_world_joined.connect(_on_realtime_world_joined)
         NakamaAuth.realtime_world_failed.connect(_on_realtime_world_failed)
+        NakamaAuth.dungeon_match_joined.connect(_on_dungeon_match_joined)
+        NakamaAuth.dungeon_match_failed.connect(_on_dungeon_match_failed)
+        NakamaAuth.dungeon_match_presence_changed.connect(_on_dungeon_match_presence_changed)
     camera_offset = _iso(hero)
     get_viewport().size_changed.connect(queue_redraw)
     queue_redraw()
@@ -642,6 +646,11 @@ func _build_game_menu(root: Control) -> void:
     party_id_input.custom_minimum_size = Vector2(0, 32)
     party_id_input.visible = false
     layout.add_child(party_id_input)
+    dungeon_id_input = LineEdit.new()
+    dungeon_id_input.placeholder_text = "ID dungeon untuk bergabung"
+    dungeon_id_input.custom_minimum_size = Vector2(0, 32)
+    dungeon_id_input.visible = false
+    layout.add_child(dungeon_id_input)
     server_host_input = LineEdit.new()
     server_host_input.placeholder_text = "Alamat server Nakama (IP/domain)"
     server_host_input.custom_minimum_size = Vector2(0, 30)
@@ -701,6 +710,9 @@ func _build_game_menu(root: Control) -> void:
     _add_menu_option(grid, "DISBAND PARTY", _disband_party_from_menu)
     _add_menu_option(grid, "REFRESH PARTY", _refresh_party_from_menu)
     _add_menu_option(grid, "LEAVE PARTY", _leave_party_from_menu)
+    _add_menu_option(grid, "CREATE DUNGEON ROOM", _create_dungeon_from_menu)
+    _add_menu_option(grid, "JOIN DUNGEON ROOM", _join_dungeon_from_menu)
+    _add_menu_option(grid, "LEAVE DUNGEON", _leave_dungeon_from_menu)
     _add_menu_option(grid, "REGISTER ACCOUNT", _register_from_menu)
     _add_menu_option(grid, "LOGIN ACCOUNT", _login_from_menu)
     _add_menu_option(grid, "CONNECT WORLD", _connect_world_from_menu)
@@ -731,6 +743,8 @@ func _show_menu(page: String) -> void:
     menu_page = page
     if party_id_input != null:
         party_id_input.visible = page == "party"
+    if dungeon_id_input != null:
+        dungeon_id_input.visible = page == "party"
     for field in [server_host_input, server_port_input, server_https_toggle, account_email_input, account_password_input, account_username_input]:
         if field != null:
             field.visible = page == "account"
@@ -847,6 +861,39 @@ func _on_party_updated(display_text: String) -> void:
 func _on_party_action_result(message: String) -> void:
     if menu_page == "party" and menu_body != null:
         menu_body.text = message
+
+
+func _create_dungeon_from_menu() -> void:
+    if not NakamaAuth.is_authenticated():
+        menu_body.text = "Login dan hubungkan ke server Nakama terlebih dahulu."
+        return
+    NakamaAuth.create_dungeon_match()
+
+func _join_dungeon_from_menu() -> void:
+    if dungeon_id_input == null or dungeon_id_input.text.strip_edges().is_empty():
+        menu_body.text = "Masukkan ID dungeon yang dibagikan ketua party."
+        return
+    NakamaAuth.join_dungeon_match(dungeon_id_input.text)
+
+func _leave_dungeon_from_menu() -> void:
+    NakamaAuth.leave_dungeon_match()
+    menu_body.text = "Keluar dari ruang dungeon."
+
+func _on_dungeon_match_joined(match_id: String) -> void:
+    if menu_page == "party" and menu_body != null:
+        menu_body.text = "Terhubung ke ruang dungeon 4 pemain. Bagikan ID ini kepada anggota party:
+%s
+
+Catatan: sinkronisasi karakter dan combat masih tahap pengembangan." % match_id
+
+func _on_dungeon_match_failed(message: String) -> void:
+    if menu_page == "party" and menu_body != null:
+        menu_body.text = message
+
+func _on_dungeon_match_presence_changed(message: String) -> void:
+    if menu_page == "party" and menu_body != null:
+        menu_body.text += "
+" + message
 
 func _upgrade_weapon() -> void:
     var cost := 180 * (weapon_level + 1)
