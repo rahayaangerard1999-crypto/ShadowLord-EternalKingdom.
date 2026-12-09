@@ -654,8 +654,8 @@ func _build_game_menu(root: Control) -> void:
     server_host_input.visible = false
     layout.add_child(server_host_input)
     server_port_input = LineEdit.new()
-    server_port_input.placeholder_text = "Port server (default 7350)"
-    server_port_input.text = "7350"
+    server_port_input.placeholder_text = "Port server (443 HTTPS / 7350 HTTP)"
+    server_port_input.text = "443"
     server_port_input.custom_minimum_size = Vector2(0, 30)
     server_port_input.visible = false
     layout.add_child(server_port_input)
@@ -663,6 +663,7 @@ func _build_game_menu(root: Control) -> void:
     server_https_toggle.text = "Gunakan HTTPS (disarankan untuk server publik)"
     server_https_toggle.button_pressed = true
     server_https_toggle.visible = false
+    server_https_toggle.toggled.connect(_on_server_https_toggled)
     layout.add_child(server_https_toggle)
     account_email_input = LineEdit.new()
     account_email_input.placeholder_text = "Email akun"
@@ -766,6 +767,10 @@ func _refresh_menu() -> void:
             menu_body.text = "Level %d   •   XP %d   •   Kills %d\nGold %d   •   Potions %d   •   Crystals %d\nWeapon +%d   •   Armor +%d\nDungeon floor %d   •   Boss %s" % [level,xp,kills,gold,potions,crystals,weapon_level,armor_level,dungeon_floor,"DEFEATED" if boss_defeated else ("AWAKENED" if boss_spawned else "DORMANT")]
 
 
+
+func _on_server_https_toggled(enabled: bool) -> void:
+    if server_port_input != null and (server_port_input.text == "443" or server_port_input.text == "7350"):
+        server_port_input.text = "443" if enabled else "7350"
 
 func _configure_server_from_menu() -> bool:
     var host := server_host_input.text.strip_edges()
