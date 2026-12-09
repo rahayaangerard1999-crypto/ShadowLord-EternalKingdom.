@@ -881,10 +881,7 @@ func _leave_dungeon_from_menu() -> void:
 
 func _on_dungeon_match_joined(match_id: String) -> void:
     if menu_page == "party" and menu_body != null:
-        menu_body.text = "Terhubung ke ruang dungeon 4 pemain. Bagikan ID ini kepada anggota party:
-%s
-
-Catatan: sinkronisasi karakter dan combat masih tahap pengembangan." % match_id
+        menu_body.text = "Terhubung ke ruang dungeon 4 pemain. Bagikan ID ini kepada anggota party:\n%s\n\nCatatan: sinkronisasi karakter dan combat masih tahap pengembangan." % match_id
 
 func _on_dungeon_match_failed(message: String) -> void:
     if menu_page == "party" and menu_body != null:
@@ -892,8 +889,7 @@ func _on_dungeon_match_failed(message: String) -> void:
 
 func _on_dungeon_match_presence_changed(message: String) -> void:
     if menu_page == "party" and menu_body != null:
-        menu_body.text += "
-" + message
+        menu_body.text += "\n" + message
 
 func _upgrade_weapon() -> void:
     var cost := 180 * (weapon_level + 1)
