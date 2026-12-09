@@ -119,6 +119,9 @@ jobs:
           grep -Fq 'func _on_authentication_succeeded' scripts/main_2d.gd
           grep -Fq 'server_scheme' scripts/nakama_auth.gd
           grep -Fq 'scheme != "https"' scripts/nakama_auth.gd
+          grep -Fq 'func _restore_server_config' scripts/nakama_auth.gd
+          grep -Fq 'config.save(SERVER_CONFIG_PATH)' scripts/nakama_auth.gd
+          grep -Fq 'NakamaAuth.get_server_host()' scripts/main_2d.gd
           grep -Fq '"https" if server_https_toggle.button_pressed else "http"' scripts/main_2d.gd
           grep -Fq 'true, 4)' scripts/nakama_auth.gd
           grep -Fq 'list_group_users_async(_active_session, _active_party_id, null, 4, null)' scripts/nakama_auth.gd
