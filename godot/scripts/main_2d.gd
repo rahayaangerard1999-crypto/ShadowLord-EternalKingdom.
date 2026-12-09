@@ -267,10 +267,11 @@ func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
                 _spawn_text(_screen(Vector2(enemy.pos)) + Vector2(0, -76), "DEFEATED", Color("#8dffbd"))
 
 func _update_enemies(delta: float) -> void:
+    var online_dungeon := has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty()
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) <= 0.0:
-            if bool(e.get("dungeon", false)):
+            if online_dungeon or bool(e.get("dungeon", false)):
                 continue
             if str(e.kind) == "boss":
                 continue
@@ -281,9 +282,11 @@ func _update_enemies(delta: float) -> void:
                 e.attack = 0.0
             enemies[i] = e
             continue
+        if online_dungeon and e.has("server_id"):
+            e.pos = Vector2(e.spawn_pos)
         var p: Vector2 = e.pos
         var distance := p.distance_to(hero)
-        if distance < 5.2 and distance > 1.0:
+        if not online_dungeon and distance < 5.2 and distance > 1.0:
             p = p.move_toward(hero, float(e.speed) * delta)
             e.pos = p
         e.attack = maxf(0.0, float(e.attack) - delta)
