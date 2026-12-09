@@ -55,6 +55,7 @@ var party_id_input: LineEdit
 var party_member_input: LineEdit
 var server_host_input: LineEdit
 var server_port_input: LineEdit
+var server_https_toggle: CheckButton
 var account_email_input: LineEdit
 var account_password_input: LineEdit
 var account_username_input: LineEdit
@@ -658,6 +659,11 @@ func _build_game_menu(root: Control) -> void:
     server_port_input.custom_minimum_size = Vector2(0, 30)
     server_port_input.visible = false
     layout.add_child(server_port_input)
+    server_https_toggle = CheckButton.new()
+    server_https_toggle.text = "Gunakan HTTPS (disarankan untuk server publik)"
+    server_https_toggle.button_pressed = true
+    server_https_toggle.visible = false
+    layout.add_child(server_https_toggle)
     account_email_input = LineEdit.new()
     account_email_input.placeholder_text = "Email akun"
     account_email_input.custom_minimum_size = Vector2(0, 30)
@@ -728,7 +734,7 @@ func _show_menu(page: String) -> void:
         party_id_input.visible = page == "party"
     if party_member_input != null:
         party_member_input.visible = page == "party"
-    for field in [server_host_input, server_port_input, account_email_input, account_password_input, account_username_input]:
+    for field in [server_host_input, server_port_input, server_https_toggle, account_email_input, account_password_input, account_username_input]:
         if field != null:
             field.visible = page == "account"
     paused_by_menu = true
@@ -767,7 +773,7 @@ func _configure_server_from_menu() -> bool:
     if host.is_empty() or port < 1 or port > 65535:
         menu_body.text = "Alamat server dan port yang valid wajib diisi."
         return false
-    NakamaAuth.configure_server(host, port)
+    NakamaAuth.configure_server(host, port, "https" if server_https_toggle.button_pressed else "http")
     return true
 
 func _register_from_menu() -> void:
