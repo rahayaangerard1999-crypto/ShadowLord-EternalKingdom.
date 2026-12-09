@@ -107,6 +107,11 @@ jobs:
           grep -Fq 'func join_online_party' scripts/nakama_auth.gd
           grep -Fq 'func refresh_online_party' scripts/nakama_auth.gd
           grep -Fq 'func leave_online_party' scripts/nakama_auth.gd
+          grep -Fq '"PARTY ONLINE"' scripts/main_2d.gd
+          grep -Fq '"CREATE PARTY"' scripts/main_2d.gd
+          grep -Fq '"JOIN PARTY"' scripts/main_2d.gd
+          grep -Fq '"INVITE PLAYER"' scripts/main_2d.gd
+          grep -Fq 'func _on_party_updated' scripts/main_2d.gd
           grep -Fq 'true, 4)' scripts/nakama_auth.gd
           grep -Fq 'list_group_users_async(_active_session, _active_party_id, null, 4, null)' scripts/nakama_auth.gd
 
