@@ -281,6 +281,9 @@ func _on_realtime_socket_closed() -> void:
     _guild_channel_group_id = ""
     _direct_channel_id = ""
     _direct_recipient_id = ""
+    _active_party_id = ""
+    _active_party_members.clear()
+    party_updated.emit("Koneksi party terputus.")
     realtime_world_failed.emit("Koneksi dunia online terputus.")
 
 func get_multiplayer_peer() -> MultiplayerPeer:
