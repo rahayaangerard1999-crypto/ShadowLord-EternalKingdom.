@@ -148,8 +148,15 @@ jobs:
           grep -Fq "func _sync_dungeon_state" scripts/main_2d.gd
           grep -Fq "func _on_dungeon_match_state_received" scripts/main_2d.gd
           grep -Fq "func _draw_remote_player" scripts/main_2d.gd
-          grep -Fq "send_dungeon_match_state(11" scripts/main_2d.gd
-          grep -Fq "send_dungeon_match_state(12" scripts/main_2d.gd
+          grep -Fq 'message.op_code == 13' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'state.attack_cooldowns' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'dispatcher.broadcast_message(20' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'func _send_dungeon_combat_intent' scripts/main_2d.gd
+          grep -Fq 'send_dungeon_match_state(13' scripts/main_2d.gd
+          grep -Fq 'func _apply_authoritative_dungeon_state' scripts/main_2d.gd
+          grep -Fq 'elif op_code == 20' scripts/main_2d.gd
+          grep -Fq 'enemy.get("server_id"' scripts/main_2d.gd
+          grep -Fq 'if has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty():' scripts/main_2d.gd
 
       - name: Smoke test game startup
         working-directory: godot
