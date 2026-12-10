@@ -1537,14 +1537,51 @@ func _save_progress() -> void:
     cfg.set_value("world","enemies",enemies)
     cfg.set_value("world","loot",loot)
     cfg.set_value("world","raised_shadows",raised_shadows)
-    var save_error := cfg.save("user://shadow_lord_save.cfg")
+    # Write to a temporary file first. Keep the previous valid save as a
+    # recovery copy so an Android process kill or storage interruption cannot
+    # destroy the only copy of the player's progress.
+    const save_path := "user://shadow_lord_save.cfg"
+    const temp_path := "user://shadow_lord_save.tmp"
+    const backup_path := "user://shadow_lord_save.bak"
+    var save_error := cfg.save(temp_path)
     if save_error != OK:
-        push_warning("Shadow Lord save failed: %s" % error_string(save_error))
+        push_warning("Shadow Lord temporary save failed: %s" % error_string(save_error))
+        return
+
+    var absolute_save := ProjectSettings.globalize_path(save_path)
+    var absolute_temp := ProjectSettings.globalize_path(temp_path)
+    var absolute_backup := ProjectSettings.globalize_path(backup_path)
+    if FileAccess.file_exists(save_path):
+        if FileAccess.file_exists(backup_path):
+            DirAccess.remove_absolute(absolute_backup)
+        var backup_error := DirAccess.copy_absolute(absolute_save, absolute_backup)
+        if backup_error != OK:
+            DirAccess.remove_absolute(absolute_temp)
+            push_warning("Shadow Lord backup failed: %s" % error_string(backup_error))
+            return
+        var remove_error := DirAccess.remove_absolute(absolute_save)
+        if remove_error != OK:
+            DirAccess.remove_absolute(absolute_temp)
+            push_warning("Shadow Lord could not rotate old save: %s" % error_string(remove_error))
+            return
+
+    var replace_error := DirAccess.rename_absolute(absolute_temp, absolute_save)
+    if replace_error != OK:
+        if FileAccess.file_exists(backup_path):
+            DirAccess.copy_absolute(absolute_backup, absolute_save)
+        push_warning("Shadow Lord save replacement failed: %s" % error_string(replace_error))
 
 func _load_progress() -> void:
     var cfg := ConfigFile.new()
-    if cfg.load("user://shadow_lord_save.cfg") != OK:
-        return
+    var load_error := cfg.load("user://shadow_lord_save.cfg")
+    if load_error != OK:
+        # Recover the last known-good state if the primary save is missing or
+        # damaged. The backup remains untouched until a fresh save succeeds.
+        cfg = ConfigFile.new()
+        var backup_error := cfg.load("user://shadow_lord_save.bak")
+        if backup_error != OK:
+            return
+        push_warning("Shadow Lord recovered progress from backup save.")
 
     level = clampi(int(cfg.get_value("player","level",1)),1,999)
     xp = clampi(int(cfg.get_value("player","xp",0)),0,999999999)
