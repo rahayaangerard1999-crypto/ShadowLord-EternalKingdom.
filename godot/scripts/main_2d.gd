@@ -669,10 +669,11 @@ func _cast_skill() -> void:
 func _register_kill(world_pos: Vector2, is_boss: bool = false) -> void:
     kills += 1
     xp += 35 if not is_boss else 500
-    # Gold is granted only when the physical coin drop is collected.
-    # Granting it here as well caused every kill reward to be counted twice.
-    _spawn_text(_screen(world_pos) + Vector2(0, -72), "+XP  •  LOOT DROPPED", Color("#8dffbd"))
-    _spawn_loot(world_pos, "coin", 18 if not is_boss else 750)
+    # Direct kill reward and collectible coin are two distinct rewards.
+    # Keep both so the economy does not silently lose its original payout.
+    gold += 18 if not is_boss else 750
+    _spawn_text(_screen(world_pos) + Vector2(0, -72), "+XP  •  +GOLD  •  BONUS COIN", Color("#8dffbd"))
+    _spawn_loot(world_pos, "coin", 12 if not is_boss else 100)
     if not is_boss and kills % 4 == 0:
         _spawn_loot(world_pos + Vector2(0.25, 0.15), "potion", 1)
     if is_boss:
