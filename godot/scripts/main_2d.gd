@@ -20,6 +20,8 @@ var attack_cooldown := 0.0
 var attack_time := 0.0
 var skill_cooldown := 0.0
 var summon_attack_cooldown := 0.0
+var shadow_mode := "follow"
+var shadow_guard_position := Vector2(9.8, 12.0)
 var hp := 100.0
 var max_hp := 100.0
 var mana := 80.0
@@ -185,7 +187,12 @@ func _process(delta: float) -> void:
     hero += map_dir * HERO_SPEED * delta
     hero.x = clampf(hero.x, 1.0, MAP_SIZE - 2.0)
     hero.y = clampf(hero.y, 1.0, MAP_SIZE - 2.0)
-    summon = summon.lerp(hero + Vector2(-0.72, 0.88), clampf(delta * 4.8, 0.0, 1.0))
+    var shadow_destination := hero + Vector2(-0.72, 0.88)
+    if shadow_mode == "guard":
+        shadow_destination = shadow_guard_position
+    elif shadow_mode == "hunt":
+        shadow_destination = _find_shadow_hunt_target()
+    summon = summon.lerp(shadow_destination, clampf(delta * 4.8, 0.0, 1.0))
     camera_offset = _iso(hero)
     _update_enemies(delta)
     _update_dungeon()
@@ -302,6 +309,21 @@ func _update_enemies(delta: float) -> void:
                 _spawn_text(_screen(hero), "RETURN TO KINGDOM", Color("#f4d58e"))
         enemies[i] = e
 
+func _find_shadow_hunt_target() -> Vector2:
+    var target := hero + Vector2(-0.72, 0.88)
+    var nearest := 7.5
+    for enemy in enemies:
+        if float(enemy.get("hp", 0.0)) <= 0.0:
+            continue
+        var enemy_position := Vector2(enemy.get("pos", hero))
+        if enemy_position.distance_to(hero) > 7.5:
+            continue
+        var distance := enemy_position.distance_to(summon)
+        if distance < nearest:
+            nearest = distance
+            target = enemy_position
+    return target
+
 func _update_summon_combat() -> void:
     if has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty():
         return
@@ -313,7 +335,10 @@ func _update_summon_combat() -> void:
         var e: Dictionary = enemies[i]
         if float(e.hp) > 0.0:
             var distance := Vector2(e.pos).distance_to(summon)
-            if distance < nearest:
+            var allowed_distance := 3.0 if shadow_mode == "guard" else 1.9
+            if shadow_mode == "guard" and Vector2(e.pos).distance_to(shadow_guard_position) > 3.0:
+                continue
+            if distance < allowed_distance and distance < nearest:
                 nearest = distance
                 target_index = i
     if target_index >= 0:
@@ -808,6 +833,9 @@ func _build_game_menu(root: Control) -> void:
     grid.add_theme_constant_override("h_separation", 6)
     grid.add_theme_constant_override("v_separation", 4)
     layout.add_child(grid)
+    _add_menu_option(grid, "SHADOW: FOLLOW", func(): _set_shadow_mode("follow"))
+    _add_menu_option(grid, "SHADOW: GUARD", func(): _set_shadow_mode("guard"))
+    _add_menu_option(grid, "SHADOW: HUNT", func(): _set_shadow_mode("hunt"))
     _add_menu_option(grid, "INVENTORY", func(): _show_menu("inventory"))
     _add_menu_option(grid, "EQUIPMENT", func(): _show_menu("equipment"))
     _add_menu_option(grid, "UPGRADE WEAPON", _upgrade_weapon)
@@ -847,6 +875,17 @@ func _add_menu_option(parent: GridContainer, caption: String, callback: Callable
     button.pressed.connect(callback)
     parent.add_child(button)
 
+
+func _set_shadow_mode(mode: String) -> void:
+    if not ["follow", "guard", "hunt"].has(mode):
+        return
+    shadow_mode = mode
+    if mode == "guard":
+        shadow_guard_position = summon
+    _spawn_text(_screen(summon) + Vector2(0, -72), "SHADOW: " + mode.to_upper(), Color("#a8eaff"))
+    _save_progress()
+    _show_menu("shadow")
+
 func _toggle_menu() -> void:
     if menu_root == null:
         return
@@ -876,6 +915,9 @@ func _refresh_menu() -> void:
         "inventory":
             menu_title.text = "KINGDOM INVENTORY"
             menu_body.text = "Gold: %d     Potions: %d\nShadow Crystals: %d\nLoot is collected automatically when you approach it." % [gold, potions, crystals]
+        "shadow":
+            menu_title.text = "SHADOW ARMY COMMAND"
+            menu_body.text = "Active Shadow: Spirit Wolf\nCommand: %s\nFOLLOW: stay beside the Necromancer.\nGUARD: defend the position where the command was issued.\nHUNT: pursue nearby enemies within the hunting radius.\n\nShadow commands are currently local single-player behavior; online party synchronization is not yet verified." % shadow_mode.to_upper()
         "equipment":
             menu_title.text = "FORGE & EQUIPMENT"
             menu_body.text = "Weapon +%d  •  Attack: %d\nArmor +%d  •  Damage reduction: %d%%\nNext weapon upgrade: %d gold\nNext armor upgrade: %d gold\nMaximum upgrade level: +10" % [weapon_level,42+weapon_level*9,armor_level,int(minf(45.0,float(armor_level)*4.5)),180*(weapon_level+1),160*(armor_level+1)]
@@ -1119,6 +1161,9 @@ func _save_progress() -> void:
     cfg.set_value("player","dungeon_wave",dungeon_wave)
     cfg.set_value("player","hero_x",hero.x)
     cfg.set_value("player","hero_y",hero.y)
+    cfg.set_value("shadow","mode",shadow_mode)
+    cfg.set_value("shadow","guard_x",shadow_guard_position.x)
+    cfg.set_value("shadow","guard_y",shadow_guard_position.y)
     cfg.set_value("audio","music_enabled",AudioManager.music_enabled)
     cfg.set_value("audio","sfx_enabled",AudioManager.sfx_enabled)
     # Store complete world actors so boss health, dungeon wave enemies and their
@@ -1153,6 +1198,13 @@ func _load_progress() -> void:
     hero = Vector2(float(cfg.get_value("player","hero_x",11.0)),float(cfg.get_value("player","hero_y",11.0)))
     hero.x = clampf(hero.x,1.0,MAP_SIZE-2.0)
     hero.y = clampf(hero.y,1.0,MAP_SIZE-2.0)
+    shadow_mode = str(cfg.get_value("shadow","mode","follow"))
+    if not ["follow", "guard", "hunt"].has(shadow_mode):
+        shadow_mode = "follow"
+    shadow_guard_position = Vector2(
+        clampf(float(cfg.get_value("shadow","guard_x",summon.x)),1.0,MAP_SIZE-2.0),
+        clampf(float(cfg.get_value("shadow","guard_y",summon.y)),1.0,MAP_SIZE-2.0)
+    )
 
     max_hp = maxf(100.0,float(cfg.get_value("player","max_hp",100.0+float(level-1)*12.0)))
     max_mana = maxf(80.0,float(cfg.get_value("player","max_mana",80.0+float(level-1)*6.0)))
