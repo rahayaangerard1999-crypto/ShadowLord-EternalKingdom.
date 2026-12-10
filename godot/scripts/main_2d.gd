@@ -290,8 +290,13 @@ func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
             if old_hp > 0.0 and float(enemy.hp) <= 0.0:
                 _spawn_text(_screen(Vector2(enemy.pos)) + Vector2(0, -76), "DEFEATED", Color("#8dffbd"))
 
+func _is_safe_zone(position: Vector2) -> bool:
+    # Desa Elarion is the protected starting settlement around the central plaza.
+    return position.distance_to(Vector2(11.0, 11.0)) <= 3.0
+
 func _update_enemies(delta: float) -> void:
     var online_dungeon := has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty()
+    var hero_is_safe := _is_safe_zone(hero)
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) <= 0.0:
@@ -312,11 +317,12 @@ func _update_enemies(delta: float) -> void:
             e.pos = Vector2(e.spawn_pos)
         var p: Vector2 = e.pos
         var distance := p.distance_to(hero)
-        if not online_dungeon and distance < 5.2 and distance > 1.0:
+        var enemy_is_safe := _is_safe_zone(p)
+        if not online_dungeon and not hero_is_safe and not enemy_is_safe and distance < 5.2 and distance > 1.0:
             p = p.move_toward(hero, float(e.speed) * delta)
             e.pos = p
         e.attack = maxf(0.0, float(e.attack) - delta)
-        if distance < 1.25 and float(e.attack) <= 0.0:
+        if not hero_is_safe and not enemy_is_safe and distance < 1.25 and float(e.attack) <= 0.0:
             e.attack = 1.4
             var incoming_damage := maxf(1.0, float(e.damage) * (1.0 - minf(0.45, float(armor_level) * 0.045)))
             hp = maxf(0.0, hp - incoming_damage)
@@ -820,6 +826,8 @@ func _draw_hud(view: Vector2) -> void:
     draw_rect(Rect2(14,14,panel_w,100),Color("#101b2b",0.94),true,13.0)
     draw_rect(Rect2(14,14,panel_w,100),Color("#b99153"),false,2.0)
     draw_string(ThemeDB.fallback_font,Vector2(28,39),"SHADOW LORD",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("#f5d99a"))
+    var zone_label := "DESA ELARION  •  SAFE ZONE" if _is_safe_zone(hero) else "WILDERNESS  •  DANGER"
+    draw_string(ThemeDB.fallback_font,Vector2(view.x * 0.5 - 95, 20),zone_label,HORIZONTAL_ALIGNMENT_CENTER,190,10,Color("#9ee3b6") if _is_safe_zone(hero) else Color("#ffad86"))
     draw_string(ThemeDB.fallback_font,Vector2(28,58),"ETERNAL KINGDOM  •  LV.%d" % [level],HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("#c7d3e0"))
     _draw_bar(Vector2(28,68),panel_w-54,9,hp/max_hp,Color("#e45468"))
     _draw_bar(Vector2(28,82),panel_w-54,6,mana/max_mana,Color("#4aaee8"))
