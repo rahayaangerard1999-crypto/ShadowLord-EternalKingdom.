@@ -199,6 +199,21 @@ func _process(delta: float) -> void:
     summon = summon.lerp(shadow_destination, clampf(delta * 4.8, 0.0, 1.0))
     for shadow_index in range(raised_shadows.size()):
         var raised: Dictionary = raised_shadows[shadow_index]
+        # Scale each raised Shadow from immutable base stats. This avoids
+        # compounding multipliers every frame and also upgrades older save files.
+        var base_level := maxi(1, int(raised.get("base_level", raised.get("level", 1))))
+        var level_gain := maxi(0, level - base_level)
+        var base_damage := maxf(1.0, float(raised.get("base_damage", raised.get("damage", 9.0))))
+        var base_max_hp := maxf(1.0, float(raised.get("base_max_hp", raised.get("max_hp", 40.0))))
+        var previous_max_hp := maxf(1.0, float(raised.get("max_hp", base_max_hp)))
+        var hp_ratio := clampf(float(raised.get("hp", previous_max_hp)) / previous_max_hp, 0.0, 1.0)
+        raised.damage = base_damage * (1.0 + float(level_gain) * 0.035)
+        raised.max_hp = base_max_hp * (1.0 + float(level_gain) * 0.025)
+        raised.hp = raised.max_hp * hp_ratio
+        raised.base_level = base_level
+        raised.base_damage = base_damage
+        raised.base_max_hp = base_max_hp
+        raised.level = maxi(int(raised.get("level", 1)), level)
         var follower_offset := Vector2(-1.0 - float(shadow_index % 2) * 0.65, 1.15 + float(shadow_index / 2) * 0.65)
         var raised_destination := hero + follower_offset
         if shadow_mode == "guard":
@@ -483,11 +498,14 @@ func _raise_nearby_shadow() -> void:
         "kind": str(corpse.get("kind", "wolf")),
         "pos": Vector2(corpse.get("pos", hero)),
         "damage": maxf(6.0, float(corpse.get("damage", 8.0)) * 1.15 + float(level) * 0.35),
+        "base_damage": maxf(6.0, float(corpse.get("damage", 8.0)) * 1.15 + float(level) * 0.35),
         "max_hp": maxf(40.0, float(corpse.get("max_hp", 80.0)) * 0.65),
+        "base_max_hp": maxf(40.0, float(corpse.get("max_hp", 80.0)) * 0.65),
         "hp": maxf(40.0, float(corpse.get("max_hp", 80.0)) * 0.65),
         "speed": maxf(0.18, float(corpse.get("speed", 0.25))),
         "attack": 0.4,
-        "level": maxi(1, int(corpse.get("level", 1)))
+        "level": maxi(1, int(corpse.get("level", 1))),
+        "base_level": level
     })
     _spawn_text(_screen(Vector2(corpse.pos)) + Vector2(0, -76), "ARISE: " + str(corpse.name).to_upper(), Color("#b58aff"))
     _spawn_burst(_screen(Vector2(corpse.pos)), Color("#9b62e8"), 36)
