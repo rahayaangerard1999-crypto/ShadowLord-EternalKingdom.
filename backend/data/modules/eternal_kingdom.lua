@@ -540,7 +540,10 @@ end
 local function dungeon_match_join(context, dispatcher, tick, state, presences)
     for _, presence in ipairs(presences) do
         state.presences[presence.session_id] = presence
-        state.players[presence.session_id] = { x = 11, y = 11 }
+        state.players[presence.session_id] = {
+            x = 11, y = 11, last_tick = tick,
+            username = presence.username or ""
+        }
         state.attack_cooldowns[presence.session_id] = { attack = 0, skill = 0 }
     end
     dispatcher.broadcast_message(20, nk.json_encode({ enemies = state.enemies }), nil, nil, true)
@@ -579,12 +582,31 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                 if ok and type(payload) == "table" then
                     local x = tonumber(payload.x)
                     local y = tonumber(payload.y)
-                    if x and y and x >= 1 and x <= 22 and y >= 1 and y <= 22 then
-                        state.players[session_id] = { x = x, y = y }
-                        dispatcher.broadcast_message(10, nk.json_encode({
-                            x = x, y = y,
-                            level = math.max(1, math.min(999, math.floor(tonumber(payload.level) or 1)))
-                        }), nil, sender, true)
+                    local previous = state.players[session_id]
+                    if x and y and x >= 1 and x <= 22 and y >= 1 and y <= 22 and previous then
+                        -- Enforce plausible movement server-side (4.8 map units/sec).
+                        -- A small tolerance absorbs mobile frame and network jitter.
+                        local elapsed_ticks = math.max(1, tick - (previous.last_tick or tick))
+                        local allowed_distance = 5.4 * elapsed_ticks / 10 + 0.35
+                        local distance = math.sqrt((x - previous.x)^2 + (y - previous.y)^2)
+                        if distance <= allowed_distance then
+                            state.players[session_id] = {
+                                x = x, y = y, last_tick = tick,
+                                username = previous.username or ""
+                            }
+                            dispatcher.broadcast_message(10, nk.json_encode({
+                                x = x, y = y,
+                                level = math.max(1, math.min(999, math.floor(tonumber(payload.level) or 1)))
+                            }), nil, sender, true)
+                        else
+                            -- Correct a rejected client position instead of leaving it desynchronized.
+                            dispatcher.broadcast_message(20, nk.json_encode({
+                                player_correction = {
+                                    username = previous.username or "",
+                                    x = previous.x, y = previous.y
+                                }
+                            }), { sender }, nil, true)
+                        end
                     end
                 end
             elseif message.op_code == 13 then
