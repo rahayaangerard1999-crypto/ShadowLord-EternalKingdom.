@@ -295,6 +295,8 @@ func _update_enemies(delta: float) -> void:
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) <= 0.0:
+            if bool(e.get("raised", false)):
+                continue
             if online_dungeon or bool(e.get("dungeon", false)):
                 continue
             if str(e.kind) == "boss":
