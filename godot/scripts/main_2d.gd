@@ -564,12 +564,10 @@ func _register_kill(world_pos: Vector2, is_boss: bool = false) -> void:
         _spawn_burst(_screen(hero), Color("#bd7cff"), 70)
     _check_level_up()
     if not quest_claimed and kills >= 10:
+        # Ten kills unlock the world boss encounter; no quest currency or XP is created.
         quest_claimed = true
-        xp += 100
-        gold += 250
-        _spawn_text(_screen(hero) + Vector2(0, -112), "HUNT COMPLETE! +250G", Color("#ffe28b"))
+        _spawn_text(_screen(hero) + Vector2(0, -112), "HUNT TRIAL COMPLETE • BOSS UNSEALED", Color("#ffe28b"))
         _spawn_burst(_screen(hero), Color("#ffd66e"), 42)
-        _check_level_up()
         if not boss_spawned and not boss_defeated:
             _spawn_boss()
     _save_progress()
