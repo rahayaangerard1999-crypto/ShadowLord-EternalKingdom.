@@ -586,10 +586,12 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                     if x and y and x >= 1 and x <= 22 and y >= 1 and y <= 22 and previous then
                         -- Enforce plausible movement server-side (4.8 map units/sec).
                         -- A small tolerance absorbs mobile frame and network jitter.
-                        local elapsed_ticks = math.max(1, tick - (previous.last_tick or tick))
-                        local allowed_distance = 5.4 * elapsed_ticks / 10 + 0.35
+                        local elapsed_ticks = math.max(0, tick - (previous.last_tick or tick))
+                        -- One accepted movement update per server tick prevents packet spam
+                        -- from multiplying the movement allowance.
+                        local allowed_distance = elapsed_ticks > 0 and (5.0 * elapsed_ticks / 10 + 0.12) or 0.0
                         local distance = math.sqrt((x - previous.x)^2 + (y - previous.y)^2)
-                        if distance <= allowed_distance then
+                        if elapsed_ticks > 0 and distance <= allowed_distance then
                             state.players[session_id] = {
                                 x = x, y = y, last_tick = tick,
                                 username = previous.username or ""
