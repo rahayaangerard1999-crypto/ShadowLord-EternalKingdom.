@@ -313,6 +313,33 @@ func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
     var server_enemies: Variant = data.get("enemies", {})
     if not server_enemies is Dictionary:
         return
+    # A newly joined dungeon client has no local enemy actors yet. Build its
+    # presentation list from the server snapshot before processing HP updates;
+    # otherwise the dungeon appears empty and combat has no valid target IDs.
+    if enemies.is_empty() and not server_enemies.is_empty():
+        for server_id in server_enemies.keys():
+            var snapshot: Variant = server_enemies[server_id]
+            if not snapshot is Dictionary:
+                continue
+            var spawn_position := Vector2(
+                clampf(float(snapshot.get("x", 11.0)), 1.0, MAP_SIZE - 2.0),
+                clampf(float(snapshot.get("y", 11.0)), 1.0, MAP_SIZE - 2.0)
+            )
+            var snapshot_max_hp := clampf(float(snapshot.get("max_hp", 80.0)), 1.0, 100000.0)
+            enemies.append({
+                "server_id": str(server_id),
+                "name": str(snapshot.get("name", str(snapshot.get("kind", "monster")).capitalize())),
+                "kind": str(snapshot.get("kind", "slime")),
+                "pos": spawn_position,
+                "spawn_pos": spawn_position,
+                "hp": clampf(float(snapshot.get("hp", snapshot_max_hp)), 0.0, snapshot_max_hp),
+                "max_hp": snapshot_max_hp,
+                "speed": 0.25,
+                "damage": 8.0,
+                "attack": 0.0,
+                "respawn": -1.0,
+                "dungeon": true
+            })
     for i in range(enemies.size()):
         var enemy: Dictionary = enemies[i]
         var server_id := str(enemy.get("server_id", ""))
