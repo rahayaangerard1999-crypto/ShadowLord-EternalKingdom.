@@ -5,6 +5,7 @@ local MAX_PRESENCES = 24
 local function match_init(context, params)
     return {
         presences = {},
+        relay_budget = {},
         tick_rate = 10,
         label = "ShadowLord Eternal Kingdom"
     }
@@ -32,17 +33,39 @@ end
 local function match_leave(context, dispatcher, tick, state, presences)
     for _, presence in ipairs(presences) do
         state.presences[presence.session_id] = nil
+        state.relay_budget[presence.session_id] = nil
         dispatcher.broadcast_message(1, "PLAYER_LEFT", nil, nil, true)
     end
     return state
 end
 
+local GLOBAL_RELAY_MAX_OPCODE = 64
+local GLOBAL_RELAY_MAX_BYTES = 16384
+local GLOBAL_RELAY_MAX_MESSAGES_PER_TICK = 20
+
 local function match_loop(context, dispatcher, tick, state, messages)
-    -- Relay Godot MultiplayerAPI packets through the Nakama match.
-    -- Gameplay authority and packet validation will be moved server-side
-    -- before public release.
+    -- Keep the Godot transport relay, but reject malformed, oversized, or
+    -- unauthenticated packets and cap each participant's per-tick traffic.
+    state.relay_budget = state.relay_budget or {}
     for _, message in ipairs(messages) do
-        dispatcher.broadcast_message(message.op_code, message.data, nil, message.sender, true)
+        local sender = message.sender
+        local session_id = sender and sender.session_id
+        local opcode = message.op_code
+        local data = message.data
+        if session_id and state.presences[session_id]
+            and type(opcode) == "number" and opcode % 1 == 0
+            and opcode >= 0 and opcode <= GLOBAL_RELAY_MAX_OPCODE
+            and type(data) == "string" and #data <= GLOBAL_RELAY_MAX_BYTES then
+            local budget = state.relay_budget[session_id]
+            if not budget or budget.tick ~= tick then
+                budget = { tick = tick, count = 0 }
+                state.relay_budget[session_id] = budget
+            end
+            if budget.count < GLOBAL_RELAY_MAX_MESSAGES_PER_TICK then
+                budget.count = budget.count + 1
+                dispatcher.broadcast_message(opcode, data, nil, sender, true)
+            end
+        end
     end
     return state
 end
