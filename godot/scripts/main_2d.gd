@@ -3,6 +3,7 @@ extends Node2D
 const TILE_W := 76.0
 const TILE_H := 38.0
 const MAP_SIZE := 24
+const FOOD_PATCHES := [Vector2(4, 10), Vector2(18, 8), Vector2(17, 19), Vector2(6, 19)]
 const HERO_SPEED := 4.8
 const HERO_TEX: Texture2D = preload("res://assets/2d/necromancer.svg")
 const SUMMON_TEX: Texture2D = preload("res://assets/2d/spirit_wolf.svg")
@@ -316,11 +317,36 @@ func _update_enemies(delta: float) -> void:
         var p: Vector2 = e.pos
         var distance := p.distance_to(hero)
         var enemy_is_safe := _is_safe_zone(p)
-        if not online_dungeon and not hero_is_safe and not enemy_is_safe and distance < 5.2 and distance > 1.0:
+        if not online_dungeon and not enemy_is_safe:
+            e.hunger = minf(100.0, float(e.get("hunger", 0.0)) + delta * 0.18)
+            if float(e.hunger) >= 75.0:
+                var food_target: Vector2 = FOOD_PATCHES[0]
+                var food_distance := p.distance_to(food_target)
+                for patch in FOOD_PATCHES:
+                    var patch_distance := p.distance_to(patch)
+                    if patch_distance < food_distance:
+                        food_distance = patch_distance
+                        food_target = patch
+                if food_distance > 0.45:
+                    p = p.move_toward(food_target, float(e.speed) * delta * 0.7)
+                    e.pos = p
+                    e.foraging = true
+                    enemies[i] = e
+                    continue
+                else:
+                    e.hunger = 15.0
+                    e.foraging = false
+                    e.level = mini(20, int(e.get("level", 1)) + 1)
+                    e.max_hp = float(e.max_hp) * 1.05
+                    e.hp = e.max_hp
+                    e.damage = float(e.damage) * 1.04
+                    e.speed = minf(0.75, float(e.speed) * 1.015)
+                    _spawn_text(_screen(p) + Vector2(0, -58), "MONSTER GREW  •  Lv.%d" % int(e.level), Color("#b6ef9a"))
+        if not online_dungeon and not hero_is_safe and not enemy_is_safe and not bool(e.get("foraging", false)) and distance < 5.2 and distance > 1.0:
             p = p.move_toward(hero, float(e.speed) * delta)
             e.pos = p
         e.attack = maxf(0.0, float(e.attack) - delta)
-        if not hero_is_safe and not enemy_is_safe and distance < 1.25 and float(e.attack) <= 0.0:
+        if not hero_is_safe and not enemy_is_safe and not bool(e.get("foraging", false)) and distance < 1.25 and float(e.attack) <= 0.0:
             e.attack = 1.4
             var incoming_damage := maxf(1.0, float(e.damage) * (1.0 - minf(0.45, float(armor_level) * 0.045)))
             hp = maxf(0.0, hp - incoming_damage)
