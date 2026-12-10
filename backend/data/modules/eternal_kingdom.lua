@@ -638,7 +638,13 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                         state.attack_cooldowns[session_id] = cooldowns
                         dispatcher.broadcast_message(20, nk.json_encode({
                             enemies = state.enemies,
-                            hit = { enemy_id = enemy_id, damage = damage, defeated = enemy.hp <= 0 }
+                            hit = {
+                                enemy_id = enemy_id,
+                                damage = damage,
+                                defeated = enemy.hp <= 0,
+                                user_id = sender.user_id or "",
+                                username = sender.username or ""
+                            }
                         }), nil, nil, true)
                     end
                 end
