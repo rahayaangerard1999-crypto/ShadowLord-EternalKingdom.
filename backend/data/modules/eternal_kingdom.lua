@@ -373,7 +373,7 @@ local function market_buy(context, payload)
         or seller_amount < 0 or seller_amount % 1 ~= 0 then
         error("Data inventori tidak valid; transaksi dibatalkan.")
     end
-    buyer_inventory.items[listing.item] = buyer_amount
+    buyer_inventory.items[listing.item] = buyer_amount + listing.quantity
     seller_inventory.items[listing.item] = (tonumber(seller_inventory.items[listing.item]) or 0)
     local writes = {
         {
