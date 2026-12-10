@@ -287,6 +287,15 @@ func _on_dungeon_match_state_received(op_code: int, data: String, sender_usernam
         _spawn_text(effect_pos + Vector2(0, -70), "PLAYER ATTACK" if op_code == 11 else "PLAYER SKILL", Color("#d9eaff"))
 
 func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
+    var correction: Variant = data.get("player_correction", {})
+    if correction is Dictionary and str(correction.get("username", "")) == NakamaAuth.get_username():
+        var corrected_position := Vector2(
+            clampf(float(correction.get("x", hero.x)), 1.0, MAP_SIZE - 2.0),
+            clampf(float(correction.get("y", hero.y)), 1.0, MAP_SIZE - 2.0)
+        )
+        if hero.distance_to(corrected_position) > 0.75:
+            hero = corrected_position
+            camera_offset = _iso(hero)
     var server_enemies: Variant = data.get("enemies", {})
     if not server_enemies is Dictionary:
         return
@@ -1301,8 +1310,12 @@ func _leave_dungeon_from_menu() -> void:
     menu_body.text = "Keluar dari ruang dungeon."
 
 func _on_dungeon_match_joined(match_id: String) -> void:
+    # The dungeon server initializes every entrant at the shared spawn point.
+    hero = Vector2(11.0, 11.0)
+    camera_offset = _iso(hero)
+    queue_redraw()
     if menu_page == "party" and menu_body != null:
-        menu_body.text = "Terhubung ke ruang dungeon 4 pemain. Bagikan ID ini kepada anggota party:\n%s\n\nCatatan: sinkronisasi karakter dan combat masih tahap pengembangan." % match_id
+        menu_body.text = "Terhubung ke ruang dungeon 4 pemain. Bagikan ID ini kepada anggota party:\n%s\n\nPosisi dan serangan dungeon divalidasi server." % match_id
 
 func _on_dungeon_match_failed(message: String) -> void:
     if menu_page == "party" and menu_body != null:
