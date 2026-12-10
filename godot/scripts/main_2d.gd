@@ -804,7 +804,7 @@ func _draw_ellipse(center: Vector2, radii: Vector2, tint: Color) -> void:
     draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_sprite_shadow(p: Vector2, tex: Texture2D, size: Vector2, scale: float) -> void:
-    __draw_ellipse(p+Vector2(0,12),Vector2(size.x*0.31,10),Color(0,0,0,0.42))
+    _draw_ellipse(p+Vector2(0,12),Vector2(size.x*0.31,10),Color(0,0,0,0.42))
     var bob := sin(elapsed*5.0)*2.2
     draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false)
 
