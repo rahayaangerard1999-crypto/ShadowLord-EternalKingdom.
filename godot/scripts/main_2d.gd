@@ -14,6 +14,7 @@ const BOSS_TEX: Texture2D = preload("res://assets/2d/dread_king.svg")
 var hero := Vector2(11.0, 11.0)
 var summon := Vector2(9.8, 12.0)
 var enemies: Array[Dictionary] = []
+var raised_shadows: Array[Dictionary] = []
 var camera_offset := Vector2.ZERO
 var elapsed := 0.0
 var attack_cooldown := 0.0
@@ -195,10 +196,22 @@ func _process(delta: float) -> void:
     elif shadow_mode == "hunt":
         shadow_destination = _find_shadow_hunt_target()
     summon = summon.lerp(shadow_destination, clampf(delta * 4.8, 0.0, 1.0))
+    for shadow_index in range(raised_shadows.size()):
+        var raised: Dictionary = raised_shadows[shadow_index]
+        var follower_offset := Vector2(-1.0 - float(shadow_index % 2) * 0.65, 1.15 + float(shadow_index / 2) * 0.65)
+        var raised_destination := hero + follower_offset
+        if shadow_mode == "guard":
+            raised_destination = shadow_guard_position + follower_offset
+        elif shadow_mode == "hunt":
+            raised_destination = _find_shadow_hunt_target() + follower_offset * 0.35
+        raised.pos = Vector2(raised.get("pos", raised_destination)).lerp(raised_destination, clampf(delta * 4.0, 0.0, 1.0))
+        raised.attack = maxf(0.0, float(raised.get("attack", 0.0)) - delta)
+        raised_shadows[shadow_index] = raised
     camera_offset = _iso(hero)
     _update_enemies(delta)
     _update_dungeon()
     _update_summon_combat()
+    _update_raised_shadow_combat()
     _update_loot(delta)
     _update_particles(delta)
     save_timer += delta
@@ -223,6 +236,8 @@ func _sync_dungeon_state(delta: float) -> void:
         "level": level
     })
     var now := Time.get_ticks_msec() / 1000.0
+    for i in range(raised_shadows.size()):
+        actors.append({"pos": raised_shadows[i].get("pos", hero), "kind": "raised_shadow", "index": i})
     for username in remote_dungeon_players.keys():
         if now - float(remote_dungeon_players[username].get("seen", now)) > 8.0:
             remote_dungeon_players.erase(username)
@@ -354,6 +369,84 @@ func _update_summon_combat() -> void:
             target.respawn = 7.0
             enemies[target_index] = target
             _register_kill(Vector2(target.pos), str(target.kind) == "boss")
+
+func _update_raised_shadow_combat() -> void:
+    if has_node("/root/NakamaAuth") and not NakamaAuth.get_dungeon_match_id().is_empty():
+        return
+    for shadow_index in range(raised_shadows.size()):
+        var raised: Dictionary = raised_shadows[shadow_index]
+        if float(raised.get("attack", 0.0)) > 0.0:
+            continue
+        var target_index := -1
+        var nearest := 2.1
+        for enemy_index in range(enemies.size()):
+            var enemy: Dictionary = enemies[enemy_index]
+            if float(enemy.get("hp", 0.0)) <= 0.0:
+                continue
+            var distance := Vector2(enemy.get("pos", hero)).distance_to(Vector2(raised.get("pos", hero)))
+            if distance < nearest:
+                nearest = distance
+                target_index = enemy_index
+        if target_index >= 0:
+            var target: Dictionary = enemies[target_index]
+            var damage := float(raised.get("damage", 9.0)) * (1.35 if class_path == "shadow_monarch" else 1.0)
+            target.hp = maxf(0.0, float(target.hp) - damage)
+            enemies[target_index] = target
+            raised.attack = 1.25
+            _spawn_burst(_screen(Vector2(target.pos)) + Vector2(0, -20), Color("#83dfff"), 4)
+            if float(target.hp) <= 0.0:
+                target.respawn = 7.0
+                enemies[target_index] = target
+                _register_kill(Vector2(target.pos), str(target.kind) == "boss")
+        raised_shadows[shadow_index] = raised
+
+func _raise_nearby_shadow() -> void:
+    if raised_shadows.size() >= 3:
+        menu_body.text = "Shadow Army sudah mencapai batas 3 monster tambahan."
+        return
+    if mana < 20.0:
+        menu_body.text = "Mana tidak cukup. Membutuhkan 20 mana untuk membangkitkan Shadow."
+        return
+    var target_index := -1
+    var nearest := 3.0
+    for i in range(enemies.size()):
+        var enemy: Dictionary = enemies[i]
+        if float(enemy.get("hp", 0.0)) > 0.0 or str(enemy.get("kind", "")) == "boss" or bool(enemy.get("raised", false)):
+            continue
+        if float(enemy.get("respawn", 0.0)) <= 0.0:
+            continue
+        var distance := Vector2(enemy.get("pos", hero)).distance_to(hero)
+        if distance < nearest:
+            nearest = distance
+            target_index = i
+    if target_index < 0:
+        menu_body.text = "Tidak ada monster yang baru dikalahkan di dekatmu. Kalahkan monster biasa terlebih dahulu."
+        return
+    var corpse: Dictionary = enemies[target_index]
+    mana -= 20.0
+    corpse.raised = true
+    corpse.respawn = -1.0
+    enemies[target_index] = corpse
+    raised_shadows.append({
+        "name": str(corpse.get("name", "Shadow")),
+        "kind": str(corpse.get("kind", "wolf")),
+        "pos": Vector2(corpse.get("pos", hero)),
+        "damage": 8.0 + float(level) * 1.2,
+        "attack": 0.4,
+        "level": level
+    })
+    _spawn_text(_screen(Vector2(corpse.pos)) + Vector2(0, -76), "ARISE: " + str(corpse.name).to_upper(), Color("#b58aff"))
+    _spawn_burst(_screen(Vector2(corpse.pos)), Color("#9b62e8"), 36)
+    _save_progress()
+    _show_menu("shadow")
+
+func _dismiss_shadow_army() -> void:
+    if raised_shadows.is_empty():
+        menu_body.text = "Belum ada Shadow yang dibangkitkan."
+        return
+    raised_shadows.clear()
+    _save_progress()
+    _show_menu("shadow")
 
 func _update_particles(delta: float) -> void:
     for i in range(particles.size() - 1, -1, -1):
@@ -607,6 +700,8 @@ func _draw_actors() -> void:
                 draw_arc(p + Vector2(25,-52), 48.0, -1.05, 1.05, 18, Color("#fff0b2", clampf(attack_time / 0.28, 0.0, 1.0)), 5.0)
         elif actor.kind=="summon":
             _draw_summon(p)
+        elif actor.kind=="raised_shadow":
+            _draw_raised_shadow(p, raised_shadows[int(actor.index)])
         elif actor.kind=="remote_player":
             _draw_remote_player(p, str(actor.username), int(actor.level))
         elif actor.kind=="loot":
@@ -629,6 +724,20 @@ func _draw_summon(p: Vector2) -> void:
     draw_circle(p+Vector2(0,2),30*pulse,Color("#53cfff",0.10))
     draw_ellipse(p+Vector2(0,10),Vector2(27,8),Color(0,0,0,0.38))
     draw_texture_rect(SUMMON_TEX,Rect2(p+Vector2(-62,-112),Vector2(124,124)*pulse),false)
+
+func _draw_raised_shadow(p: Vector2, raised: Dictionary) -> void:
+    var tint := Color("#8be5ff")
+    match str(raised.get("kind", "wolf")):
+        "goblin":
+            tint = Color("#b6ef9a")
+        "slime":
+            tint = Color("#80e7c1")
+        "wolf":
+            tint = Color("#8be5ff")
+    draw_circle(p + Vector2(0, 0), 32.0 + sin(elapsed * 4.0) * 2.0, Color("#9b62e8", 0.13))
+    draw_ellipse(p + Vector2(0, 10), Vector2(26, 8), Color(0, 0, 0, 0.36))
+    draw_texture_rect(SUMMON_TEX, Rect2(p + Vector2(-54, -98), Vector2(108, 108)), false, tint)
+    draw_string(ThemeDB.fallback_font, p + Vector2(-48, -100), "SHADOW " + str(raised.get("name", "Monster")), HORIZONTAL_ALIGNMENT_CENTER, 96, 8, Color("#d7baff"))
 
 func _draw_enemy(p: Vector2, e: Dictionary) -> void:
     var tex: Texture2D = SLIME_TEX
@@ -847,6 +956,8 @@ func _build_game_menu(root: Control) -> void:
     _add_menu_option(grid, "SHADOW: FOLLOW", func(): _set_shadow_mode("follow"))
     _add_menu_option(grid, "SHADOW: GUARD", func(): _set_shadow_mode("guard"))
     _add_menu_option(grid, "SHADOW: HUNT", func(): _set_shadow_mode("hunt"))
+    _add_menu_option(grid, "RAISE NEARBY SHADOW", _raise_nearby_shadow)
+    _add_menu_option(grid, "DISMISS SHADOW ARMY", _dismiss_shadow_army)
     _add_menu_option(grid, "AWAKENING / CLASS", func(): _show_menu("class"))
     _add_menu_option(grid, "CHOOSE SHADOW MONARCH", func(): _choose_specialization("shadow_monarch"))
     _add_menu_option(grid, "CHOOSE PLAGUE NECROMANCER", func(): _choose_specialization("plague_necromancer"))
@@ -957,7 +1068,7 @@ func _refresh_menu() -> void:
             menu_body.text = "Awakening: %s (requires level 10)\nSpecialization: %s (choose at level 20)\n\nSHADOW MONARCH: strengthens Shadow Army damage.\nPLAGUE NECROMANCER: strengthens spell damage.\n\nSpecialization is permanent once selected." % ["UNLOCKED" if awakening_unlocked else "LOCKED", specialization_text]
         "shadow":
             menu_title.text = "SHADOW ARMY COMMAND"
-            menu_body.text = "Active Shadow: Spirit Wolf\nCommand: %s\nFOLLOW: stay beside the Necromancer.\nGUARD: defend the position where the command was issued.\nHUNT: pursue nearby enemies within the hunting radius.\n\nShadow commands are currently local single-player behavior; online party synchronization is not yet verified." % shadow_mode.to_upper()
+            menu_body.text = "Bound companion: Spirit Wolf\nRaised Shadows: %d / 3\nCommand: %s\nFOLLOW: stay beside the Necromancer.\nGUARD: defend the commanded position.\nHUNT: pursue nearby enemies.\n\nRaise a defeated non-boss monster before its corpse fades. Each Shadow retains its species and gains strength with your level. Army persistence is local; online army synchronization is not yet verified." % [raised_shadows.size(), shadow_mode.to_upper()]
         "equipment":
             menu_title.text = "FORGE & EQUIPMENT"
             menu_body.text = "Weapon +%d  •  Attack: %d\nArmor +%d  •  Damage reduction: %d%%\nNext weapon upgrade: %d gold\nNext armor upgrade: %d gold\nMaximum upgrade level: +10" % [weapon_level,42+weapon_level*9,armor_level,int(minf(45.0,float(armor_level)*4.5)),180*(weapon_level+1),160*(armor_level+1)]
@@ -1212,6 +1323,7 @@ func _save_progress() -> void:
     # positions survive app termination. ConfigFile supports Vector2/Dictionary values.
     cfg.set_value("world","enemies",enemies)
     cfg.set_value("world","loot",loot)
+    cfg.set_value("world","raised_shadows",raised_shadows)
     var save_error := cfg.save("user://shadow_lord_save.cfg")
     if save_error != OK:
         push_warning("Shadow Lord save failed: %s" % error_string(save_error))
@@ -1267,6 +1379,11 @@ func _load_progress() -> void:
         for saved_enemy in saved_enemies:
             if saved_enemy is Dictionary and saved_enemy.has("pos") and saved_enemy.has("hp"):
                 enemies.append(saved_enemy)
+    var saved_shadows: Variant = cfg.get_value("world","raised_shadows",[])
+    if saved_shadows is Array:
+        for saved_shadow in saved_shadows:
+            if saved_shadow is Dictionary and saved_shadow.has("kind") and saved_shadow.has("pos"):
+                raised_shadows.append(saved_shadow)
     var saved_loot: Variant = cfg.get_value("world","loot",[])
     if saved_loot is Array:
         for saved_drop in saved_loot:
