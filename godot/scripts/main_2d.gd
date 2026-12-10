@@ -1520,21 +1520,60 @@ func _load_progress() -> void:
     var saved_enemies: Variant = cfg.get_value("world","enemies",[])
     if saved_enemies is Array:
         for saved_enemy in saved_enemies:
-            if saved_enemy is Dictionary and saved_enemy.has("pos") and saved_enemy.has("hp"):
-                enemies.append(saved_enemy)
+            if not saved_enemy is Dictionary or not saved_enemy.has("pos") or not saved_enemy.has("hp"):
+                continue
+            var restored_enemy: Dictionary = saved_enemy.duplicate(true)
+            var restored_pos: Variant = restored_enemy.get("pos")
+            if not restored_pos is Vector2:
+                continue
+            var restored_max_hp := clampf(float(restored_enemy.get("max_hp", 80.0)), 1.0, 100000.0)
+            restored_enemy["max_hp"] = restored_max_hp
+            restored_enemy["hp"] = clampf(float(restored_enemy.get("hp", restored_max_hp)), 0.0, restored_max_hp)
+            var restored_spawn: Variant = restored_enemy.get("spawn_pos", restored_pos)
+            restored_enemy["spawn_pos"] = restored_spawn if restored_spawn is Vector2 else restored_pos
+            restored_enemy["name"] = str(restored_enemy.get("name", "Unknown Monster"))
+            restored_enemy["kind"] = str(restored_enemy.get("kind", "slime"))
+            restored_enemy["speed"] = clampf(float(restored_enemy.get("speed", 0.25)), 0.05, 0.8)
+            restored_enemy["damage"] = clampf(float(restored_enemy.get("damage", 5.0)), 0.5, 1000.0)
+            restored_enemy["attack"] = maxf(0.0, float(restored_enemy.get("attack", 0.0)))
+            restored_enemy["respawn"] = clampf(float(restored_enemy.get("respawn", 0.0)), -1.0, 3600.0)
+            enemies.append(restored_enemy)
     var saved_shadows: Variant = cfg.get_value("world","raised_shadows",[])
     if saved_shadows is Array:
         for saved_shadow in saved_shadows:
-            if saved_shadow is Dictionary and saved_shadow.has("kind") and saved_shadow.has("pos"):
-                raised_shadows.append(saved_shadow)
+            if raised_shadows.size() >= 3:
+                break
+            if not saved_shadow is Dictionary or not saved_shadow.has("kind") or not saved_shadow.has("pos"):
+                continue
+            var restored_shadow: Dictionary = saved_shadow.duplicate(true)
+            var shadow_pos: Variant = restored_shadow.get("pos")
+            if not shadow_pos is Vector2:
+                continue
+            restored_shadow["kind"] = str(restored_shadow.get("kind", "slime"))
+            restored_shadow["name"] = str(restored_shadow.get("name", "Shadow"))
+            restored_shadow["max_hp"] = clampf(float(restored_shadow.get("max_hp", 40.0)), 1.0, 100000.0)
+            restored_shadow["hp"] = clampf(float(restored_shadow.get("hp", restored_shadow["max_hp"])), 0.0, float(restored_shadow["max_hp"]))
+            restored_shadow["damage"] = clampf(float(restored_shadow.get("damage", 9.0)), 1.0, 10000.0)
+            restored_shadow["base_damage"] = clampf(float(restored_shadow.get("base_damage", restored_shadow["damage"])), 1.0, 10000.0)
+            restored_shadow["base_max_hp"] = clampf(float(restored_shadow.get("base_max_hp", restored_shadow["max_hp"])), 1.0, 100000.0)
+            restored_shadow["base_level"] = clampi(int(restored_shadow.get("base_level", restored_shadow.get("level", 1))), 1, 999)
+            restored_shadow["level"] = clampi(int(restored_shadow.get("level", 1)), 1, 999)
+            restored_shadow["attack"] = maxf(0.0, float(restored_shadow.get("attack", 0.0)))
+            restored_shadow["source_enemy_id"] = str(restored_shadow.get("source_enemy_id", ""))
+            raised_shadows.append(restored_shadow)
     var saved_loot: Variant = cfg.get_value("world","loot",[])
     if saved_loot is Array:
         for saved_drop in saved_loot:
-            if saved_drop is Dictionary and saved_drop.has("pos") and saved_drop.has("kind"):
-                var drop: Dictionary = saved_drop
-                drop["life"] = clampf(float(drop.get("life",0.0)),0.0,35.0)
-                if float(drop["life"]) > 0.0:
-                    loot.append(drop)
+            if not saved_drop is Dictionary or not saved_drop.has("pos") or not saved_drop.has("kind"):
+                continue
+            var drop: Dictionary = saved_drop.duplicate(true)
+            if not drop.get("pos") is Vector2:
+                continue
+            drop["kind"] = str(drop.get("kind", "coin"))
+            drop["amount"] = clampi(int(drop.get("amount", 1)), 1, 1000000)
+            drop["life"] = clampf(float(drop.get("life",0.0)),0.0,35.0)
+            if float(drop["life"]) > 0.0:
+                loot.append(drop)
 
     # Repair inconsistent/partial saves without duplicating the boss.
     if enemies.is_empty():
