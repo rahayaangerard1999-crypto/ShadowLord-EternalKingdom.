@@ -613,6 +613,7 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
         if enemy.hp <= 0 and enemy.dead_at and now >= enemy.dead_at + 10 then
             enemy.hp = enemy.max_hp
             enemy.dead_at = nil
+            enemy.rewarded = false
             respawned = true
         end
     end
@@ -678,8 +679,47 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                         and math.sqrt((player.x - enemy.x)^2 + (player.y - enemy.y)^2) <= (action == "skill" and 4.0 or 2.6) then
                         local damage = action == "skill" and 65 or 42
                         enemy.hp = math.max(0, enemy.hp - damage)
+                        local reward = nil
                         if enemy.hp <= 0 then
                             enemy.dead_at = now
+                            if not enemy.rewarded and sender.user_id and sender.user_id ~= "" then
+                                local reward_items = {
+                                    slime = { item = "slime_gel", quantity = 2, coins = 12 },
+                                    goblin = { item = "iron_ore", quantity = 2, coins = 20 },
+                                    wolf = { item = "wolf_fang", quantity = 1, coins = 18 }
+                                }
+                                local drop = reward_items[enemy.kind] or { item = "healing_herb", quantity = 1, coins = 10 }
+                                local inventory_rows, inventory_err = nk.storage_read({
+                                    { collection = "player_inventory", key = "items", user_id = sender.user_id }
+                                })
+                                if not inventory_err then
+                                    local inventory_record = inventory_rows[1]
+                                    local inventory = inventory_record and inventory_record.value or { items = {} }
+                                    if type(inventory) == "table" and type(inventory.items) == "table" then
+                                        local current = tonumber(inventory.items[drop.item]) or 0
+                                        if current >= 0 and current + drop.quantity <= 999999 then
+                                            inventory.items[drop.item] = current + drop.quantity
+                                            local writes = {{
+                                                collection = "player_inventory", key = "items",
+                                                user_id = sender.user_id, value = inventory,
+                                                version = inventory_record and inventory_record.version or "*",
+                                                permission_read = 1, permission_write = 0
+                                            }}
+                                            local wallet_updates = {{
+                                                user_id = sender.user_id,
+                                                changeset = { coins = drop.coins },
+                                                metadata = { source = "dungeon_enemy_reward", enemy_id = enemy_id },
+                                                update_ledger = true
+                                            }}
+                                            local _, _, reward_err = nk.multi_update({}, writes, {}, wallet_updates, true)
+                                            if not reward_err then
+                                                enemy.rewarded = true
+                                                reward = { item = drop.item, quantity = drop.quantity, coins = drop.coins }
+                                            end
+                                        end
+                                    end
+                                end
+                            end
                         end
                         cooldowns[cooldown_key] = now + cooldown_seconds
                         state.attack_cooldowns[session_id] = cooldowns
@@ -690,7 +730,8 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                                 damage = damage,
                                 defeated = enemy.hp <= 0,
                                 user_id = sender.user_id or "",
-                                username = sender.username or ""
+                                username = sender.username or "",
+                                reward = reward
                             }
                         }), nil, nil, true)
                     end
