@@ -156,6 +156,9 @@ jobs:
           grep -Fq 'listing.id ~= request.listing_id' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'not MARKET_ITEMS[listing.item]' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'current_amount + listing.quantity > 999999' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'buyer_amount + listing.quantity > 999999' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'listing.id ~= request.listing_id' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'Data inventori tidak valid; transaksi dibatalkan.' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'func create_dungeon_match' scripts/nakama_auth.gd
           grep -Fq 'func join_dungeon_match' scripts/nakama_auth.gd
           grep -Fq 'func send_dungeon_match_state' scripts/nakama_auth.gd
