@@ -143,6 +143,17 @@ jobs:
           grep -Fq 'create_party_async(true, 3)' scripts/nakama_auth.gd
           grep -Fq 'received_party_presence.connect(_on_native_party_presence)' scripts/nakama_auth.gd
 
+      - name: Validate server-authoritative dungeon rewards
+        working-directory: godot
+        run: |
+          set -e
+          grep -Fq 'reward_items = {' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'source = "dungeon_enemy_reward"' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'nk.multi_update({}, writes, {}, wallet_updates, true)' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'enemy.rewarded = false' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'reward = reward' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'not enemy.rewarded' ../backend/data/modules/eternal_kingdom.lua
+
       - name: Validate four-player dungeon room
         working-directory: godot
         run: |
