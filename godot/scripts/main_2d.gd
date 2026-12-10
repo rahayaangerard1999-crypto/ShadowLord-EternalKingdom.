@@ -505,7 +505,8 @@ func _raise_nearby_shadow() -> void:
         "speed": maxf(0.18, float(corpse.get("speed", 0.25))),
         "attack": 0.4,
         "level": maxi(1, int(corpse.get("level", 1))),
-        "base_level": level
+        "base_level": level,
+        "source_enemy_id": str(corpse.get("server_id", ""))
     })
     _spawn_text(_screen(Vector2(corpse.pos)) + Vector2(0, -76), "ARISE: " + str(corpse.name).to_upper(), Color("#b58aff"))
     _spawn_burst(_screen(Vector2(corpse.pos)), Color("#9b62e8"), 36)
@@ -516,6 +517,20 @@ func _dismiss_shadow_army() -> void:
     if raised_shadows.is_empty():
         menu_body.text = "Belum ada Shadow yang dibangkitkan."
         return
+    # Release each captured corpse back into the normal monster spawn cycle.
+    # Older saves without source_enemy_id remain compatible.
+    for raised in raised_shadows:
+        var source_id := str(raised.get("source_enemy_id", ""))
+        if source_id.is_empty():
+            continue
+        for enemy_index in range(enemies.size()):
+            var enemy: Dictionary = enemies[enemy_index]
+            if str(enemy.get("server_id", "")) == source_id or str(enemy.get("name", "")) == str(raised.get("name", "")) and bool(enemy.get("raised", false)):
+                enemy.raised = false
+                enemy.respawn = 7.0
+                enemy.hp = 0.0
+                enemies[enemy_index] = enemy
+                break
     raised_shadows.clear()
     _save_progress()
     _show_menu("shadow")
