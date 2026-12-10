@@ -437,9 +437,11 @@ func _raise_nearby_shadow() -> void:
         "name": str(corpse.get("name", "Shadow")),
         "kind": str(corpse.get("kind", "wolf")),
         "pos": Vector2(corpse.get("pos", hero)),
-        "damage": 8.0 + float(level) * 1.2,
+        "damage": maxf(6.0, float(corpse.get("damage", 8.0)) * 1.15 + float(level) * 0.35),
+        "max_hp": maxf(40.0, float(corpse.get("max_hp", 80.0)) * 0.65),
+        "speed": maxf(0.18, float(corpse.get("speed", 0.25))),
         "attack": 0.4,
-        "level": level
+        "level": maxi(1, int(corpse.get("level", 1)))
     })
     _spawn_text(_screen(Vector2(corpse.pos)) + Vector2(0, -76), "ARISE: " + str(corpse.name).to_upper(), Color("#b58aff"))
     _spawn_burst(_screen(Vector2(corpse.pos)), Color("#9b62e8"), 36)
@@ -733,17 +735,25 @@ func _draw_summon(p: Vector2) -> void:
 
 func _draw_raised_shadow(p: Vector2, raised: Dictionary) -> void:
     var tint := Color("#8be5ff")
+    var texture: Texture2D = WOLF_TEX
+    var size := Vector2(108, 88)
     match str(raised.get("kind", "wolf")):
         "goblin":
             tint = Color("#b6ef9a")
+            texture = GOBLIN_TEX
+            size = Vector2(96, 112)
         "slime":
             tint = Color("#80e7c1")
+            texture = SLIME_TEX
+            size = Vector2(88, 80)
         "wolf":
             tint = Color("#8be5ff")
-    draw_circle(p + Vector2(0, 0), 32.0 + sin(elapsed * 4.0) * 2.0, Color("#9b62e8", 0.13))
-    draw_ellipse(p + Vector2(0, 10), Vector2(26, 8), Color(0, 0, 0, 0.36))
-    draw_texture_rect(SUMMON_TEX, Rect2(p + Vector2(-54, -98), Vector2(108, 108)), false, tint)
-    draw_string(ThemeDB.fallback_font, p + Vector2(-48, -100), "SHADOW " + str(raised.get("name", "Monster")), HORIZONTAL_ALIGNMENT_CENTER, 96, 8, Color("#d7baff"))
+            texture = WOLF_TEX
+            size = Vector2(112, 88)
+    draw_circle(p, 32.0 + sin(elapsed * 4.0) * 2.0, Color("#9b62e8", 0.16))
+    draw_ellipse(p + Vector2(0, 10), Vector2(size.x * 0.28, 8), Color(0, 0, 0, 0.36))
+    draw_texture_rect(texture, Rect2(p + Vector2(-size.x * 0.5, -size.y), size), false, tint)
+    draw_string(ThemeDB.fallback_font, p + Vector2(-48, -size.y - 5), "SHADOW " + str(raised.get("name", "Monster")), HORIZONTAL_ALIGNMENT_CENTER, 96, 8, Color("#d7baff"))
 
 func _draw_enemy(p: Vector2, e: Dictionary) -> void:
     var tex: Texture2D = SLIME_TEX
