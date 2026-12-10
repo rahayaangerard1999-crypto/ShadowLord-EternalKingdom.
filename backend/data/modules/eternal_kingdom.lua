@@ -542,7 +542,8 @@ local function dungeon_match_join(context, dispatcher, tick, state, presences)
         state.presences[presence.session_id] = presence
         state.players[presence.session_id] = {
             x = 11, y = 11, last_tick = tick,
-            username = presence.username or ""
+            username = presence.username or "",
+            user_id = presence.user_id or ""
         }
         state.attack_cooldowns[presence.session_id] = { attack = 0, skill = 0 }
     end
@@ -594,7 +595,8 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                         if elapsed_ticks > 0 and distance <= allowed_distance then
                             state.players[session_id] = {
                                 x = x, y = y, last_tick = tick,
-                                username = previous.username or ""
+                                username = previous.username or "",
+                                user_id = previous.user_id or ""
                             }
                             dispatcher.broadcast_message(10, nk.json_encode({
                                 x = x, y = y,
@@ -605,6 +607,7 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                             dispatcher.broadcast_message(20, nk.json_encode({
                                 player_correction = {
                                     username = previous.username or "",
+                                    user_id = previous.user_id or "",
                                     x = previous.x, y = previous.y
                                 }
                             }), { sender }, nil, true)
