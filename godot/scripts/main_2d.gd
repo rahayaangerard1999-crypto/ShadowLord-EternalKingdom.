@@ -329,6 +329,9 @@ func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
                 _spawn_burst(_screen(Vector2(enemy.pos)), Color("#ffe29a"), 10)
             if old_hp > 0.0 and float(enemy.hp) <= 0.0:
                 _spawn_text(_screen(Vector2(enemy.pos)) + Vector2(0, -76), "DEFEATED", Color("#8dffbd"))
+                # Server-confirmed dungeon kills must grant the same progression and drops
+                # as offline kills. The HP transition guard prevents duplicate rewards.
+                _register_kill(Vector2(enemy.pos), str(enemy.get("kind", "")) == "boss")
 
 func _is_safe_zone(position: Vector2) -> bool:
     # Desa Elarion is the protected starting settlement around the central plaza.
