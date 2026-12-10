@@ -363,12 +363,15 @@ func _update_enemies(delta: float) -> void:
                 else:
                     e.hunger = 15.0
                     e.foraging = false
-                    e.level = mini(20, int(e.get("level", 1)) + 1)
-                    e.max_hp = float(e.max_hp) * 1.05
-                    e.hp = e.max_hp
-                    e.damage = float(e.damage) * 1.04
-                    e.speed = minf(0.75, float(e.speed) * 1.015)
-                    _spawn_text(_screen(p) + Vector2(0, -58), "MONSTER GREW  •  Lv.%d" % int(e.level), Color("#b6ef9a"))
+                    # Growth stops at level 20 so long-lived monsters cannot scale forever.
+                    var monster_level := int(e.get("level", 1))
+                    if monster_level < 20:
+                        e.level = monster_level + 1
+                        e.max_hp = minf(1200.0, float(e.max_hp) * 1.05)
+                        e.hp = e.max_hp
+                        e.damage = minf(90.0, float(e.damage) * 1.04)
+                        e.speed = minf(0.75, float(e.speed) * 1.015)
+                        _spawn_text(_screen(p) + Vector2(0, -58), "MONSTER GREW  •  Lv.%d" % int(e.level), Color("#b6ef9a"))
         if not online_dungeon and not hero_is_safe and not enemy_is_safe and not bool(e.get("foraging", false)) and distance < 5.2 and distance > 1.0:
             p = p.move_toward(hero, float(e.speed) * delta)
             e.pos = p
@@ -391,6 +394,7 @@ func _update_enemies(delta: float) -> void:
                 _spawn_text(_screen(Vector2(target_shadow.get("pos", hero))) + Vector2(0, -58), "-%d" % int(round(shadow_damage)), Color("#ff8dbe"))
                 if float(target_shadow.hp) <= 0.0:
                     _spawn_text(_screen(Vector2(target_shadow.get("pos", hero))), "SHADOW LOST FOREVER", Color("#ff6b8d"))
+                    _release_shadow_source(target_shadow)
                     raised_shadows.remove_at(nearest_shadow_index)
                     _save_progress()
                 else:
@@ -427,13 +431,17 @@ func _update_summon_combat() -> void:
     if summon_attack_cooldown > 0.0:
         return
     var target_index := -1
-    var nearest := 1.9
+    var nearest := 3.0 if shadow_mode == "guard" else 1.9
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) > 0.0:
             var distance := Vector2(e.pos).distance_to(summon)
             var allowed_distance := 3.0 if shadow_mode == "guard" else 1.9
             if shadow_mode == "guard" and Vector2(e.pos).distance_to(shadow_guard_position) > 3.0:
+                continue
+            if shadow_mode == "follow" and Vector2(e.pos).distance_to(hero) > 4.5:
+                continue
+            if shadow_mode == "hunt" and Vector2(e.pos).distance_to(hero) > 7.5:
                 continue
             if distance < allowed_distance and distance < nearest:
                 nearest = distance
@@ -463,7 +471,14 @@ func _update_raised_shadow_combat() -> void:
             var enemy: Dictionary = enemies[enemy_index]
             if float(enemy.get("hp", 0.0)) <= 0.0:
                 continue
-            var distance := Vector2(enemy.get("pos", hero)).distance_to(Vector2(raised.get("pos", hero)))
+            var enemy_position := Vector2(enemy.get("pos", hero))
+            var distance := enemy_position.distance_to(Vector2(raised.get("pos", hero)))
+            if shadow_mode == "guard" and enemy_position.distance_to(shadow_guard_position) > 3.5:
+                continue
+            if shadow_mode == "follow" and enemy_position.distance_to(hero) > 4.5:
+                continue
+            if shadow_mode == "hunt" and enemy_position.distance_to(hero) > 7.5:
+                continue
             if distance < nearest:
                 nearest = distance
                 target_index = enemy_index
@@ -527,24 +542,29 @@ func _raise_nearby_shadow() -> void:
     _save_progress()
     _show_menu("shadow")
 
+func _release_shadow_source(raised: Dictionary) -> void:
+    var source_id := str(raised.get("source_enemy_id", ""))
+    for enemy_index in range(enemies.size()):
+        var enemy: Dictionary = enemies[enemy_index]
+        var exact_match := not source_id.is_empty() and str(enemy.get("server_id", "")) == source_id
+        var legacy_match := source_id.is_empty() and bool(enemy.get("raised", false)) \
+            and str(enemy.get("name", "")) == str(raised.get("name", "")) \
+            and str(enemy.get("kind", "")) == str(raised.get("kind", ""))
+        if exact_match or legacy_match:
+            enemy.raised = false
+            enemy.respawn = 7.0
+            enemy.hp = 0.0
+            enemy.attack = 0.0
+            enemies[enemy_index] = enemy
+            return
+
 func _dismiss_shadow_army() -> void:
     if raised_shadows.is_empty():
         menu_body.text = "Belum ada Shadow yang dibangkitkan."
         return
-    # Release each captured corpse back into the normal monster spawn cycle.
-    # Older saves without source_enemy_id remain compatible.
+    # Dismissed Shadows return their captured monsters to the respawn cycle.
     for raised in raised_shadows:
-        var source_id := str(raised.get("source_enemy_id", ""))
-        if source_id.is_empty():
-            continue
-        for enemy_index in range(enemies.size()):
-            var enemy: Dictionary = enemies[enemy_index]
-            if str(enemy.get("server_id", "")) == source_id or str(enemy.get("name", "")) == str(raised.get("name", "")) and bool(enemy.get("raised", false)):
-                enemy.raised = false
-                enemy.respawn = 7.0
-                enemy.hp = 0.0
-                enemies[enemy_index] = enemy
-                break
+        _release_shadow_source(raised)
     raised_shadows.clear()
     _save_progress()
     _show_menu("shadow")
