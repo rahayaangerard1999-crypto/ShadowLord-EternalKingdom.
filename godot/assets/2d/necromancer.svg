@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="320" viewBox="0 0 256 320">
+<defs>
+ <linearGradient id="robe" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#49366f"/><stop offset=".48" stop-color="#211d3d"/><stop offset="1" stop-color="#0b1023"/></linearGradient>
+ <linearGradient id="cloak" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#30264d"/><stop offset="1" stop-color="#101426"/></linearGradient>
+ <linearGradient id="trim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e4c17a"/><stop offset="1" stop-color="#76503d"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#d6a9ff"/><stop offset=".42" stop-color="#9b62e8"/><stop offset="1" stop-color="#743bd0" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="128" cy="294" rx="72" ry="16" fill="#02040b" opacity=".58"/>
+<ellipse cx="128" cy="278" rx="65" ry="22" fill="url(#glow)" opacity=".35"/>
+<path d="M84 120 55 220 67 276 128 298 189 276 201 220 172 120Z" fill="url(#cloak)" stroke="#8b6aab" stroke-width="5"/>
+<path d="m99 133-30 88 25 44 34 18 34-18 25-44-30-88Z" fill="url(#robe)" stroke="url(#trim)" stroke-width="5"/>
+<path d="m111 158-17 63 34 47 34-47-17-63Z" fill="#17172e" stroke="#9c79c7" stroke-width="3"/>
+<path d="m128 175-12 30 12 27 12-27Z" fill="#8d4ad5"/>
+<path d="M90 89q38-54 76 0l-8 58q-30 30-60 0Z" fill="#c49a79" stroke="#30233e" stroke-width="6"/>
+<path d="M73 112 68 58 128 17 188 58 183 112 163 91 151 58 128 76 105 58 93 91Z" fill="#17172d" stroke="#a17bc1" stroke-width="7" stroke-linejoin="round"/>
+<path d="m78 61 50-35 50 35-15 18-35-13-35 13Z" fill="#3b3154"/>
+<path d="M100 111h17m22 0h17" stroke="#baf7ff" stroke-width="7" stroke-linecap="round"/>
+<path d="m119 132 9 6 9-6" fill="none" stroke="#744a57" stroke-width="4"/>
+<path d="m174 157 28-99 11 3-15 111-19 18Z" fill="#4b386b" stroke="#c5a1e5" stroke-width="5"/>
+<path d="m198 61 6-29 9-15 9 17-5 31Z" fill="#c9b3ef" stroke="#f0d7ff" stroke-width="4"/>
+<circle cx="208" cy="28" r="18" fill="url(#glow)"/>
+<path d="m174 183 24 9-8 17-24-9Z" fill="url(#trim)"/>
+<path d="M83 275 78 303h-34l-4-10 22-18Zm90 0 5 28h34l4-10-22-18Z" fill="#111426" stroke="#8b6aab" stroke-width="5"/>
+<path d="M73 215 49 250l22 19 27-30m85-24 24 35-22 19-27-30" fill="none" stroke="#5b477a" stroke-width="10"/>
+<path d="M128 249v32m-12-16h24" stroke="#b58ae5" stroke-width="4" opacity=".8"/>
+</svg>
