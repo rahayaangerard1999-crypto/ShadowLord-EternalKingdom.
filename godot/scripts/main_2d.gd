@@ -68,18 +68,23 @@ var account_username_input: LineEdit
 var remote_dungeon_players: Dictionary = {}
 var dungeon_sync_timer := 0.0
 
+func _release_movement_inputs() -> void:
+    # Clear every movement source together: hardware actions, virtual buttons,
+    # and touch joystick. This is safe to call repeatedly during pause/resume.
+    for action in ["move_left", "move_right", "move_forward", "move_back"]:
+        Input.action_release(action)
+    joystick_vector = Vector2.ZERO
+    joystick_touch = -1
+    for action_key in move_buttons.keys():
+        var move_button: Variant = move_buttons[action_key]
+        if is_instance_valid(move_button):
+            move_button.set_pressed_no_signal(false)
+
 func _notification(what: int) -> void:
     # Android may suspend or terminate the process without a normal scene exit.
     # Persist state and clear held inputs so controls cannot remain stuck on resume.
     if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
-        for action in ["move_left", "move_right", "move_forward", "move_back"]:
-            Input.action_release(action)
-        joystick_vector = Vector2.ZERO
-        joystick_touch = -1
-        for action_key in move_buttons.keys():
-            var move_button: Variant = move_buttons[action_key]
-            if is_instance_valid(move_button):
-                move_button.set_pressed_no_signal(false)
+        _release_movement_inputs()
         _save_progress()
 
 func _ready() -> void:
@@ -1276,6 +1281,7 @@ func _show_menu(page: String) -> void:
         if field != null:
             field.visible = page == "account"
     paused_by_menu = true
+    _release_movement_inputs()
     if menu_root != null:
         menu_root.visible = true
     _refresh_menu()
