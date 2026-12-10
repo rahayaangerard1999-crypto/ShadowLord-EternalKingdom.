@@ -346,16 +346,35 @@ func _update_enemies(delta: float) -> void:
             p = p.move_toward(hero, float(e.speed) * delta)
             e.pos = p
         e.attack = maxf(0.0, float(e.attack) - delta)
-        if not hero_is_safe and not enemy_is_safe and not bool(e.get("foraging", false)) and distance < 1.25 and float(e.attack) <= 0.0:
+        var nearest_shadow_index := -1
+        var nearest_shadow_distance := 1.25
+        for shadow_index in range(raised_shadows.size()):
+            var shadow_distance := p.distance_to(Vector2(raised_shadows[shadow_index].get("pos", hero)))
+            if shadow_distance < nearest_shadow_distance:
+                nearest_shadow_distance = shadow_distance
+                nearest_shadow_index = shadow_index
+        if not hero_is_safe and not enemy_is_safe and not bool(e.get("foraging", false)) and (distance < 1.25 or nearest_shadow_index >= 0) and float(e.attack) <= 0.0:
             e.attack = 1.4
-            var incoming_damage := maxf(1.0, float(e.damage) * (1.0 - minf(0.45, float(armor_level) * 0.045)))
-            hp = maxf(0.0, hp - incoming_damage)
-            _spawn_text(_screen(hero) + Vector2(0, -70), "-%d" % int(round(incoming_damage)), Color("#ff6b76"))
-            _spawn_burst(_screen(hero), Color("#ff6878"), 7)
-            if hp <= 0.0:
-                hp = max_hp
-                hero = Vector2(11, 11)
-                _spawn_text(_screen(hero), "RETURN TO KINGDOM", Color("#f4d58e"))
+            if nearest_shadow_index >= 0 and (distance >= 1.25 or nearest_shadow_distance < distance):
+                var target_shadow: Dictionary = raised_shadows[nearest_shadow_index]
+                var shadow_damage := maxf(1.0, float(e.damage) * 0.8)
+                target_shadow.hp = maxf(0.0, float(target_shadow.get("hp", target_shadow.get("max_hp", 40.0))) - shadow_damage)
+                _spawn_text(_screen(Vector2(target_shadow.get("pos", hero))) + Vector2(0, -58), "-%d" % int(round(shadow_damage)), Color("#ff8dbe"))
+                if float(target_shadow.hp) <= 0.0:
+                    _spawn_text(_screen(Vector2(target_shadow.get("pos", hero))), "SHADOW LOST FOREVER", Color("#ff6b8d"))
+                    raised_shadows.remove_at(nearest_shadow_index)
+                    _save_progress()
+                else:
+                    raised_shadows[nearest_shadow_index] = target_shadow
+            else:
+                var incoming_damage := maxf(1.0, float(e.damage) * (1.0 - minf(0.45, float(armor_level) * 0.045)))
+                hp = maxf(0.0, hp - incoming_damage)
+                _spawn_text(_screen(hero) + Vector2(0, -70), "-%d" % int(round(incoming_damage)), Color("#ff6b76"))
+                _spawn_burst(_screen(hero), Color("#ff6878"), 7)
+                if hp <= 0.0:
+                    hp = max_hp
+                    hero = Vector2(11, 11)
+                    _spawn_text(_screen(hero), "RETURN TO KINGDOM", Color("#f4d58e"))
         enemies[i] = e
 
 func _find_shadow_hunt_target() -> Vector2:
@@ -465,6 +484,7 @@ func _raise_nearby_shadow() -> void:
         "pos": Vector2(corpse.get("pos", hero)),
         "damage": maxf(6.0, float(corpse.get("damage", 8.0)) * 1.15 + float(level) * 0.35),
         "max_hp": maxf(40.0, float(corpse.get("max_hp", 80.0)) * 0.65),
+        "hp": maxf(40.0, float(corpse.get("max_hp", 80.0)) * 0.65),
         "speed": maxf(0.18, float(corpse.get("speed", 0.25))),
         "attack": 0.4,
         "level": maxi(1, int(corpse.get("level", 1)))
@@ -779,7 +799,10 @@ func _draw_raised_shadow(p: Vector2, raised: Dictionary) -> void:
     draw_circle(p, 32.0 + sin(elapsed * 4.0) * 2.0, Color("#9b62e8", 0.16))
     draw_ellipse(p + Vector2(0, 10), Vector2(size.x * 0.28, 8), Color(0, 0, 0, 0.36))
     draw_texture_rect(texture, Rect2(p + Vector2(-size.x * 0.5, -size.y), size), false, tint)
-    draw_string(ThemeDB.fallback_font, p + Vector2(-48, -size.y - 5), "SHADOW " + str(raised.get("name", "Monster")), HORIZONTAL_ALIGNMENT_CENTER, 96, 8, Color("#d7baff"))
+    var hp_ratio := clampf(float(raised.get("hp", raised.get("max_hp", 40.0))) / maxf(1.0, float(raised.get("max_hp", 40.0))), 0.0, 1.0)
+    draw_rect(Rect2(p + Vector2(-26, -size.y - 12), Vector2(52, 4)), Color("#261b31"), true, 2.0)
+    draw_rect(Rect2(p + Vector2(-26, -size.y - 12), Vector2(52 * hp_ratio, 4)), Color("#78d8ef"), true, 2.0)
+    draw_string(ThemeDB.fallback_font, p + Vector2(-48, -size.y - 17), "SHADOW " + str(raised.get("name", "Monster")), HORIZONTAL_ALIGNMENT_CENTER, 96, 8, Color("#d7baff"))
 
 func _draw_enemy(p: Vector2, e: Dictionary) -> void:
     var tex: Texture2D = SLIME_TEX
