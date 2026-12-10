@@ -354,7 +354,16 @@ func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
         var server_enemy: Variant = server_enemies.get(server_id)
         if server_enemy is Dictionary:
             var old_hp := float(enemy.get("hp", 0.0))
-            enemy.hp = clampf(float(server_enemy.get("hp", old_hp)), 0.0, float(enemy.get("max_hp", old_hp)))
+            var authoritative_max_hp := clampf(float(server_enemy.get("max_hp", enemy.get("max_hp", 80.0))), 1.0, 100000.0)
+            enemy.max_hp = authoritative_max_hp
+            enemy.hp = clampf(float(server_enemy.get("hp", old_hp)), 0.0, authoritative_max_hp)
+            if server_enemy.has("x") and server_enemy.has("y"):
+                var authoritative_position := Vector2(
+                    clampf(float(server_enemy.get("x", enemy.pos.x)), 1.0, MAP_SIZE - 2.0),
+                    clampf(float(server_enemy.get("y", enemy.pos.y)), 1.0, MAP_SIZE - 2.0)
+                )
+                enemy.pos = authoritative_position
+                enemy.spawn_pos = authoritative_position
             enemies[i] = enemy
             if enemy.hp < old_hp:
                 var damage := int(round(old_hp - float(enemy.hp)))
