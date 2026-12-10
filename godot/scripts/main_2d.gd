@@ -70,8 +70,16 @@ var dungeon_sync_timer := 0.0
 
 func _notification(what: int) -> void:
     # Android may suspend or terminate the process without a normal scene exit.
-    # Persist the latest player/world state at lifecycle boundaries.
+    # Persist state and clear held inputs so controls cannot remain stuck on resume.
     if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+        for action in ["move_left", "move_right", "move_forward", "move_back"]:
+            Input.action_release(action)
+        joystick_vector = Vector2.ZERO
+        joystick_touch = -1
+        for action_key in move_buttons.keys():
+            var move_button: Variant = move_buttons[action_key]
+            if is_instance_valid(move_button):
+                move_button.set_pressed_no_signal(false)
         _save_progress()
 
 func _ready() -> void:
