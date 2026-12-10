@@ -401,9 +401,23 @@ local function market_cancel(context, payload)
     local row = rows[1]
     if not row then error("Listing sudah tidak tersedia.") end
     local listing = row.value
-    if listing.seller_id ~= context.user_id then error("Hanya pemilik listing yang dapat membatalkan.") end
+    -- Validate the persisted listing before refunding anything. Storage is
+    -- server-owned, but stale or malformed records must never mint inventory.
+    if type(listing) ~= "table"
+        or listing.id ~= request.listing_id
+        or type(listing.seller_id) ~= "string"
+        or listing.seller_id ~= context.user_id
+        or type(listing.item) ~= "string" or not MARKET_ITEMS[listing.item]
+        or type(listing.quantity) ~= "number" or listing.quantity % 1 ~= 0
+        or listing.quantity < 1 or listing.quantity > 99 then
+        error("Data listing tidak valid atau bukan milikmu.")
+    end
     local inventory, inv_row = market_inventory(context.user_id)
-    inventory.items[listing.item] = (tonumber(inventory.items[listing.item]) or 0) + listing.quantity
+    local current_amount = tonumber(inventory.items[listing.item]) or 0
+    if current_amount < 0 or current_amount % 1 ~= 0 or current_amount + listing.quantity > 999999 then
+        error("Jumlah inventori tidak valid; pembatalan ditolak demi keamanan.")
+    end
+    inventory.items[listing.item] = current_amount + listing.quantity
     local writes = {{
         collection = "player_inventory", key = "items", user_id = context.user_id,
         value = inventory, version = inv_row and inv_row.version or "*",
