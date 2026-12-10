@@ -68,6 +68,12 @@ var account_username_input: LineEdit
 var remote_dungeon_players: Dictionary = {}
 var dungeon_sync_timer := 0.0
 
+func _notification(what: int) -> void:
+    # Android may suspend or terminate the process without a normal scene exit.
+    # Persist the latest player/world state at lifecycle boundaries.
+    if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+        _save_progress()
+
 func _ready() -> void:
     _load_progress()
     if enemies.is_empty():
@@ -663,9 +669,10 @@ func _cast_skill() -> void:
 func _register_kill(world_pos: Vector2, is_boss: bool = false) -> void:
     kills += 1
     xp += 35 if not is_boss else 500
-    gold += 18 if not is_boss else 750
-    _spawn_text(_screen(world_pos) + Vector2(0, -72), "+XP  +GOLD", Color("#8dffbd"))
-    _spawn_loot(world_pos, "coin", 12 if not is_boss else 100)
+    # Gold is granted only when the physical coin drop is collected.
+    # Granting it here as well caused every kill reward to be counted twice.
+    _spawn_text(_screen(world_pos) + Vector2(0, -72), "+XP  •  LOOT DROPPED", Color("#8dffbd"))
+    _spawn_loot(world_pos, "coin", 18 if not is_boss else 750)
     if not is_boss and kills % 4 == 0:
         _spawn_loot(world_pos + Vector2(0.25, 0.15), "potion", 1)
     if is_boss:
