@@ -532,7 +532,7 @@ nk.register_rpc(player_profile_set_name, "player_profile_set_name")
 -- bounded movement/action messages. Rewards and enemy outcomes remain server-owned
 -- and must be implemented here before this mode is considered production-ready.
 local DUNGEON_MAX_PLAYERS = 4
-local DUNGEON_ALLOWED_OPCODES = { [10] = true, [11] = true, [12] = true }
+local DUNGEON_ALLOWED_OPCODES = { [10] = true, [11] = true, [12] = true, [13] = true }
 
 local function dungeon_match_init(context, dispatcher, tick, params)
     return {
@@ -600,7 +600,9 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
     for _, message in ipairs(messages) do
         local sender = message.sender
         local session_id = sender and sender.session_id
-        if session_id and state.presences[session_id] and message.data and #message.data <= 1024 then
+        if session_id and state.presences[session_id]
+            and DUNGEON_ALLOWED_OPCODES[message.op_code] == true
+            and type(message.data) == "string" and #message.data <= 1024 then
             if message.op_code == 10 then
                 local ok, payload = pcall(nk.json_decode, message.data)
                 if ok and type(payload) == "table" then
