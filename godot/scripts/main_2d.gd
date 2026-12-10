@@ -22,6 +22,8 @@ var skill_cooldown := 0.0
 var summon_attack_cooldown := 0.0
 var shadow_mode := "follow"
 var shadow_guard_position := Vector2(9.8, 12.0)
+var class_path := "necromancer"
+var awakening_unlocked := false
 var hp := 100.0
 var max_hp := 100.0
 var mana := 80.0
@@ -343,7 +345,8 @@ func _update_summon_combat() -> void:
                 target_index = i
     if target_index >= 0:
         var target: Dictionary = enemies[target_index]
-        target.hp = maxf(0.0, float(target.hp) - (12.0 + float(weapon_level) * 2.0))
+        var shadow_damage := (12.0 + float(weapon_level) * 2.0) * (1.35 if class_path == "shadow_monarch" else 1.0)
+        target.hp = maxf(0.0, float(target.hp) - shadow_damage)
         enemies[target_index] = target
         summon_attack_cooldown = 1.1
         _spawn_burst(_screen(Vector2(target.pos)) + Vector2(0,-24), Color("#65dfff"), 5)
@@ -435,7 +438,7 @@ func _cast_skill() -> void:
     for i in range(enemies.size()):
         var e: Dictionary = enemies[i]
         if float(e.hp) > 0.0 and Vector2(e.pos).distance_to(hero) < 3.6:
-            var skill_damage := 65.0 + float(weapon_level) * 14.0
+            var skill_damage := (65.0 + float(weapon_level) * 14.0) * (1.35 if class_path == "plague_necromancer" else 1.0)
             e.hp = maxf(0.0, float(e.hp) - skill_damage)
             enemies[i] = e
             _spawn_text(_screen(Vector2(e.pos)) + Vector2(0, -60), str(int(skill_damage)), Color("#9ceeff"))
@@ -523,6 +526,14 @@ func _check_level_up() -> void:
         mana = max_mana
         _spawn_text(_screen(hero) + Vector2(0, -90), "LEVEL UP!", Color("#ffe7a1"))
         _spawn_burst(_screen(hero), Color("#ffd66e"), 28)
+        if level >= 10 and not awakening_unlocked:
+            awakening_unlocked = true
+            max_hp += 60.0
+            max_mana += 40.0
+            hp = max_hp
+            mana = max_mana
+            _spawn_text(_screen(hero) + Vector2(0, -118), "NECROMANCER AWAKENED!", Color("#d7a3ff"))
+            _spawn_burst(_screen(hero), Color("#b56cff"), 56)
 
 func _spawn_burst(at: Vector2, tint: Color, count: int) -> void:
     for i in range(count):
@@ -836,6 +847,9 @@ func _build_game_menu(root: Control) -> void:
     _add_menu_option(grid, "SHADOW: FOLLOW", func(): _set_shadow_mode("follow"))
     _add_menu_option(grid, "SHADOW: GUARD", func(): _set_shadow_mode("guard"))
     _add_menu_option(grid, "SHADOW: HUNT", func(): _set_shadow_mode("hunt"))
+    _add_menu_option(grid, "AWAKENING / CLASS", func(): _show_menu("class"))
+    _add_menu_option(grid, "CHOOSE SHADOW MONARCH", func(): _choose_specialization("shadow_monarch"))
+    _add_menu_option(grid, "CHOOSE PLAGUE NECROMANCER", func(): _choose_specialization("plague_necromancer"))
     _add_menu_option(grid, "INVENTORY", func(): _show_menu("inventory"))
     _add_menu_option(grid, "EQUIPMENT", func(): _show_menu("equipment"))
     _add_menu_option(grid, "UPGRADE WEAPON", _upgrade_weapon)
@@ -876,6 +890,24 @@ func _add_menu_option(parent: GridContainer, caption: String, callback: Callable
     parent.add_child(button)
 
 
+func _choose_specialization(choice: String) -> void:
+    if level < 20:
+        menu_body.text = "Specialization terbuka pada level 20. Level kamu sekarang: %d." % level
+        return
+    if not awakening_unlocked:
+        menu_body.text = "Awakening harus terbuka terlebih dahulu pada level 10."
+        return
+    if class_path != "necromancer":
+        menu_body.text = "Specialization sudah dipilih dan bersifat permanen."
+        return
+    if choice != "shadow_monarch" and choice != "plague_necromancer":
+        return
+    class_path = choice
+    _spawn_text(_screen(hero) + Vector2(0, -118), "SPECIALIZATION UNLOCKED!", Color("#d7a3ff"))
+    _spawn_burst(_screen(hero), Color("#b56cff"), 72)
+    _save_progress()
+    _show_menu("class")
+
 func _set_shadow_mode(mode: String) -> void:
     if not ["follow", "guard", "hunt"].has(mode):
         return
@@ -915,6 +947,14 @@ func _refresh_menu() -> void:
         "inventory":
             menu_title.text = "KINGDOM INVENTORY"
             menu_body.text = "Gold: %d     Potions: %d\nShadow Crystals: %d\nLoot is collected automatically when you approach it." % [gold, potions, crystals]
+        "class":
+            menu_title.text = "NECROMANCER AWAKENING"
+            var specialization_text := "Belum dipilih"
+            if class_path == "shadow_monarch":
+                specialization_text = "Shadow Monarch"
+            elif class_path == "plague_necromancer":
+                specialization_text = "Plague Necromancer"
+            menu_body.text = "Awakening: %s (requires level 10)\nSpecialization: %s (choose at level 20)\n\nSHADOW MONARCH: strengthens Shadow Army damage.\nPLAGUE NECROMANCER: strengthens spell damage.\n\nSpecialization is permanent once selected." % ["UNLOCKED" if awakening_unlocked else "LOCKED", specialization_text]
         "shadow":
             menu_title.text = "SHADOW ARMY COMMAND"
             menu_body.text = "Active Shadow: Spirit Wolf\nCommand: %s\nFOLLOW: stay beside the Necromancer.\nGUARD: defend the position where the command was issued.\nHUNT: pursue nearby enemies within the hunting radius.\n\nShadow commands are currently local single-player behavior; online party synchronization is not yet verified." % shadow_mode.to_upper()
@@ -1162,6 +1202,8 @@ func _save_progress() -> void:
     cfg.set_value("player","hero_x",hero.x)
     cfg.set_value("player","hero_y",hero.y)
     cfg.set_value("shadow","mode",shadow_mode)
+    cfg.set_value("class","path",class_path)
+    cfg.set_value("class","awakening_unlocked",awakening_unlocked)
     cfg.set_value("shadow","guard_x",shadow_guard_position.x)
     cfg.set_value("shadow","guard_y",shadow_guard_position.y)
     cfg.set_value("audio","music_enabled",AudioManager.music_enabled)
@@ -1198,6 +1240,10 @@ func _load_progress() -> void:
     hero = Vector2(float(cfg.get_value("player","hero_x",11.0)),float(cfg.get_value("player","hero_y",11.0)))
     hero.x = clampf(hero.x,1.0,MAP_SIZE-2.0)
     hero.y = clampf(hero.y,1.0,MAP_SIZE-2.0)
+    class_path = str(cfg.get_value("class","path","necromancer"))
+    if not ["necromancer", "shadow_monarch", "plague_necromancer"].has(class_path):
+        class_path = "necromancer"
+    awakening_unlocked = bool(cfg.get_value("class","awakening_unlocked",level >= 10)) or level >= 10
     shadow_mode = str(cfg.get_value("shadow","mode","follow"))
     if not ["follow", "guard", "hunt"].has(shadow_mode):
         shadow_mode = "follow"
