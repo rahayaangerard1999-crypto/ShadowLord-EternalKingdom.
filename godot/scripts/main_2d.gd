@@ -1652,23 +1652,37 @@ func _load_progress() -> void:
     # create the standard world through _ready() instead of failing to load.
     var saved_enemies: Variant = cfg.get_value("world","enemies",[])
     if saved_enemies is Array:
+        # Bound restored world entities so a malformed save cannot allocate
+        # unbounded actors or create extreme positions outside the playable map.
         for saved_enemy in saved_enemies:
+            if enemies.size() >= 256:
+                break
             if not saved_enemy is Dictionary or not saved_enemy.has("pos") or not saved_enemy.has("hp"):
                 continue
             var restored_enemy: Dictionary = saved_enemy.duplicate(true)
             var restored_pos: Variant = restored_enemy.get("pos")
             if not restored_pos is Vector2:
                 continue
+            var safe_enemy_pos := Vector2(
+                clampf(restored_pos.x, 1.0, MAP_SIZE - 2.0),
+                clampf(restored_pos.y, 1.0, MAP_SIZE - 2.0)
+            )
             var restored_max_hp := clampf(float(restored_enemy.get("max_hp", 80.0)), 1.0, 100000.0)
+            restored_enemy["pos"] = safe_enemy_pos
             restored_enemy["max_hp"] = restored_max_hp
             restored_enemy["hp"] = clampf(float(restored_enemy.get("hp", restored_max_hp)), 0.0, restored_max_hp)
-            var restored_spawn: Variant = restored_enemy.get("spawn_pos", restored_pos)
-            restored_enemy["spawn_pos"] = restored_spawn if restored_spawn is Vector2 else restored_pos
-            restored_enemy["name"] = str(restored_enemy.get("name", "Unknown Monster"))
-            restored_enemy["kind"] = str(restored_enemy.get("kind", "slime"))
+            var restored_spawn: Variant = restored_enemy.get("spawn_pos", safe_enemy_pos)
+            if not restored_spawn is Vector2:
+                restored_spawn = safe_enemy_pos
+            restored_enemy["spawn_pos"] = Vector2(
+                clampf(restored_spawn.x, 1.0, MAP_SIZE - 2.0),
+                clampf(restored_spawn.y, 1.0, MAP_SIZE - 2.0)
+            )
+            restored_enemy["name"] = str(restored_enemy.get("name", "Unknown Monster")).left(64)
+            restored_enemy["kind"] = str(restored_enemy.get("kind", "slime")).left(32)
             restored_enemy["speed"] = clampf(float(restored_enemy.get("speed", 0.25)), 0.05, 0.8)
             restored_enemy["damage"] = clampf(float(restored_enemy.get("damage", 5.0)), 0.5, 1000.0)
-            restored_enemy["attack"] = maxf(0.0, float(restored_enemy.get("attack", 0.0)))
+            restored_enemy["attack"] = clampf(float(restored_enemy.get("attack", 0.0)), 0.0, 60.0)
             restored_enemy["respawn"] = clampf(float(restored_enemy.get("respawn", 0.0)), -1.0, 3600.0)
             enemies.append(restored_enemy)
     var saved_shadows: Variant = cfg.get_value("world","raised_shadows",[])
@@ -1682,10 +1696,19 @@ func _load_progress() -> void:
             var shadow_pos: Variant = restored_shadow.get("pos")
             if not shadow_pos is Vector2:
                 continue
-            restored_shadow["kind"] = str(restored_shadow.get("kind", "slime"))
-            restored_shadow["name"] = str(restored_shadow.get("name", "Shadow"))
+            var safe_shadow_pos := Vector2(
+                clampf(shadow_pos.x, 1.0, MAP_SIZE - 2.0),
+                clampf(shadow_pos.y, 1.0, MAP_SIZE - 2.0)
+            )
+            restored_shadow["pos"] = safe_shadow_pos
+            restored_shadow["kind"] = str(restored_shadow.get("kind", "slime")).left(32)
+            restored_shadow["name"] = str(restored_shadow.get("name", "Shadow")).left(64)
             restored_shadow["max_hp"] = clampf(float(restored_shadow.get("max_hp", 40.0)), 1.0, 100000.0)
             restored_shadow["hp"] = clampf(float(restored_shadow.get("hp", restored_shadow["max_hp"])), 0.0, float(restored_shadow["max_hp"]))
+            # Raised Shadows have permanent death: do not resurrect a zero-HP
+            # companion merely because an old or edited save contains its record.
+            if float(restored_shadow["hp"]) <= 0.0:
+                continue
             restored_shadow["damage"] = clampf(float(restored_shadow.get("damage", 9.0)), 1.0, 10000.0)
             restored_shadow["base_damage"] = clampf(float(restored_shadow.get("base_damage", restored_shadow["damage"])), 1.0, 10000.0)
             restored_shadow["base_max_hp"] = clampf(float(restored_shadow.get("base_max_hp", restored_shadow["max_hp"])), 1.0, 100000.0)
@@ -1696,15 +1719,27 @@ func _load_progress() -> void:
             raised_shadows.append(restored_shadow)
     var saved_loot: Variant = cfg.get_value("world","loot",[])
     if saved_loot is Array:
+        # Keep loot bounded and accept only item types the inventory understands.
         for saved_drop in saved_loot:
+            if loot.size() >= 256:
+                break
             if not saved_drop is Dictionary or not saved_drop.has("pos") or not saved_drop.has("kind"):
                 continue
             var drop: Dictionary = saved_drop.duplicate(true)
-            if not drop.get("pos") is Vector2:
+            var drop_pos: Variant = drop.get("pos")
+            if not drop_pos is Vector2:
                 continue
-            drop["kind"] = str(drop.get("kind", "coin"))
+            var drop_kind := str(drop.get("kind", ""))
+            if not ["coin", "potion", "crystal"].has(drop_kind):
+                continue
+            drop["pos"] = Vector2(
+                clampf(drop_pos.x, 1.0, MAP_SIZE - 2.0),
+                clampf(drop_pos.y, 1.0, MAP_SIZE - 2.0)
+            )
+            drop["kind"] = drop_kind
             drop["amount"] = clampi(int(drop.get("amount", 1)), 1, 1000000)
-            drop["life"] = clampf(float(drop.get("life",0.0)),0.0,35.0)
+            drop["life"] = clampf(float(drop.get("life", 0.0)), 0.0, 35.0)
+            drop["phase"] = clampf(float(drop.get("phase", 0.0)), 0.0, 1000000.0)
             if float(drop["life"]) > 0.0:
                 loot.append(drop)
 
