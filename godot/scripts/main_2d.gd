@@ -77,7 +77,12 @@ func _notification(what: int) -> void:
 func _ready() -> void:
     _load_progress()
     if enemies.is_empty():
-        _make_enemies()
+        if dungeon_active:
+            # Recover an interrupted dungeon instead of advancing empty waves for free.
+            _spawn_dungeon_wave()
+            _save_progress()
+        else:
+            _make_enemies()
     _build_mobile_controls()
     if has_node("/root/NakamaAuth"):
         NakamaAuth.party_updated.connect(_on_party_updated)
@@ -294,14 +299,17 @@ func _on_dungeon_match_state_received(op_code: int, data: String, sender_usernam
 
 func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
     var correction: Variant = data.get("player_correction", {})
-    if correction is Dictionary and str(correction.get("username", "")) == NakamaAuth.get_username():
-        var corrected_position := Vector2(
-            clampf(float(correction.get("x", hero.x)), 1.0, MAP_SIZE - 2.0),
-            clampf(float(correction.get("y", hero.y)), 1.0, MAP_SIZE - 2.0)
-        )
-        if hero.distance_to(corrected_position) > 0.75:
-            hero = corrected_position
-            camera_offset = _iso(hero)
+    if correction is Dictionary:
+        var matches_user := str(correction.get("user_id", "")) == NakamaAuth.get_user_id()
+        var matches_legacy_name := str(correction.get("user_id", "")).is_empty() and str(correction.get("username", "")) == NakamaAuth.get_username()
+        if matches_user or matches_legacy_name:
+            var corrected_position := Vector2(
+                clampf(float(correction.get("x", hero.x)), 1.0, MAP_SIZE - 2.0),
+                clampf(float(correction.get("y", hero.y)), 1.0, MAP_SIZE - 2.0)
+            )
+            if hero.distance_to(corrected_position) > 0.10:
+                hero = corrected_position
+                camera_offset = _iso(hero)
     var server_enemies: Variant = data.get("enemies", {})
     if not server_enemies is Dictionary:
         return
@@ -1485,12 +1493,12 @@ func _load_progress() -> void:
         return
 
     level = clampi(int(cfg.get_value("player","level",1)),1,999)
-    xp = maxi(0,int(cfg.get_value("player","xp",0)))
-    gold = maxi(0,int(cfg.get_value("player","gold",500)))
-    kills = maxi(0,int(cfg.get_value("player","kills",0)))
+    xp = clampi(int(cfg.get_value("player","xp",0)),0,999999999)
+    gold = clampi(int(cfg.get_value("player","gold",500)),0,999999999)
+    kills = clampi(int(cfg.get_value("player","kills",0)),0,99999999)
     quest_claimed = bool(cfg.get_value("player","quest_claimed",false))
-    potions = maxi(0,int(cfg.get_value("player","potions",3)))
-    crystals = maxi(0,int(cfg.get_value("player","crystals",0)))
+    potions = clampi(int(cfg.get_value("player","potions",3)),0,999999)
+    crystals = clampi(int(cfg.get_value("player","crystals",0)),0,999999)
     boss_spawned = bool(cfg.get_value("player","boss_spawned",false))
     boss_defeated = bool(cfg.get_value("player","boss_defeated",false))
     weapon_level = clampi(int(cfg.get_value("player","weapon_level",0)),0,10)
@@ -1515,8 +1523,8 @@ func _load_progress() -> void:
         clampf(float(cfg.get_value("shadow","guard_y",summon.y)),1.0,MAP_SIZE-2.0)
     )
 
-    max_hp = maxf(100.0,float(cfg.get_value("player","max_hp",100.0+float(level-1)*12.0)))
-    max_mana = maxf(80.0,float(cfg.get_value("player","max_mana",80.0+float(level-1)*6.0)))
+    max_hp = clampf(float(cfg.get_value("player","max_hp",100.0+float(level-1)*12.0)),100.0,1000000.0)
+    max_mana = clampf(float(cfg.get_value("player","max_mana",80.0+float(level-1)*6.0)),80.0,1000000.0)
     hp = clampf(float(cfg.get_value("player","hp",max_hp)),1.0,max_hp)
     mana = clampf(float(cfg.get_value("player","mana",max_mana)),0.0,max_mana)
 
