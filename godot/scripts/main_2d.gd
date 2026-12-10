@@ -236,8 +236,6 @@ func _sync_dungeon_state(delta: float) -> void:
         "level": level
     })
     var now := Time.get_ticks_msec() / 1000.0
-    for i in range(raised_shadows.size()):
-        actors.append({"pos": raised_shadows[i].get("pos", hero), "kind": "raised_shadow", "index": i})
     for username in remote_dungeon_players.keys():
         if now - float(remote_dungeon_players[username].get("seen", now)) > 8.0:
             remote_dungeon_players.erase(username)
@@ -697,6 +695,8 @@ func _draw_actors() -> void:
             actors.append({"pos":enemies[i].pos,"kind":"enemy","index":i})
     for i in range(loot.size()):
         actors.append({"pos":loot[i].pos,"kind":"loot","index":i})
+    for i in range(raised_shadows.size()):
+        actors.append({"pos": raised_shadows[i].get("pos", hero), "kind": "raised_shadow", "index": i})
     actors.sort_custom(func(a: Dictionary,b: Dictionary): return float(a.pos.x+a.pos.y)<float(b.pos.x+b.pos.y))
     for actor in actors:
         var p := _screen(Vector2(actor.pos))
