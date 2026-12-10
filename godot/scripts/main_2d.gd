@@ -547,9 +547,7 @@ func _release_shadow_source(raised: Dictionary) -> void:
     for enemy_index in range(enemies.size()):
         var enemy: Dictionary = enemies[enemy_index]
         var exact_match := not source_id.is_empty() and str(enemy.get("server_id", "")) == source_id
-        var legacy_match := source_id.is_empty() and bool(enemy.get("raised", false)) \
-            and str(enemy.get("name", "")) == str(raised.get("name", "")) \
-            and str(enemy.get("kind", "")) == str(raised.get("kind", ""))
+        var legacy_match := source_id.is_empty() and bool(enemy.get("raised", false)) and str(enemy.get("name", "")) == str(raised.get("name", "")) and str(enemy.get("kind", "")) == str(raised.get("kind", ""))
         if exact_match or legacy_match:
             enemy.raised = false
             enemy.respawn = 7.0
