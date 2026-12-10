@@ -79,6 +79,17 @@ jobs:
           sudo apt-get install -y lua5.4
           luac -p backend/data/modules/eternal_kingdom.lua
 
+      - name: Validate global multiplayer relay limits
+        run: |
+          set -e
+          grep -Fq 'local GLOBAL_RELAY_MAX_OPCODE = 64' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'local GLOBAL_RELAY_MAX_BYTES = 16384' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'local GLOBAL_RELAY_MAX_MESSAGES_PER_TICK = 20' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'state.presences[session_id]' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'type(data) == "string" and #data <= GLOBAL_RELAY_MAX_BYTES' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'budget.count < GLOBAL_RELAY_MAX_MESSAGES_PER_TICK' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'state.relay_budget[presence.session_id] = nil' backend/data/modules/eternal_kingdom.lua
+
       - name: Validate project scripts
         working-directory: godot
         run: |
