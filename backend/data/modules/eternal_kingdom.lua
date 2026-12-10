@@ -354,18 +354,26 @@ local function market_buy(context, payload)
     local row = rows[1]
     if not row then error("Listing sudah tidak tersedia.") end
     local listing = row.value
-    if listing.seller_id == context.user_id then error("Tidak dapat membeli listing sendiri.") end
-    if not MARKET_ITEMS[listing.item]
+    if type(listing) ~= "table" or listing.id ~= request.listing_id
+        or type(listing.seller_id) ~= "string" or listing.seller_id == ""
+        or listing.seller_id == context.user_id
+        or type(listing.item) ~= "string" or not MARKET_ITEMS[listing.item]
         or type(listing.quantity) ~= "number" or listing.quantity < 1
         or listing.quantity > 99 or listing.quantity % 1 ~= 0
         or type(listing.price) ~= "number" or listing.price < 1
         or listing.price > MARKET_MAX_PRICE or listing.price % 1 ~= 0 then
-        error("Data listing rusak.")
+        error("Data listing rusak atau tidak valid.")
     end
 
     local buyer_inventory, buyer_row = market_inventory(context.user_id)
     local seller_inventory, seller_row = market_inventory(listing.seller_id)
-    buyer_inventory.items[listing.item] = (tonumber(buyer_inventory.items[listing.item]) or 0) + listing.quantity
+    local buyer_amount = tonumber(buyer_inventory.items[listing.item]) or 0
+    local seller_amount = tonumber(seller_inventory.items[listing.item]) or 0
+    if buyer_amount < 0 or buyer_amount % 1 ~= 0 or buyer_amount + listing.quantity > 999999
+        or seller_amount < 0 or seller_amount % 1 ~= 0 then
+        error("Data inventori tidak valid; transaksi dibatalkan.")
+    end
+    buyer_inventory.items[listing.item] = buyer_amount
     seller_inventory.items[listing.item] = (tonumber(seller_inventory.items[listing.item]) or 0)
     local writes = {
         {
