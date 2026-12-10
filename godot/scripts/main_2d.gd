@@ -1591,9 +1591,9 @@ func _load_progress() -> void:
             if float(drop["life"]) > 0.0:
                 loot.append(drop)
 
-    # Repair inconsistent/partial saves without duplicating the boss.
-    if enemies.is_empty():
-        dungeon_active = false
+    # Keep dungeon progress when a partial save has lost its enemy array.
+    # _ready() will reconstruct the current wave instead of silently cancelling it.
+    if enemies.is_empty() and not dungeon_active:
         dungeon_wave = 0
 
 func _exit_tree() -> void:
