@@ -1157,11 +1157,23 @@ func _build_game_menu(root: Control) -> void:
     account_username_input.custom_minimum_size = Vector2(0, 30)
     account_username_input.visible = false
     layout.add_child(account_username_input)
+    # Keep the large feature menu usable on small Android screens.
+    # The panel header and status remain visible while options can scroll.
+    var menu_scroll := ScrollContainer.new()
+    menu_scroll.name = "MenuOptionsScroll"
+    menu_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    menu_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    menu_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    menu_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+    menu_scroll.custom_minimum_size = Vector2(0, 150)
+    layout.add_child(menu_scroll)
     var grid := GridContainer.new()
+    grid.name = "MenuOptionsGrid"
     grid.columns = 2
+    grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     grid.add_theme_constant_override("h_separation", 6)
     grid.add_theme_constant_override("v_separation", 4)
-    layout.add_child(grid)
+    menu_scroll.add_child(grid)
     _add_menu_option(grid, "SHADOW: FOLLOW", func(): _set_shadow_mode("follow"))
     _add_menu_option(grid, "SHADOW: GUARD", func(): _set_shadow_mode("guard"))
     _add_menu_option(grid, "SHADOW: HUNT", func(): _set_shadow_mode("hunt"))
