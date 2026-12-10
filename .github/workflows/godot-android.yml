@@ -150,6 +150,9 @@ jobs:
           grep -Fq 'nk.register_match("eternal_kingdom_dungeon"' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'local DUNGEON_MAX_PLAYERS = 4' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'DUNGEON_ALLOWED_OPCODES' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'local DUNGEON_ALLOWED_OPCODES = { [10] = true, [11] = true, [12] = true, [13] = true }' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'DUNGEON_ALLOWED_OPCODES[message.op_code] == true' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'type(message.data) == "string" and #message.data <= 1024' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'func create_dungeon_match' scripts/nakama_auth.gd
           grep -Fq 'func join_dungeon_match' scripts/nakama_auth.gd
           grep -Fq 'func send_dungeon_match_state' scripts/nakama_auth.gd
