@@ -362,9 +362,16 @@ func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
                 _spawn_burst(_screen(Vector2(enemy.pos)), Color("#ffe29a"), 10)
             if old_hp > 0.0 and float(enemy.hp) <= 0.0:
                 _spawn_text(_screen(Vector2(enemy.pos)) + Vector2(0, -76), "DEFEATED", Color("#8dffbd"))
-                # Server-confirmed dungeon kills must grant the same progression and drops
-                # as offline kills. The HP transition guard prevents duplicate rewards.
-                _register_kill(Vector2(enemy.pos), str(enemy.get("kind", "")) == "boss")
+                # Progression is credited only to the player whose validated attack
+                # caused this server-side defeat; remote clients must not mint rewards.
+                var hit_data: Variant = data.get("hit", {})
+                if hit_data is Dictionary:
+                    var killer_id := str(hit_data.get("user_id", ""))
+                    var killer_name := str(hit_data.get("username", ""))
+                    var is_local_killer := not killer_id.is_empty() and killer_id == NakamaAuth.get_user_id()
+                    var is_legacy_local_killer := killer_id.is_empty() and not killer_name.is_empty() and killer_name == NakamaAuth.get_username()
+                    if is_local_killer or is_legacy_local_killer:
+                        _register_kill(Vector2(enemy.pos), str(enemy.get("kind", "")) == "boss")
 
 func _is_safe_zone(position: Vector2) -> bool:
     # Desa Elarion is the protected starting settlement around the central plaza.
