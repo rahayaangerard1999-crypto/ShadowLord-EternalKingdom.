@@ -781,8 +781,15 @@ func _draw_actors() -> void:
         else:
             _draw_enemy(p,enemies[int(actor.index)])
 
+func _draw_ellipse(center: Vector2, radii: Vector2, tint: Color) -> void:
+    # Godot 4 CanvasItem has draw_circle(), not _draw_ellipse().
+    # Scale a unit circle for an ellipse and always restore the canvas transform.
+    draw_set_transform(center, 0.0, radii)
+    draw_circle(Vector2.ZERO, 1.0, tint)
+    draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
 func _draw_sprite_shadow(p: Vector2, tex: Texture2D, size: Vector2, scale: float) -> void:
-    draw_ellipse(p+Vector2(0,12),Vector2(size.x*0.31,10),Color(0,0,0,0.42))
+    __draw_ellipse(p+Vector2(0,12),Vector2(size.x*0.31,10),Color(0,0,0,0.42))
     var bob := sin(elapsed*5.0)*2.2
     draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false)
 
@@ -794,7 +801,7 @@ func _draw_remote_player(p: Vector2, username: String, remote_level: int) -> voi
 func _draw_summon(p: Vector2) -> void:
     var pulse := 1.0+sin(elapsed*4.0)*0.035
     draw_circle(p+Vector2(0,2),30*pulse,Color("#53cfff",0.10))
-    draw_ellipse(p+Vector2(0,10),Vector2(27,8),Color(0,0,0,0.38))
+    _draw_ellipse(p+Vector2(0,10),Vector2(27,8),Color(0,0,0,0.38))
     draw_texture_rect(SUMMON_TEX,Rect2(p+Vector2(-62,-112),Vector2(124,124)*pulse),false)
 
 func _draw_raised_shadow(p: Vector2, raised: Dictionary) -> void:
@@ -815,7 +822,7 @@ func _draw_raised_shadow(p: Vector2, raised: Dictionary) -> void:
             texture = WOLF_TEX
             size = Vector2(112, 88)
     draw_circle(p, 32.0 + sin(elapsed * 4.0) * 2.0, Color("#9b62e8", 0.16))
-    draw_ellipse(p + Vector2(0, 10), Vector2(size.x * 0.28, 8), Color(0, 0, 0, 0.36))
+    _draw_ellipse(p + Vector2(0, 10), Vector2(size.x * 0.28, 8), Color(0, 0, 0, 0.36))
     draw_texture_rect(texture, Rect2(p + Vector2(-size.x * 0.5, -size.y), size), false, tint)
     var hp_ratio := clampf(float(raised.get("hp", raised.get("max_hp", 40.0))) / maxf(1.0, float(raised.get("max_hp", 40.0))), 0.0, 1.0)
     draw_rect(Rect2(p + Vector2(-26, -size.y - 12), Vector2(52, 4)), Color("#261b31"), true, 2.0)
@@ -836,7 +843,7 @@ func _draw_enemy(p: Vector2, e: Dictionary) -> void:
             tex=BOSS_TEX
             size=Vector2(166,186)
     var bob := sin(elapsed*4.0+float(e.pos.x))*2.0
-    draw_ellipse(p+Vector2(0,8),Vector2(size.x*0.31,8),Color(0,0,0,0.4))
+    _draw_ellipse(p+Vector2(0,8),Vector2(size.x*0.31,8),Color(0,0,0,0.4))
     var boss_tint := Color("#d8a4ff") if str(e.kind) == "boss" or str(e.kind) == "dungeon_elite" else Color.WHITE
     if str(e.kind) == "boss" or str(e.kind) == "dungeon_elite":
         draw_circle(p+Vector2(0,-78),92.0+sin(elapsed*3.0)*5.0,Color("#9c4bd4",0.13))
@@ -862,7 +869,7 @@ func _draw_loot(p: Vector2, drop: Dictionary) -> void:
 
 func _draw_tree(p: Vector2, seed: int) -> void:
     var scale := 0.82+float(seed%4)*0.10
-    draw_ellipse(p+Vector2(0,10),Vector2(28,9)*scale,Color(0,0,0,0.32))
+    _draw_ellipse(p+Vector2(0,10),Vector2(28,9)*scale,Color(0,0,0,0.32))
     draw_rect(Rect2(p+Vector2(-6,-42)*scale,Vector2(12,48)*scale),Color("#60442f"))
     draw_circle(p+Vector2(0,-54)*scale,27*scale,Color("#153d34"))
     draw_circle(p+Vector2(-15,-42)*scale,20*scale,Color("#20553c"))
@@ -1486,7 +1493,7 @@ func _load_progress() -> void:
 func _exit_tree() -> void:
     _save_progress()
 
-func draw_ellipse(center: Vector2, radius: Vector2, tint: Color) -> void:
+func _draw_ellipse(center: Vector2, radius: Vector2, tint: Color) -> void:
     draw_set_transform(center,0.0,radius)
     draw_circle(Vector2.ZERO,1.0,tint)
     draw_set_transform(Vector2.ZERO,0.0,Vector2.ONE)
