@@ -202,14 +202,17 @@ func _process(delta: float) -> void:
         # Scale each raised Shadow from immutable base stats. This avoids
         # compounding multipliers every frame and also upgrades older save files.
         var base_level := maxi(1, int(raised.get("base_level", raised.get("level", 1))))
-        var level_gain := maxi(0, level - base_level)
         var base_damage := maxf(1.0, float(raised.get("base_damage", raised.get("damage", 9.0))))
         var base_max_hp := maxf(1.0, float(raised.get("base_max_hp", raised.get("max_hp", 40.0))))
-        var previous_max_hp := maxf(1.0, float(raised.get("max_hp", base_max_hp)))
-        var hp_ratio := clampf(float(raised.get("hp", previous_max_hp)) / previous_max_hp, 0.0, 1.0)
-        raised.damage = base_damage * (1.0 + float(level_gain) * 0.035)
-        raised.max_hp = base_max_hp * (1.0 + float(level_gain) * 0.025)
-        raised.hp = raised.max_hp * hp_ratio
+        # Recalculate only when the player levels up, not on every rendered frame.
+        if int(raised.get("scaled_player_level", -1)) != level:
+            var level_gain := maxi(0, level - base_level)
+            var previous_max_hp := maxf(1.0, float(raised.get("max_hp", base_max_hp)))
+            var hp_ratio := clampf(float(raised.get("hp", previous_max_hp)) / previous_max_hp, 0.0, 1.0)
+            raised.damage = base_damage * (1.0 + float(level_gain) * 0.035)
+            raised.max_hp = base_max_hp * (1.0 + float(level_gain) * 0.025)
+            raised.hp = raised.max_hp * hp_ratio
+            raised.scaled_player_level = level
         raised.base_level = base_level
         raised.base_damage = base_damage
         raised.base_max_hp = base_max_hp
@@ -360,6 +363,8 @@ func _update_enemies(delta: float) -> void:
         if not online_dungeon and not hero_is_safe and not enemy_is_safe and not bool(e.get("foraging", false)) and distance < 5.2 and distance > 1.0:
             p = p.move_toward(hero, float(e.speed) * delta)
             e.pos = p
+        # Use the updated position for attack range and target selection.
+        distance = p.distance_to(hero)
         e.attack = maxf(0.0, float(e.attack) - delta)
         var nearest_shadow_index := -1
         var nearest_shadow_distance := 1.25
@@ -797,7 +802,7 @@ func _draw_actors() -> void:
             _draw_enemy(p,enemies[int(actor.index)])
 
 func _draw_ellipse(center: Vector2, radii: Vector2, tint: Color) -> void:
-    # Godot 4 CanvasItem has draw_circle(), not _draw_ellipse().
+    # Godot 4 CanvasItem has draw_circle(); scale a unit circle to form an ellipse.
     # Scale a unit circle for an ellipse and always restore the canvas transform.
     draw_set_transform(center, 0.0, radii)
     draw_circle(Vector2.ZERO, 1.0, tint)
