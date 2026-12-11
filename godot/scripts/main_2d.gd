@@ -394,6 +394,17 @@ func _apply_authoritative_dungeon_state(data: Dictionary) -> void:
                     var is_legacy_local_killer := killer_id.is_empty() and not killer_name.is_empty() and killer_name == NakamaAuth.get_username()
                     if is_local_killer or is_legacy_local_killer:
                         _register_kill(Vector2(enemy.pos), str(enemy.get("kind", "")) == "boss")
+                        var reward_data: Variant = hit_data.get("reward", {})
+                        if reward_data is Dictionary and not reward_data.is_empty():
+                            var item_name := str(reward_data.get("item", "item")).replace("_", " ").to_upper()
+                            var quantity := clampi(int(reward_data.get("quantity", 0)), 0, 999)
+                            var coins := clampi(int(reward_data.get("coins", 0)), 0, 1000000)
+                            if quantity > 0:
+                                _spawn_text(_screen(Vector2(enemy.pos)) + Vector2(0, -112),
+                                    "LOOT  %s x%d" % [item_name, quantity], Color("#9dffc4"))
+                            if coins > 0:
+                                _spawn_text(_screen(Vector2(enemy.pos)) + Vector2(0, -140),
+                                    "+%d COINS" % coins, Color("#ffd978"))
 
 func _is_safe_zone(position: Vector2) -> bool:
     # Desa Elarion is the protected starting settlement around the central plaza.
