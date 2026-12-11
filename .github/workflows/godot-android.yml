@@ -154,6 +154,15 @@ jobs:
           grep -Fq 'reward = reward' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'not enemy.rewarded' ../backend/data/modules/eternal_kingdom.lua
 
+      - name: Validate local dungeon reward feedback
+        working-directory: godot
+        run: |
+          set -e
+          grep -Fq 'var reward_data: Variant = hit_data.get("reward", {})' scripts/main_2d.gd
+          grep -Fq '"LOOT  %s x%d"' scripts/main_2d.gd
+          grep -Fq '"+%d COINS"' scripts/main_2d.gd
+          grep -Fq 'if is_local_killer or is_legacy_local_killer:' scripts/main_2d.gd
+
       - name: Validate four-player dungeon room
         working-directory: godot
         run: |
