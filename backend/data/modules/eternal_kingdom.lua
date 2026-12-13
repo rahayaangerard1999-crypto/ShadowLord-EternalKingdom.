@@ -550,6 +550,31 @@ nk.register_rpc(player_profile_set_name, "player_profile_set_name")
 
 
 
+-- Read-only character progression snapshot. XP and level are written only by
+-- successful server-side dungeon reward transactions, never accepted from clients.
+local function player_progression_get(context, payload)
+    if not context.user_id or context.user_id == "" then
+        error("Authentication required.")
+    end
+    local rows, read_err = nk.storage_read({
+        { collection = "player_progression", key = "main", user_id = context.user_id }
+    })
+    if read_err then error("Progres karakter tidak dapat dimuat.") end
+    local row = rows[1]
+    local progress = row and row.value or {
+        level = 1, xp = 0, total_xp = 0, enemies_defeated = 0
+    }
+    return nk.json_encode({
+        success = true,
+        level = math.max(1, math.min(999, math.floor(tonumber(progress.level) or 1))),
+        xp = math.max(0, math.floor(tonumber(progress.xp) or 0)),
+        total_xp = math.max(0, math.floor(tonumber(progress.total_xp) or 0)),
+        enemies_defeated = math.max(0, math.floor(tonumber(progress.enemies_defeated) or 0))
+    })
+end
+
+nk.register_rpc(player_progression_get, "player_progression_get")
+
 -- Dedicated dungeon instance. Capacity is four players; clients may relay only
 -- bounded movement/action messages. Rewards and enemy outcomes remain server-owned
 -- and must be implemented here before this mode is considered production-ready.
@@ -690,7 +715,8 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                                 }
                                 local drop = reward_items[enemy.kind] or { item = "healing_herb", quantity = 1, coins = 10 }
                                 local inventory_rows, inventory_err = nk.storage_read({
-                                    { collection = "player_inventory", key = "items", user_id = sender.user_id }
+                                    { collection = "player_inventory", key = "items", user_id = sender.user_id },
+                                    { collection = "player_progression", key = "main", user_id = sender.user_id }
                                 })
                                 if not inventory_err then
                                     local inventory_record = inventory_rows[1]
@@ -699,12 +725,41 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                                         local current = tonumber(inventory.items[drop.item]) or 0
                                         if current >= 0 and current + drop.quantity <= 999999 then
                                             inventory.items[drop.item] = current + drop.quantity
-                                            local writes = {{
-                                                collection = "player_inventory", key = "items",
-                                                user_id = sender.user_id, value = inventory,
-                                                version = inventory_record and inventory_record.version or "*",
-                                                permission_read = 1, permission_write = 0
-                                            }}
+                                            local progression_record = inventory_rows[2]
+                                            local progression = progression_record and progression_record.value or {
+                                                level = 1, xp = 0, total_xp = 0, enemies_defeated = 0
+                                            }
+                                            progression.level = math.max(1, math.min(999, math.floor(tonumber(progression.level) or 1)))
+                                            progression.xp = math.max(0, math.floor(tonumber(progression.xp) or 0))
+                                            progression.total_xp = math.max(0, math.floor(tonumber(progression.total_xp) or 0))
+                                            progression.enemies_defeated = math.max(0, math.floor(tonumber(progression.enemies_defeated) or 0))
+                                            local xp_reward = enemy.kind == "goblin" and 35 or (enemy.kind == "wolf" and 30 or 20)
+                                            progression.xp = progression.xp + xp_reward
+                                            progression.total_xp = progression.total_xp + xp_reward
+                                            progression.enemies_defeated = progression.enemies_defeated + 1
+                                            local levels_gained = 0
+                                            while progression.level < 999 do
+                                                local required_xp = progression.level * 100
+                                                if progression.xp < required_xp then break end
+                                                progression.xp = progression.xp - required_xp
+                                                progression.level = progression.level + 1
+                                                levels_gained = levels_gained + 1
+                                            end
+                                            progression.updated_at = now
+                                            local writes = {
+                                                {
+                                                    collection = "player_inventory", key = "items",
+                                                    user_id = sender.user_id, value = inventory,
+                                                    version = inventory_record and inventory_record.version or "*",
+                                                    permission_read = 1, permission_write = 0
+                                                },
+                                                {
+                                                    collection = "player_progression", key = "main",
+                                                    user_id = sender.user_id, value = progression,
+                                                    version = progression_record and progression_record.version or "*",
+                                                    permission_read = 1, permission_write = 0
+                                                }
+                                            }
                                             local wallet_updates = {{
                                                 user_id = sender.user_id,
                                                 changeset = { coins = drop.coins },
@@ -714,7 +769,12 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                                             local _, _, reward_err = nk.multi_update({}, writes, {}, wallet_updates, true)
                                             if not reward_err then
                                                 enemy.rewarded = true
-                                                reward = { item = drop.item, quantity = drop.quantity, coins = drop.coins }
+                                                reward = {
+                                                    item = drop.item, quantity = drop.quantity, coins = drop.coins,
+                                                    xp = xp_reward, level = progression.level,
+                                                    current_xp = progression.xp, levels_gained = levels_gained,
+                                                    enemies_defeated = progression.enemies_defeated
+                                                }
                                             end
                                         end
                                     end
