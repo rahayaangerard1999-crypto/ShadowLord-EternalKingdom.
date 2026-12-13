@@ -154,6 +154,17 @@ jobs:
           grep -Fq 'reward = reward' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'not enemy.rewarded' ../backend/data/modules/eternal_kingdom.lua
 
+      - name: Validate persistent character progression
+        working-directory: godot
+        run: |
+          set -e
+          grep -Fq 'nk.register_rpc(player_progression_get, "player_progression_get")' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'collection = "player_progression", key = "main"' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'progression.total_xp = progression.total_xp + xp_reward' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'progression.enemies_defeated = progression.enemies_defeated + 1' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'version = progression_record and progression_record.version or "*"' ../backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'xp = xp_reward, level = progression.level' ../backend/data/modules/eternal_kingdom.lua
+
       - name: Validate local dungeon reward feedback
         working-directory: godot
         run: |
