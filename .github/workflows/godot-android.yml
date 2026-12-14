@@ -154,6 +154,16 @@ jobs:
           grep -Fq 'reward = reward' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'not enemy.rewarded' ../backend/data/modules/eternal_kingdom.lua
 
+      - name: Validate server inventory UI integration
+        working-directory: godot
+        run: |
+          set -e
+          grep -Fq 'market_inventory_updated.connect(_on_market_inventory_updated)' scripts/main_2d.gd
+          grep -Fq 'func _on_market_inventory_updated(display_text: String)' scripts/main_2d.gd
+          grep -Fq 'NakamaAuth.refresh_market_inventory()' scripts/main_2d.gd
+          grep -Fq 'server_inventory_text' scripts/main_2d.gd
+          grep -Fq 'func refresh_market_inventory()' scripts/nakama_auth.gd
+
       - name: Validate persistent character progression
         working-directory: godot
         run: |
