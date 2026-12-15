@@ -715,6 +715,31 @@ func _market_rpc(rpc_name: String, payload: Dictionary) -> Variant:
 
 signal market_inventory_updated(display_text: String)
 
+signal equipment_updated(display_text: String)
+
+func refresh_player_equipment() -> void:
+    var parsed: Variant = await _market_rpc("player_equipment_get", {})
+    if parsed == null:
+        return
+    equipment_updated.emit("EQUIPMENT SERVER\nWeapon Lv.%d | Damage +%d\nArmor Lv.%d | Defense +%d" % [
+        int(parsed.get("weapon_level", 0)), int(parsed.get("damage_bonus", 0)),
+        int(parsed.get("armor_level", 0)), int(parsed.get("defense_bonus", 0))
+    ])
+
+func upgrade_player_equipment(slot: String) -> void:
+    if slot != "weapon" and slot != "armor":
+        market_action_result.emit("Slot equipment tidak valid.")
+        return
+    var parsed: Variant = await _market_rpc("player_equipment_upgrade", {"slot": slot})
+    if parsed == null:
+        return
+    if bool(parsed.get("success", false)):
+        market_action_result.emit("%s upgrade ke level %d. Gold -%d." % [
+            slot.capitalize(), int(parsed.get("level", 0)), int(parsed.get("gold_spent", 0))
+        ])
+        await refresh_player_equipment()
+        await refresh_market_inventory()
+
 func refresh_market_inventory() -> void:
     var parsed: Variant = await _market_rpc("market_inventory_status", {})
     if parsed == null:
