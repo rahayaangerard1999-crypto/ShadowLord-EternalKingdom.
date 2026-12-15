@@ -825,3 +825,93 @@ nk.register_match("eternal_kingdom_dungeon", {
 
 
 return M
+
+-- Server-owned equipment upgrades. Clients may request an upgrade, never set stats.
+local EQUIPMENT_KEY = "main"
+local EQUIPMENT_COST_BASE = 100
+local EQUIPMENT_MAX_LEVEL = 10
+local EQUIPMENT_RECIPES = {
+    weapon = { material = "iron_ore", damage_per_level = 5 },
+    armor = { material = "wolf_fang", defense_per_level = 3 }
+}
+
+local function equipment_read(user_id)
+    local rows, err = nk.storage_read({
+        { collection = "player_equipment", key = EQUIPMENT_KEY, user_id = user_id }
+    })
+    if err then error("Equipment tidak dapat dimuat.") end
+    local row = rows[1]
+    local value = row and row.value or { weapon_level = 0, armor_level = 0 }
+    value.weapon_level = math.max(0, math.min(EQUIPMENT_MAX_LEVEL, math.floor(tonumber(value.weapon_level) or 0)))
+    value.armor_level = math.max(0, math.min(EQUIPMENT_MAX_LEVEL, math.floor(tonumber(value.armor_level) or 0)))
+    return value, row
+end
+
+local function player_equipment_get(context, payload)
+    if not context.user_id or context.user_id == "" then error("Authentication required.") end
+    local equipment = equipment_read(context.user_id)
+    return nk.json_encode({
+        success = true,
+        weapon_level = equipment.weapon_level,
+        armor_level = equipment.armor_level,
+        damage_bonus = equipment.weapon_level * EQUIPMENT_RECIPES.weapon.damage_per_level,
+        defense_bonus = equipment.armor_level * EQUIPMENT_RECIPES.armor.defense_per_level
+    })
+end
+
+local function player_equipment_upgrade(context, payload)
+    if not context.user_id or context.user_id == "" then error("Authentication required.") end
+    local ok, request = pcall(nk.json_decode, payload or "{}")
+    if not ok or type(request) ~= "table" then error("Permintaan upgrade tidak valid.") end
+    local slot = request.slot
+    local recipe = EQUIPMENT_RECIPES[slot]
+    if not recipe then error("Slot equipment tidak dikenal.") end
+    local equipment, equipment_row = equipment_read(context.user_id)
+    local level_key = slot .. "_level"
+    local current_level = equipment[level_key]
+    if current_level >= EQUIPMENT_MAX_LEVEL then error("Equipment sudah mencapai level maksimal.") end
+
+    local inventory_rows, inventory_err = nk.storage_read({
+        { collection = "player_inventory", key = "items", user_id = context.user_id }
+    })
+    if inventory_err then error("Inventori tidak dapat dibaca.") end
+    local inventory_row = inventory_rows[1]
+    local inventory = inventory_row and inventory_row.value or { items = {} }
+    if type(inventory) ~= "table" then inventory = { items = {} } end
+    if type(inventory.items) ~= "table" then inventory.items = {} end
+    local material_count = tonumber(inventory.items[recipe.material]) or 0
+    if material_count < 1 then error("Material upgrade tidak mencukupi: " .. recipe.material) end
+
+    local cost = EQUIPMENT_COST_BASE * (current_level + 1)
+    inventory.items[recipe.material] = material_count - 1
+    equipment[level_key] = current_level + 1
+    local writes = {
+        {
+            collection = "player_equipment", key = EQUIPMENT_KEY, user_id = context.user_id,
+            value = equipment, version = equipment_row and equipment_row.version or "*",
+            permission_read = 1, permission_write = 0
+        },
+        {
+            collection = "player_inventory", key = "items", user_id = context.user_id,
+            value = inventory, version = inventory_row and inventory_row.version or "*",
+            permission_read = 1, permission_write = 0
+        }
+    }
+    local wallet_updates = {{
+        user_id = context.user_id,
+        changeset = { coins = -cost },
+        metadata = { source = "equipment_upgrade", slot = slot, level = current_level + 1 },
+        update_ledger = true
+    }}
+    local _, _, update_err = nk.multi_update({}, writes, {}, wallet_updates, true)
+    if update_err then error("Upgrade gagal: gold kurang atau data berubah. Muat ulang lalu coba lagi.") end
+    return nk.json_encode({
+        success = true, slot = slot, level = current_level + 1, gold_spent = cost,
+        material = recipe.material, damage_bonus = equipment.weapon_level * EQUIPMENT_RECIPES.weapon.damage_per_level,
+        defense_bonus = equipment.armor_level * EQUIPMENT_RECIPES.armor.defense_per_level
+    })
+end
+
+nk.register_rpc(player_equipment_get, "player_equipment_get")
+nk.register_rpc(player_equipment_upgrade, "player_equipment_upgrade")
+
