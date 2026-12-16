@@ -824,7 +824,6 @@ nk.register_match("eternal_kingdom_dungeon", {
 })
 
 
-return M
 
 -- Server-owned equipment upgrades. Clients may request an upgrade, never set stats.
 local EQUIPMENT_KEY = "main"
@@ -915,3 +914,4 @@ end
 nk.register_rpc(player_equipment_get, "player_equipment_get")
 nk.register_rpc(player_equipment_upgrade, "player_equipment_upgrade")
 
+return M
