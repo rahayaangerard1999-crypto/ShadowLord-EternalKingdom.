@@ -154,6 +154,14 @@ jobs:
           grep -Fq 'reward = reward' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'not enemy.rewarded' ../backend/data/modules/eternal_kingdom.lua
 
+      - name: Validate server-authoritative milestone quests
+        run: |
+          grep -Fq 'local QUESTS = {' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'nk.register_rpc(player_quests_status, "player_quests_status")' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'nk.register_rpc(player_quest_claim, "player_quest_claim")' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'collection = "player_quest_claims"' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'claims.claimed[quest.id] == true' backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'nk.multi_update({}, writes, {}, wallet_updates, true)' backend/data/modules/eternal_kingdom.lua
       - name: Validate server-owned equipment upgrades
         working-directory: godot
         run: |
