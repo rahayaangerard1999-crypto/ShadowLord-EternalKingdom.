@@ -923,4 +923,76 @@ end
 nk.register_rpc(player_equipment_get, "player_equipment_get")
 nk.register_rpc(player_equipment_upgrade, "player_equipment_upgrade")
 
+
+-- Server-authoritative milestone quests; progress comes from dungeon rewards.
+local QUESTS = {
+    { id = "first_hunt", kills = 10, coins = 100, item = "healing_herb", quantity = 3 },
+    { id = "monster_slayer", kills = 50, coins = 500, item = "iron_ore", quantity = 5 },
+    { id = "shadow_hunter", kills = 100, coins = 1500, item = "wolf_fang", quantity = 10 }
+}
+local function player_quests_status(context, payload)
+    if not context.user_id or context.user_id == "" then error("Authentication required.") end
+    local rows, err = nk.storage_read({
+        { collection = "player_progression", key = "main", user_id = context.user_id },
+        { collection = "player_quest_claims", key = "milestones", user_id = context.user_id }
+    })
+    if err then error("Quest status unavailable.") end
+    local progression = rows[1] and rows[1].value or {}
+    local claims = rows[2] and rows[2].value or { claimed = {} }
+    if type(claims) ~= "table" or type(claims.claimed) ~= "table" then claims = { claimed = {} } end
+    local kills = math.max(0, math.floor(tonumber(progression.enemies_defeated) or 0))
+    local result = {}
+    for _, quest in ipairs(QUESTS) do
+        result[#result + 1] = { id = quest.id, required_kills = quest.kills, current_kills = kills,
+            completed = kills >= quest.kills, claimed = claims.claimed[quest.id] == true,
+            coins = quest.coins, item = quest.item, quantity = quest.quantity }
+    end
+    return nk.json_encode({ success = true, quests = result })
+end
+local function player_quest_claim(context, payload)
+    if not context.user_id or context.user_id == "" then error("Authentication required.") end
+    local ok, request = pcall(nk.json_decode, payload or "{}")
+    if not ok or type(request) ~= "table" or type(request.quest_id) ~= "string" then error("Invalid quest request.") end
+    local quest
+    for _, candidate in ipairs(QUESTS) do
+        if candidate.id == request.quest_id then quest = candidate break end
+    end
+    if not quest then error("Quest not found.") end
+    local rows, read_err = nk.storage_read({
+        { collection = "player_progression", key = "main", user_id = context.user_id },
+        { collection = "player_quest_claims", key = "milestones", user_id = context.user_id },
+        { collection = "player_inventory", key = "items", user_id = context.user_id }
+    })
+    if read_err then error("Quest data unavailable.") end
+    local progression_record, claims_record, inventory_record = rows[1], rows[2], rows[3]
+    local progression = progression_record and progression_record.value or {}
+    local kills = math.max(0, math.floor(tonumber(progression.enemies_defeated) or 0))
+    if kills < quest.kills then error("Quest belum selesai.") end
+    local claims = claims_record and claims_record.value or { claimed = {} }
+    if type(claims) ~= "table" or type(claims.claimed) ~= "table" then claims = { claimed = {} } end
+    if claims.claimed[quest.id] == true then error("Hadiah quest sudah pernah diklaim.") end
+    local inventory = inventory_record and inventory_record.value or { items = {} }
+    if type(inventory) ~= "table" or type(inventory.items) ~= "table" then error("Data inventori tidak valid; hadiah dibatalkan.") end
+    local amount = tonumber(inventory.items[quest.item]) or 0
+    if amount < 0 or amount + quest.quantity > 999999 then error("Kapasitas item tidak mencukupi.") end
+    inventory.items[quest.item] = amount + quest.quantity
+    claims.claimed[quest.id] = true
+    local writes = {
+        { collection = "player_quest_claims", key = "milestones", user_id = context.user_id,
+            value = claims, version = claims_record and claims_record.version or "*", permission_read = 1, permission_write = 0 },
+        { collection = "player_inventory", key = "items", user_id = context.user_id,
+            value = inventory, version = inventory_record and inventory_record.version or "*", permission_read = 1, permission_write = 0 }
+    }
+    local wallet_updates = {{
+        user_id = context.user_id, changeset = { coins = quest.coins },
+        metadata = { source = "quest_milestone", quest_id = quest.id }, update_ledger = true
+    }}
+    local _, _, update_err = nk.multi_update({}, writes, {}, wallet_updates, true)
+    if update_err then error("Quest reward transaction failed; refresh and retry.") end
+    return nk.json_encode({ success = true, quest_id = quest.id, coins = quest.coins,
+        item = quest.item, quantity = quest.quantity, kills = kills })
+end
+nk.register_rpc(player_quests_status, "player_quests_status")
+nk.register_rpc(player_quest_claim, "player_quest_claim")
+
 return M
