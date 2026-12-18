@@ -104,6 +104,7 @@ func _ready() -> void:
         NakamaAuth.authentication_succeeded.connect(_on_authentication_succeeded)
         NakamaAuth.authentication_failed.connect(_on_authentication_failed)
         NakamaAuth.market_inventory_updated.connect(_on_market_inventory_updated)
+        NakamaAuth.quests_updated.connect(_on_quests_updated)
         NakamaAuth.realtime_world_joined.connect(_on_realtime_world_joined)
         NakamaAuth.realtime_world_failed.connect(_on_realtime_world_failed)
         NakamaAuth.dungeon_match_joined.connect(_on_dungeon_match_joined)
@@ -1209,6 +1210,10 @@ func _build_game_menu(root: Control) -> void:
     _add_menu_option(grid, "CHOOSE SHADOW MONARCH", func(): _choose_specialization("shadow_monarch"))
     _add_menu_option(grid, "CHOOSE PLAGUE NECROMANCER", func(): _choose_specialization("plague_necromancer"))
     _add_menu_option(grid, "INVENTORY", func(): _show_menu("inventory"))
+    _add_menu_option(grid, "QUEST JOURNAL", func(): _show_menu("quests"))
+    _add_menu_option(grid, "CLAIM FIRST HUNT", func(): NakamaAuth.claim_player_quest("first_hunt"))
+    _add_menu_option(grid, "CLAIM MONSTER SLAYER", func(): NakamaAuth.claim_player_quest("monster_slayer"))
+    _add_menu_option(grid, "CLAIM SHADOW HUNTER", func(): NakamaAuth.claim_player_quest("shadow_hunter"))
     _add_menu_option(grid, "EQUIPMENT", func(): _show_menu("equipment"))
     _add_menu_option(grid, "UPGRADE WEAPON", _upgrade_weapon)
     _add_menu_option(grid, "UPGRADE ARMOR", _upgrade_armor)
@@ -1299,6 +1304,10 @@ func _show_menu(page: String) -> void:
         menu_root.visible = true
     _refresh_menu()
 
+func _on_quests_updated(display_text: String) -> void:
+    if menu_page == "quests" and menu_body != null:
+        menu_body.text = display_text
+
 func _on_market_inventory_updated(display_text: String) -> void:
     server_inventory_text = display_text
     if menu_page == "inventory" and menu_body != null:
@@ -1308,6 +1317,13 @@ func _refresh_menu() -> void:
     if menu_body == null or menu_title == null:
         return
     match menu_page:
+        "quests":
+            menu_title.text = "QUEST JOURNAL • ONLINE"
+            menu_body.text = "Memuat milestone quest dari server..."
+            if has_node("/root/NakamaAuth") and NakamaAuth.is_authenticated():
+                NakamaAuth.refresh_player_quests()
+            else:
+                menu_body.text = "Login ke server untuk melihat dan mengklaim quest."
         "inventory":
             menu_title.text = "KINGDOM INVENTORY"
             menu_body.text = "Gold: %d     Potions: %d\nShadow Crystals: %d\n\n%s\n\nLoot is collected automatically when you approach it." % [gold, potions, crystals, server_inventory_text]
