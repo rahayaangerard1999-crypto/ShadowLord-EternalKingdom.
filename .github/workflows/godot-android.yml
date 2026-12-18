@@ -154,6 +154,18 @@ jobs:
           grep -Fq 'reward = reward' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'not enemy.rewarded' ../backend/data/modules/eternal_kingdom.lua
 
+      - name: Validate Quest Journal client integration
+        working-directory: godot
+        run: |
+          set -e
+          grep -Fq 'func refresh_player_quests()' scripts/nakama_auth.gd
+          grep -Fq 'func claim_player_quest(quest_id: String)' scripts/nakama_auth.gd
+          grep -Fq 'quests_updated.emit' scripts/nakama_auth.gd
+          grep -Fq 'quests_updated.connect(_on_quests_updated)' scripts/main_2d.gd
+          grep -Fq '"QUEST JOURNAL"' scripts/main_2d.gd
+          grep -Fq '"CLAIM FIRST HUNT"' scripts/main_2d.gd
+          grep -Fq 'func _on_quests_updated' scripts/main_2d.gd
+          grep -Fq '"quests":' scripts/main_2d.gd
       - name: Validate server-authoritative milestone quests
         run: |
           grep -Fq 'local QUESTS = {' backend/data/modules/eternal_kingdom.lua
