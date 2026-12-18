@@ -716,6 +716,36 @@ func _market_rpc(rpc_name: String, payload: Dictionary) -> Variant:
 signal market_inventory_updated(display_text: String)
 
 signal equipment_updated(display_text: String)
+signal quests_updated(display_text: String)
+
+func refresh_player_quests() -> void:
+    var parsed: Variant = await _market_rpc("player_quests_status", {})
+    if parsed == null:
+        return
+    var quests: Variant = parsed.get("quests", [])
+    if not quests is Array:
+        market_action_result.emit("Data quest server tidak valid.")
+        return
+    var lines := ["QUEST JOURNAL • SERVER"]
+    for quest in quests:
+        if not quest is Dictionary:
+            continue
+        var status := "CLAIMED" if bool(quest.get("claimed", false)) else ("READY TO CLAIM" if bool(quest.get("completed", false)) else "IN PROGRESS")
+        lines.append("%s  %d/%d kills  •  %s" % [str(quest.get("id", "")).replace("_", " ").to_upper(), int(quest.get("current_kills", 0)), int(quest.get("required_kills", 0)), status])
+        lines.append("Reward: %d gold + %d %s" % [int(quest.get("coins", 0)), int(quest.get("quantity", 0)), str(quest.get("item", ""))])
+    quests_updated.emit("\n".join(lines))
+
+func claim_player_quest(quest_id: String) -> void:
+    if quest_id not in ["first_hunt", "monster_slayer", "shadow_hunter"]:
+        market_action_result.emit("Quest tidak dikenal.")
+        return
+    var parsed: Variant = await _market_rpc("player_quest_claim", {"quest_id": quest_id})
+    if parsed == null:
+        return
+    if bool(parsed.get("success", false)):
+        market_action_result.emit("Quest %s selesai: +%d gold, %d %s." % [quest_id, int(parsed.get("coins", 0)), int(parsed.get("quantity", 0)), str(parsed.get("item", ""))])
+        await refresh_player_quests()
+        await refresh_market_inventory()
 
 func refresh_player_equipment() -> void:
     var parsed: Variant = await _market_rpc("player_equipment_get", {})
