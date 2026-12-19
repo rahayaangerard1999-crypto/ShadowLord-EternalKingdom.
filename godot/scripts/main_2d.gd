@@ -1265,6 +1265,11 @@ func _choose_specialization(choice: String) -> void:
         return
     if choice != "shadow_monarch" and choice != "plague_necromancer":
         return
+    if has_node("/root/NakamaAuth") and NakamaAuth.is_authenticated():
+        var accepted: bool = await NakamaAuth.choose_player_specialization(choice)
+        if not accepted:
+            menu_body.text = "Server menolak specialization. Periksa level dan status kelas online."
+            return
     class_path = choice
     _spawn_text(_screen(hero) + Vector2(0, -118), "SPECIALIZATION UNLOCKED!", Color("#d7a3ff"))
     _spawn_burst(_screen(hero), Color("#b56cff"), 72)
