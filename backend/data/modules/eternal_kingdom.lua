@@ -834,6 +834,33 @@ nk.register_match("eternal_kingdom_dungeon", {
 
 
 
+-- Server-authoritative, permanent Necromancer specialization.
+local function player_specialization_choose(context, payload)
+    if not context.user_id or context.user_id == "" then error("Authentication required.") end
+    local choice = type(payload) == "table" and tostring(payload.choice or "") or ""
+    if choice ~= "shadow_monarch" and choice ~= "plague_necromancer" then error("Specialization tidak valid.") end
+    local rows, read_err = nk.storage_read({
+        { collection = "player_progression", key = "main", user_id = context.user_id },
+        { collection = "player_class", key = "main", user_id = context.user_id }
+    })
+    if read_err then error("Progres kelas tidak dapat dimuat.") end
+    local progress_row, class_row = rows[1], rows[2]
+    local progress = progress_row and progress_row.value or { level = 1 }
+    local class_data = class_row and class_row.value or { path = "necromancer" }
+    local level = math.max(1, math.min(999, math.floor(tonumber(progress.level) or 1)))
+    if level < 20 then error("Specialization terbuka pada level 20.") end
+    if class_data.path ~= "necromancer" then error("Specialization sudah dipilih dan permanen.") end
+    local updated = { path = choice, chosen_at = os.time() }
+    local _, write_err = nk.storage_write({{
+        collection = "player_class", key = "main", user_id = context.user_id,
+        value = updated, version = class_row and class_row.version or "*",
+        permission_read = 1, permission_write = 0
+    }})
+    if write_err then error("Specialization gagal disimpan.") end
+    return nk.json_encode({ success = true, path = choice, permanent = true })
+end
+nk.register_rpc(player_specialization_choose, "player_specialization_choose")
+
 -- Server-owned equipment upgrades. Clients may request an upgrade, never set stats.
 local EQUIPMENT_KEY = "main"
 local EQUIPMENT_COST_BASE = 100
