@@ -175,6 +175,7 @@ jobs:
           grep -Fq 'claims.claimed[quest.id] == true' backend/data/modules/eternal_kingdom.lua
           grep -Fq 'nk.multi_update({}, writes, {}, wallet_updates, true)' backend/data/modules/eternal_kingdom.lua
       - name: Validate server-authoritative class specialization
+        working-directory: godot
         run: |
           grep -Fq 'nk.register_rpc(player_specialization_choose, "player_specialization_choose")' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'if level < 20 then error("Specialization terbuka pada level 20.")' ../backend/data/modules/eternal_kingdom.lua
