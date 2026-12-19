@@ -747,6 +747,15 @@ func claim_player_quest(quest_id: String) -> void:
         await refresh_player_quests()
         await refresh_market_inventory()
 
+func choose_player_specialization(choice: String) -> bool:
+    if choice not in ["shadow_monarch", "plague_necromancer"]:
+        market_action_result.emit("Specialization tidak valid.")
+        return false
+    var parsed: Variant = await _market_rpc("player_specialization_choose", {"choice": choice})
+    if parsed == null or not bool(parsed.get("success", false)):
+        return false
+    return true
+
 func refresh_player_equipment() -> void:
     var parsed: Variant = await _market_rpc("player_equipment_get", {})
     if parsed == null:
