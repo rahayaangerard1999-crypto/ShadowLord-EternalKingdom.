@@ -1,0 +1,36 @@
+name: Necromancer Skill Tree Validation
+
+on:
+  push:
+    branches: [game-foundation]
+    paths:
+      - "backend/data/modules/player_skill_tree.lua"
+      - ".github/workflows/necromancer-skill-tree.yml"
+  workflow_dispatch:
+
+jobs:
+  validate-skill-tree:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Lua
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4
+
+      - name: Validate Lua syntax
+        run: luac -p backend/data/modules/player_skill_tree.lua
+
+      - name: Validate server-authoritative skill rules
+        run: |
+          set -e
+          grep -Fq 'nk.register_rpc(player_skill_tree_get, "player_skill_tree_get")' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'nk.register_rpc(player_skill_tree_unlock, "player_skill_tree_unlock")' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'local earned = math.max(0, level - 1)' backend/data/modules/player_skill_tree.lua || grep -Fq 'math.max(0, level - 1)' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'if level < definition.level then error("Level karakter belum mencukupi.")' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'if definition.requires and skill_data.unlocked[definition.requires] ~= true' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'if earned - spent < definition.cost then error("Skill point tidak mencukupi.")' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'collection = "player_skill_tree"' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'permission_write = 0' backend/data/modules/player_skill_tree.lua
