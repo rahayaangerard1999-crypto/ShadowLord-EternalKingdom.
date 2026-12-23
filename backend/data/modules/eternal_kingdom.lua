@@ -702,15 +702,23 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
                         and (action == "attack" or action == "skill")
                         and now >= (cooldowns[cooldown_key] or 0)
                         and math.sqrt((player.x - enemy.x)^2 + (player.y - enemy.y)^2) <= (action == "skill" and 4.0 or 2.6) then
-                        local equipment_rows, equipment_err = nk.storage_read({
-                            { collection = "player_equipment", key = "main", user_id = sender.user_id }
+                        local combat_rows, combat_err = nk.storage_read({
+                            { collection = "player_equipment", key = "main", user_id = sender.user_id },
+                            { collection = "player_skill_tree", key = "necromancer", user_id = sender.user_id }
                         })
-                        if equipment_err then
-                            -- Do not process combat if server equipment cannot be verified.
+                        if combat_err then
+                            -- Do not process combat if server-owned equipment or skills cannot be verified.
                         else
-                            local equipment = equipment_rows[1] and equipment_rows[1].value or {}
+                            local equipment = combat_rows[1] and combat_rows[1].value or {}
+                            local skill_state = combat_rows[2] and combat_rows[2].value or {}
+                            local unlocked = type(skill_state.unlocked) == "table" and skill_state.unlocked or {}
                             local weapon_level = math.max(0, math.min(10, math.floor(tonumber(equipment.weapon_level) or 0)))
-                            local damage = (action == "skill" and 65 or 42) + weapon_level * 5
+                            local base_damage = (action == "skill" and 65 or 42) + weapon_level * 5
+                            local skill_bonus = 0
+                            if action == "skill" and unlocked.shadow_bolt == true then
+                                skill_bonus = skill_bonus + 8
+                            end
+                            local damage = math.floor(base_damage * (1 + skill_bonus / 100))
                             enemy.hp = math.max(0, enemy.hp - damage)
                         local reward = nil
                         if enemy.hp <= 0 then
