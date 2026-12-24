@@ -182,6 +182,24 @@ jobs:
           grep -Fq 'class_data.path ~= "necromancer"' ../backend/data/modules/eternal_kingdom.lua
           grep -Fq 'func choose_player_specialization(choice: String)' scripts/nakama_auth.gd
           grep -Fq 'await NakamaAuth.choose_player_specialization(choice)' scripts/main_2d.gd
+      - name: Validate server-authoritative Necromancer skill tree
+        run: |
+          set -e
+          luac -p backend/data/modules/player_skill_tree.lua
+          grep -Fq 'nk.register_rpc(player_skill_tree_get, "player_skill_tree_get")' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'nk.register_rpc(player_skill_tree_unlock, "player_skill_tree_unlock")' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'collection = "player_skill_tree"' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'skill_tree_updated.connect(_on_skill_tree_updated)' godot/scripts/main_2d.gd
+          grep -Fq 'func refresh_player_skill_tree()' godot/scripts/nakama_auth.gd
+          grep -Fq 'func unlock_player_skill(skill_id: String)' godot/scripts/nakama_auth.gd
+          grep -Fq 'player_skill_tree_get' godot/scripts/nakama_auth.gd
+          grep -Fq 'player_skill_tree_unlock' godot/scripts/nakama_auth.gd
+          grep -Fq '"NECROMANCER SKILL TREE"' godot/scripts/main_2d.gd
+          grep -Fq '"UNLOCK SHADOW BOLT"' godot/scripts/main_2d.gd
+          grep -Fq '"UNLOCK SUMMON MASTERY"' godot/scripts/main_2d.gd
+          grep -Fq '"UNLOCK SOUL DRAIN"' godot/scripts/main_2d.gd
+          grep -Fq '"UNLOCK DARK COMMAND"' godot/scripts/main_2d.gd
+
       - name: Validate server-owned equipment upgrades
         working-directory: godot
         run: |
