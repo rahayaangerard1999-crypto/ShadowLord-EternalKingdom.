@@ -756,6 +756,43 @@ func choose_player_specialization(choice: String) -> bool:
         return false
     return true
 
+signal skill_tree_updated(display_text: String)
+
+func refresh_player_skill_tree() -> void:
+    var parsed: Variant = await _market_rpc("player_skill_tree_get", {})
+    if parsed == null:
+        return
+    var skills: Variant = parsed.get("skills", {})
+    if not skills is Dictionary:
+        market_action_result.emit("Data skill tree server tidak valid.")
+        return
+    var lines := [
+        "NECROMANCER SKILL TREE • SERVER",
+        "Class: %s  |  Level: %d" % [str(parsed.get("class_path", "necromancer")).replace("_", " ").to_upper(), int(parsed.get("level", 1))],
+        "Skill points: %d available / %d earned" % [int(parsed.get("skill_points_available", 0)), int(parsed.get("skill_points_earned", 0))]
+    ]
+    for skill_id in ["shadow_bolt", "summon_mastery", "soul_drain", "dark_command"]:
+        var definition: Variant = skills.get(skill_id, {})
+        if not definition is Dictionary:
+            continue
+        var state := "UNLOCKED" if bool(definition.get("unlocked", false)) else "LOCKED"
+        lines.append("%s • Lv.%d • %s" % [skill_id.replace("_", " ").to_upper(), int(definition.get("required_level", 1)), state])
+        var prerequisite := str(definition.get("requires", ""))
+        if not prerequisite.is_empty():
+            lines.append("  Requires: " + prerequisite.replace("_", " "))
+    skill_tree_updated.emit("\n".join(lines))
+
+func unlock_player_skill(skill_id: String) -> void:
+    if skill_id not in ["shadow_bolt", "summon_mastery", "soul_drain", "dark_command"]:
+        market_action_result.emit("Skill tidak dikenal.")
+        return
+    var parsed: Variant = await _market_rpc("player_skill_tree_unlock", {"skill_id": skill_id})
+    if parsed == null:
+        return
+    if bool(parsed.get("success", false)):
+        market_action_result.emit("Skill %s berhasil dibuka." % skill_id.replace("_", " ").to_upper())
+        await refresh_player_skill_tree()
+
 func refresh_player_equipment() -> void:
     var parsed: Variant = await _market_rpc("player_equipment_get", {})
     if parsed == null:
