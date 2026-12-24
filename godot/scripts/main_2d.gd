@@ -105,6 +105,7 @@ func _ready() -> void:
         NakamaAuth.authentication_failed.connect(_on_authentication_failed)
         NakamaAuth.market_inventory_updated.connect(_on_market_inventory_updated)
         NakamaAuth.quests_updated.connect(_on_quests_updated)
+        NakamaAuth.skill_tree_updated.connect(_on_skill_tree_updated)
         NakamaAuth.realtime_world_joined.connect(_on_realtime_world_joined)
         NakamaAuth.realtime_world_failed.connect(_on_realtime_world_failed)
         NakamaAuth.dungeon_match_joined.connect(_on_dungeon_match_joined)
@@ -1211,6 +1212,11 @@ func _build_game_menu(root: Control) -> void:
     _add_menu_option(grid, "CHOOSE PLAGUE NECROMANCER", func(): _choose_specialization("plague_necromancer"))
     _add_menu_option(grid, "INVENTORY", func(): _show_menu("inventory"))
     _add_menu_option(grid, "QUEST JOURNAL", func(): _show_menu("quests"))
+    _add_menu_option(grid, "NECROMANCER SKILL TREE", func(): _show_menu("skills"))
+    _add_menu_option(grid, "UNLOCK SHADOW BOLT", func(): _unlock_player_skill("shadow_bolt"))
+    _add_menu_option(grid, "UNLOCK SUMMON MASTERY", func(): _unlock_player_skill("summon_mastery"))
+    _add_menu_option(grid, "UNLOCK SOUL DRAIN", func(): _unlock_player_skill("soul_drain"))
+    _add_menu_option(grid, "UNLOCK DARK COMMAND", func(): _unlock_player_skill("dark_command"))
     _add_menu_option(grid, "CLAIM FIRST HUNT", func(): NakamaAuth.claim_player_quest("first_hunt"))
     _add_menu_option(grid, "CLAIM MONSTER SLAYER", func(): NakamaAuth.claim_player_quest("monster_slayer"))
     _add_menu_option(grid, "CLAIM SHADOW HUNTER", func(): NakamaAuth.claim_player_quest("shadow_hunter"))
@@ -1313,6 +1319,16 @@ func _on_quests_updated(display_text: String) -> void:
     if menu_page == "quests" and menu_body != null:
         menu_body.text = display_text
 
+func _on_skill_tree_updated(display_text: String) -> void:
+    if menu_page == "skills" and menu_body != null:
+        menu_body.text = display_text
+
+func _unlock_player_skill(skill_id: String) -> void:
+    if not has_node("/root/NakamaAuth") or not NakamaAuth.is_authenticated():
+        menu_body.text = "Login ke server untuk membuka skill."
+        return
+    await NakamaAuth.unlock_player_skill(skill_id)
+
 func _on_market_inventory_updated(display_text: String) -> void:
     server_inventory_text = display_text
     if menu_page == "inventory" and menu_body != null:
@@ -1329,6 +1345,13 @@ func _refresh_menu() -> void:
                 NakamaAuth.refresh_player_quests()
             else:
                 menu_body.text = "Login ke server untuk melihat dan mengklaim quest."
+        "skills":
+            menu_title.text = "NECROMANCER SKILL TREE"
+            menu_body.text = "Memuat skill dan skill point dari server..."
+            if has_node("/root/NakamaAuth") and NakamaAuth.is_authenticated():
+                NakamaAuth.refresh_player_skill_tree()
+            else:
+                menu_body.text = "Login ke server untuk melihat dan membuka skill."
         "inventory":
             menu_title.text = "KINGDOM INVENTORY"
             menu_body.text = "Gold: %d     Potions: %d\nShadow Crystals: %d\n\n%s\n\nLoot is collected automatically when you approach it." % [gold, potions, crystals, server_inventory_text]
