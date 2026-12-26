@@ -1,0 +1,32 @@
+name: Shadow Summon Validation
+
+on:
+  push:
+    branches: [game-foundation]
+    paths:
+      - "backend/data/modules/player_shadow_summon.lua"
+      - ".github/workflows/shadow-summon.yml"
+  workflow_dispatch:
+
+jobs:
+  validate-shadow-summon:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Lua
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4
+      - name: Validate Lua syntax
+        run: luac -p backend/data/modules/player_shadow_summon.lua
+      - name: Validate server-authoritative summon rules
+        run: |
+          set -e
+          grep -Fq 'nk.register_rpc(player_shadow_summon_get, "player_shadow_summon_get")' backend/data/modules/player_shadow_summon.lua
+          grep -Fq 'nk.register_rpc(player_shadow_summon_activate, "player_shadow_summon_activate")' backend/data/modules/player_shadow_summon.lua
+          grep -Fq 'nk.register_rpc(player_shadow_summon_recall, "player_shadow_summon_recall")' backend/data/modules/player_shadow_summon.lua
+          grep -Fq 'unlocked.summon_mastery ~= true' backend/data/modules/player_shadow_summon.lua
+          grep -Fq 'kills < definition.required_kills' backend/data/modules/player_shadow_summon.lua
+          grep -Fq 'permission_write = 0' backend/data/modules/player_shadow_summon.lua
+          grep -Fq 'damage_bonus = (mastery and 10 or 0)' backend/data/modules/player_shadow_summon.lua || grep -Fq 'local damage_bonus = (mastery and 10 or 0)' backend/data/modules/player_shadow_summon.lua
