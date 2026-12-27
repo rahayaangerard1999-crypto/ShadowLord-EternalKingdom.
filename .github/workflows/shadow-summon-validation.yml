@@ -1,0 +1,52 @@
+name: Shadow Summon Validation
+
+on:
+  push:
+    branches: [game-foundation]
+    paths:
+      - "backend/data/modules/player_shadow_summon.lua"
+      - "backend/data/modules/player_skill_tree.lua"
+      - "backend/data/modules/eternal_kingdom.lua"
+      - ".github/workflows/shadow-summon-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-shadow-summon:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Lua 5.4
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.4
+
+      - name: Validate Lua syntax
+        run: |
+          set -euo pipefail
+          luac -p backend/data/modules/player_shadow_summon.lua
+          luac -p backend/data/modules/player_skill_tree.lua
+          luac -p backend/data/modules/eternal_kingdom.lua
+
+      - name: Validate summon RPC contract
+        run: |
+          set -euo pipefail
+          file=backend/data/modules/player_shadow_summon.lua
+          grep -Fq 'nk.register_rpc(player_shadow_summon_get, "player_shadow_summon_get")' "$file"
+          grep -Fq 'nk.register_rpc(player_shadow_summon_activate, "player_shadow_summon_activate")' "$file"
+          grep -Fq 'nk.register_rpc(player_shadow_summon_recall, "player_shadow_summon_recall")' "$file"
+          grep -Fq 'context.user_id' "$file"
+          grep -Fq 'collection = "player_shadow_summon"' "$file"
+          grep -Fq 'unlocked.summon_mastery == true' "$file"
+          grep -Fq 'kills < definition.required_kills' "$file"
+
+      - name: Validate skill prerequisites used by summon
+        run: |
+          set -euo pipefail
+          grep -Fq 'summon_mastery' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'dark_command' backend/data/modules/player_skill_tree.lua
+          grep -Fq 'collection = "player_progression"' backend/data/modules/player_shadow_summon.lua
