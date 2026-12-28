@@ -579,6 +579,11 @@ nk.register_rpc(player_progression_get, "player_progression_get")
 -- bounded movement/action messages. Rewards and enemy outcomes remain server-owned
 -- and must be implemented here before this mode is considered production-ready.
 local DUNGEON_MAX_PLAYERS = 4
+local SUMMON_COMBAT = {
+    shadow_slime = { damage = 12 },
+    shadow_goblin = { damage = 18 },
+    shadow_wolf = { damage = 24 }
+}
 local DUNGEON_ALLOWED_OPCODES = { [10] = true, [11] = true, [12] = true, [13] = true }
 
 local function dungeon_match_init(context, dispatcher, tick, params)
@@ -586,6 +591,7 @@ local function dungeon_match_init(context, dispatcher, tick, params)
         presences = {},
         players = {},
         attack_cooldowns = {},
+        summons = {},
         enemies = {
             slime_1 = { id = "slime_1", kind = "slime", x = 14, y = 8, hp = 80, max_hp = 80 },
             goblin_1 = { id = "goblin_1", kind = "goblin", x = 17, y = 12, hp = 130, max_hp = 130 },
@@ -616,6 +622,32 @@ local function dungeon_match_join(context, dispatcher, tick, state, presences)
             user_id = presence.user_id or ""
         }
         state.attack_cooldowns[presence.session_id] = { attack = 0, skill = 0 }
+        local user_id = presence.user_id or ""
+        if user_id ~= "" then
+            local rows, read_err = nk.storage_read({
+                { collection = "player_shadow_summon", key = "main", user_id = user_id },
+                { collection = "player_progression", key = "main", user_id = user_id },
+                { collection = "player_skill_tree", key = "necromancer", user_id = user_id }
+            })
+            if not read_err then
+                local saved = rows[1] and rows[1].value or {}
+                local progression = rows[2] and rows[2].value or {}
+                local skill_data = rows[3] and rows[3].value or {}
+                local unlocked = type(skill_data.unlocked) == "table" and skill_data.unlocked or {}
+                local active = tostring(saved.active or "")
+                local definition = SUMMON_COMBAT[active]
+                if definition and unlocked.summon_mastery == true then
+                    local level = math.max(1, math.min(999, math.floor(tonumber(progression.level) or 1)))
+                    local damage_bonus = 10 + (unlocked.dark_command == true and 15 or 0)
+                    state.summons[presence.session_id] = {
+                        id = active,
+                        user_id = user_id,
+                        damage = math.floor((definition.damage + level * 3) * (1 + damage_bonus / 100)),
+                        next_attack_tick = tick + 10
+                    }
+                end
+            end
+        end
     end
     dispatcher.broadcast_message(20, nk.json_encode({ enemies = state.enemies }), nil, nil, true)
     return state
@@ -627,6 +659,7 @@ local function dungeon_match_leave(context, dispatcher, tick, state, presences)
         state.presences[session_id] = nil
         state.players[session_id] = nil
         state.attack_cooldowns[session_id] = nil
+        state.summons[session_id] = nil
     end
     return state
 end
@@ -644,6 +677,32 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
     end
     if respawned then
         dispatcher.broadcast_message(20, nk.json_encode({ enemies = state.enemies }), nil, nil, true)
+    end
+    -- Server-owned summon AI: attack the nearest living enemy close to its owner.
+    -- Summons cannot deliver the final blow; player combat remains responsible for rewards.
+    for session_id, summon in pairs(state.summons) do
+        local owner = state.players[session_id]
+        if owner and tick >= (summon.next_attack_tick or 0) then
+            local target, target_distance
+            for _, candidate in pairs(state.enemies) do
+                if candidate.hp > 1 then
+                    local distance = math.sqrt((owner.x - candidate.x)^2 + (owner.y - candidate.y)^2)
+                    if distance <= 4.5 and (not target_distance or distance < target_distance) then
+                        target, target_distance = candidate, distance
+                    end
+                end
+            end
+            summon.next_attack_tick = tick + 15
+            if target then
+                local dealt = math.min(summon.damage, math.max(0, target.hp - 1))
+                target.hp = target.hp - dealt
+                dispatcher.broadcast_message(20, nk.json_encode({
+                    enemies = state.enemies,
+                    summon_hit = { user_id = summon.user_id, summon_id = summon.id,
+                        enemy_id = target.id, damage = dealt }
+                }), nil, nil, true)
+            end
+        end
     end
     for _, message in ipairs(messages) do
         local sender = message.sender
