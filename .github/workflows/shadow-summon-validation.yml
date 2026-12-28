@@ -44,6 +44,18 @@ jobs:
           grep -Fq 'unlocked.summon_mastery == true' "$file"
           grep -Fq 'kills < definition.required_kills' "$file"
 
+      - name: Validate server-owned dungeon summon AI
+        run: |
+          set -euo pipefail
+          file=backend/data/modules/eternal_kingdom.lua
+          grep -Fq 'local SUMMON_COMBAT = {' "$file"
+          grep -Fq 'state.summons[presence.session_id]' "$file"
+          grep -Fq 'candidate.hp > 1' "$file"
+          grep -Fq 'summon.next_attack_tick = tick + 15' "$file"
+          grep -Fq 'summon_hit = {' "$file"
+          grep -Fq 'local dealt = math.min(summon.damage, math.max(0, target.hp - 1))' "$file"
+          grep -Fq 'state.summons[session_id] = nil' "$file"
+
       - name: Validate skill prerequisites used by summon
         run: |
           set -euo pipefail
