@@ -55,6 +55,11 @@ jobs:
           grep -Fq 'summon_hit = {' "$file"
           grep -Fq 'local dealt = math.min(summon.damage, math.max(0, target.hp - 1))' "$file"
           grep -Fq 'state.summons[session_id] = nil' "$file"
+          grep -Fq 'summon.x = summon.x + (owner.x - summon.x) / owner_distance * step' "$file"
+          grep -Fq 'summon.y = summon.y + (owner.y - summon.y) / owner_distance * step' "$file"
+          grep -Fq 'summon_state = {' "$file"
+          grep -Fq 'summon_spawn = {' "$file"
+          grep -Fq 'dispatcher.broadcast_message(21' "$file"
 
       - name: Validate skill prerequisites used by summon
         run: |
