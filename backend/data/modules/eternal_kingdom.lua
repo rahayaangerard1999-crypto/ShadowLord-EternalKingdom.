@@ -643,8 +643,18 @@ local function dungeon_match_join(context, dispatcher, tick, state, presences)
                         id = active,
                         user_id = user_id,
                         damage = math.floor((definition.damage + level * 3) * (1 + damage_bonus / 100)),
-                        next_attack_tick = tick + 10
+                        x = state.players[presence.session_id].x,
+                        y = state.players[presence.session_id].y,
+                        next_attack_tick = tick + 10,
+                        next_sync_tick = tick
                     }
+                    dispatcher.broadcast_message(21, nk.json_encode({
+                        summon_spawn = {
+                            user_id = user_id, summon_id = active,
+                            x = state.players[presence.session_id].x,
+                            y = state.players[presence.session_id].y
+                        }
+                    }), nil, nil, true)
                 end
             end
         end
@@ -682,11 +692,29 @@ local function dungeon_match_loop(context, dispatcher, tick, state, messages)
     -- Summons cannot deliver the final blow; player combat remains responsible for rewards.
     for session_id, summon in pairs(state.summons) do
         local owner = state.players[session_id]
+        if owner then
+            -- Keep the summon near its owner using server-owned movement.
+            local owner_distance = math.sqrt((owner.x - summon.x)^2 + (owner.y - summon.y)^2)
+            if owner_distance > 1.5 then
+                local step = math.min(0.25, owner_distance - 1.5)
+                summon.x = summon.x + (owner.x - summon.x) / owner_distance * step
+                summon.y = summon.y + (owner.y - summon.y) / owner_distance * step
+            end
+            if tick >= (summon.next_sync_tick or 0) then
+                summon.next_sync_tick = tick + 3
+                dispatcher.broadcast_message(21, nk.json_encode({
+                    summon_state = {
+                        user_id = summon.user_id, summon_id = summon.id,
+                        x = summon.x, y = summon.y
+                    }
+                }), nil, nil, true)
+            end
+        end
         if owner and tick >= (summon.next_attack_tick or 0) then
             local target, target_distance
             for _, candidate in pairs(state.enemies) do
                 if candidate.hp > 1 then
-                    local distance = math.sqrt((owner.x - candidate.x)^2 + (owner.y - candidate.y)^2)
+                    local distance = math.sqrt((summon.x - candidate.x)^2 + (summon.y - candidate.y)^2)
                     if distance <= 4.5 and (not target_distance or distance < target_distance) then
                         target, target_distance = candidate, distance
                     end
