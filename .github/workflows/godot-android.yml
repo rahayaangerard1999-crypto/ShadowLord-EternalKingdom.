@@ -100,6 +100,18 @@ jobs:
             exit 1
           fi
 
+      - name: Validate remote Shadow Summon rendering
+        working-directory: godot
+        run: |
+          set -euo pipefail
+          file=scripts/main_2d.gd
+          grep -Fq 'var remote_dungeon_summons: Dictionary = {}' "$file"
+          grep -Fq 'elif op_code == 21:' "$file"
+          grep -Fq 'parsed.get("summon_spawn", parsed.get("summon_state", {}))' "$file"
+          grep -Fq 'remote_dungeon_summons[owner_id]' "$file"
+          grep -Fq 'func _draw_remote_summon(' "$file"
+          grep -Fq 'elif actor.kind=="remote_summon":' "$file"
+
       - name: Validate guild chat channel isolation
         working-directory: godot
         run: |
