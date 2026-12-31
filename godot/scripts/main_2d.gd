@@ -66,6 +66,7 @@ var account_email_input: LineEdit
 var account_password_input: LineEdit
 var account_username_input: LineEdit
 var remote_dungeon_players: Dictionary = {}
+var remote_dungeon_summons: Dictionary = {}
 var server_inventory_text := "Login untuk memuat inventori server."
 var dungeon_sync_timer := 0.0
 
@@ -286,9 +287,12 @@ func _sync_dungeon_state(delta: float) -> void:
     for username in remote_dungeon_players.keys():
         if now - float(remote_dungeon_players[username].get("seen", now)) > 8.0:
             remote_dungeon_players.erase(username)
+    for owner_id in remote_dungeon_summons.keys():
+        if now - float(remote_dungeon_summons[owner_id].get("seen", now)) > 8.0:
+            remote_dungeon_summons.erase(owner_id)
 
 func _on_dungeon_match_state_received(op_code: int, data: String, sender_username: String) -> void:
-    if op_code != 20 and (sender_username.is_empty() or sender_username == NakamaAuth.get_username()):
+    if op_code != 20 and op_code != 21 and (sender_username.is_empty() or sender_username == NakamaAuth.get_username()):
         return
     var parsed: Variant = JSON.parse_string(data)
     if not parsed is Dictionary:
@@ -307,6 +311,23 @@ func _on_dungeon_match_state_received(op_code: int, data: String, sender_usernam
         }
     elif op_code == 20:
         _apply_authoritative_dungeon_state(parsed)
+    elif op_code == 21:
+        var summon_data: Variant = parsed.get("summon_spawn", parsed.get("summon_state", {}))
+        if summon_data is Dictionary:
+            var owner_id := str(summon_data.get("user_id", ""))
+            if not owner_id.is_empty() and owner_id != NakamaAuth.get_user_id():
+                var target := Vector2(
+                    clampf(float(summon_data.get("x", hero.x)), 1.0, MAP_SIZE - 2.0),
+                    clampf(float(summon_data.get("y", hero.y)), 1.0, MAP_SIZE - 2.0)
+                )
+                var previous: Dictionary = remote_dungeon_summons.get(owner_id, {})
+                var current := Vector2(previous.get("pos", target))
+                remote_dungeon_summons[owner_id] = {
+                    "pos": current.lerp(target, 0.65),
+                    "target": target,
+                    "summon_id": str(summon_data.get("summon_id", "shadow")),
+                    "seen": Time.get_ticks_msec() / 1000.0
+                }
     elif op_code == 11 or op_code == 12:
         var px := clampf(float(parsed.get("x", hero.x)), 1.0, MAP_SIZE - 2.0)
         var py := clampf(float(parsed.get("y", hero.y)), 1.0, MAP_SIZE - 2.0)
@@ -901,6 +922,9 @@ func _draw_actors() -> void:
     for username in remote_dungeon_players.keys():
         var remote: Dictionary = remote_dungeon_players[username]
         actors.append({"pos": remote.get("pos", Vector2.ZERO), "kind": "remote_player", "username": str(username), "level": int(remote.get("level", 1))})
+    for owner_id in remote_dungeon_summons.keys():
+        var remote_summon: Dictionary = remote_dungeon_summons[owner_id]
+        actors.append({"pos": remote_summon.get("pos", Vector2.ZERO), "kind": "remote_summon", "owner_id": str(owner_id), "summon_id": str(remote_summon.get("summon_id", "shadow"))})
     for i in range(enemies.size()):
         if float(enemies[i].hp)>0.0:
             actors.append({"pos":enemies[i].pos,"kind":"enemy","index":i})
@@ -921,6 +945,8 @@ func _draw_actors() -> void:
             _draw_raised_shadow(p, raised_shadows[int(actor.index)])
         elif actor.kind=="remote_player":
             _draw_remote_player(p, str(actor.username), int(actor.level))
+        elif actor.kind=="remote_summon":
+            _draw_remote_summon(p, str(actor.owner_id), str(actor.summon_id))
         elif actor.kind=="loot":
             _draw_loot(p, loot[int(actor.index)])
         else:
@@ -937,6 +963,13 @@ func _draw_sprite_shadow(p: Vector2, tex: Texture2D, size: Vector2, scale: float
     _draw_ellipse(p+Vector2(0,12),Vector2(size.x*0.31,10),Color(0,0,0,0.42))
     var bob := sin(elapsed*5.0)*2.2
     draw_texture_rect(tex,Rect2(p+Vector2(-size.x*0.5,-size.y+bob),size),false)
+
+func _draw_remote_summon(p: Vector2, owner_id: String, summon_id: String) -> void:
+    var pulse := 1.0 + sin(elapsed * 4.0) * 0.045
+    draw_circle(p + Vector2(0, 2), 34.0 * pulse, Color("#a56cff", 0.16))
+    _draw_ellipse(p + Vector2(0, 10), Vector2(28, 8), Color(0, 0, 0, 0.38))
+    draw_texture_rect(SUMMON_TEX, Rect2(p + Vector2(-58, -104), Vector2(116, 116) * pulse), false, Color("#c8a4ff"))
+    draw_string(ThemeDB.fallback_font, p + Vector2(-64, -108), "SHADOW • " + summon_id.left(18), HORIZONTAL_ALIGNMENT_CENTER, 128, 8, Color("#d9c0ff"))
 
 func _draw_remote_player(p: Vector2, username: String, remote_level: int) -> void:
     draw_circle(p + Vector2(0, -48), 38.0, Color("#58b9ff", 0.12))
